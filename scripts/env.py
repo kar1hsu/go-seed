@@ -7,6 +7,7 @@ import shlex
 ENV_FILE = '.env'
 PROJECT = 'goseed'
 COMPOSE = ['docker', 'compose', '--env-file', ENV_FILE, '-p', PROJECT, '-f', 'deploy/compose/compose.yaml']
+LEGACY_SETTINGS = ('MEMBER_REGISTER_RATE', 'MEMBER_LOGIN_RATE', 'AUDIT_RETENTION_DAYS')
 
 def app_namespace(value):
     if not re.fullmatch(r'[a-z][a-z0-9_-]{0,47}', value):
@@ -29,6 +30,9 @@ def environment(root=Path(__file__).resolve().parents[1]):
     if not path.is_file():
         raise SystemExit(f'Missing {ENV_FILE}. Run make init.')
     env = os.environ.copy()
+    # Import only this deployment's previous overrides, never another project's shell defaults.
+    for key in LEGACY_SETTINGS:
+        env.pop(key, None)
     for line in ((path.parent / '.env.example').read_text() + '\n' + path.read_text()).splitlines():
         line = line.strip()
         if not line or line.startswith('#'):

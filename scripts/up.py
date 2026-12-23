@@ -110,7 +110,8 @@ def sql(settings, query):
 
 
 def migrations(domain):
-    paths = (ROOT / 'services' / domain / 'migrations').glob('*.sql')
+    folder = ROOT / 'services' / domain / 'migrations'
+    paths = [*folder.glob('*.sql'), *(p for p in folder.glob('[0-9]*_*.go') if not p.name.endswith('_test.go'))]
     versions = sorted(int(p.name.split('_', 1)[0]) for p in paths)
     if not versions or versions[0] <= 0 or len(set(versions)) != len(versions):
         raise SystemExit(f'Invalid {domain} migration list.')

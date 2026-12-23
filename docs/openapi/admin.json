@@ -4447,6 +4447,26 @@
         "revision": {
           "type": "string"
         },
+        "rule": {
+          "type": "object",
+          "required": [
+            "min",
+            "max",
+            "permission"
+          ],
+          "properties": {
+            "max": {
+              "type": "integer"
+            },
+            "min": {
+              "type": "integer"
+            },
+            "permission": {
+              "type": "string"
+            }
+          },
+          "$ref": "#/definitions/SettingRule"
+        },
         "type": {
           "type": "string"
         },
@@ -4511,6 +4531,26 @@
             "revision": {
               "type": "string"
             },
+            "rule": {
+              "type": "object",
+              "required": [
+                "min",
+                "max",
+                "permission"
+              ],
+              "properties": {
+                "max": {
+                  "type": "integer"
+                },
+                "min": {
+                  "type": "integer"
+                },
+                "permission": {
+                  "type": "string"
+                }
+              },
+              "$ref": "#/definitions/SettingRule"
+            },
             "type": {
               "type": "string"
             },
@@ -4527,6 +4567,25 @@
           "type": "string"
         },
         "traceId": {
+          "type": "string"
+        }
+      }
+    },
+    "SettingRule": {
+      "type": "object",
+      "required": [
+        "min",
+        "max",
+        "permission"
+      ],
+      "properties": {
+        "max": {
+          "type": "integer"
+        },
+        "min": {
+          "type": "integer"
+        },
+        "permission": {
           "type": "string"
         }
       }

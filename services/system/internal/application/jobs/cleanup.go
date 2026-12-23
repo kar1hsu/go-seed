@@ -128,9 +128,7 @@ func (s *Service) cleanup(ctx context.Context, job *model.Task) error {
 	if err = s.checkOwner(ctx, job); err != nil {
 		return err
 	}
-	if s.retentionDays > 0 {
-		failures = append(failures, s.rbac.Audit().Prune(ctx, now.AddDate(0, 0, -s.retentionDays)))
-	}
+	failures = append(failures, s.rbac.Audit().Prune(ctx, now))
 	if err = s.checkOwner(ctx, job); err != nil {
 		return err
 	}

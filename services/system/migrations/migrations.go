@@ -29,7 +29,7 @@ func Up(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("migration lock unavailable")
 	}
 	defer conn.ExecContext(context.Background(), "SELECT RELEASE_LOCK("+lock+")")
-	provider, err := goose.NewProvider(goose.DialectMySQL, db, files, goose.WithDisableGlobalRegistry(true))
+	provider, err := goose.NewProvider(goose.DialectMySQL, db, files, goose.WithDisableGlobalRegistry(true), goose.WithGoMigrations(runtimeSettingsMigration()))
 	if err != nil {
 		return err
 	}

@@ -201,6 +201,11 @@ message DictionaryRecord {
   string created_at = 7;
   int64 item_count = 8;
 }
+message SettingRule {
+  int32 min = 1;
+  int32 max = 2;
+  string permission = 3;
+}
 message SettingRecord {
   string id = 1;
   string code = 2;
@@ -214,6 +219,7 @@ message SettingRecord {
   string dictionary_code = 10;
   string dictionary_name = 11;
   string value_label = 12;
+  SettingRule rule = 13;
 }
 message GetDictionaryRequest {
   string id = 1;
@@ -318,6 +324,12 @@ message TasksResponse { repeated TaskRecord items = 1; int64 total = 2; }
 // Internal transfer reference, never returned in HTTP JSON or persisted in a browser.
 message FileTransferResponse { string key = 1; FileRecord record = 2; }
 
+message GetMemberRateLimitsRequest {}
+message GetMemberRateLimitsResponse {
+  int32 login_per_minute = 1;
+  int32 register_per_minute = 2;
+}
+
 message CheckAccessRequest { string permission = 1; }
 message CheckAccessResponse { string admin_id = 1; }
 
@@ -388,6 +400,8 @@ service System {
   rpc RunSchedule(RunScheduleRequest) returns (TaskResponse);
   rpc GetMenuTree(GetMenuTreeRequest) returns (MenuTree);
   rpc SaveMenuTree(MenuTree) returns (MenuTree);
+ // Restricted to member-rpc. Only IP quotas are exposed, never arbitrary settings.
+ rpc GetMemberRateLimits(GetMemberRateLimitsRequest) returns (GetMemberRateLimitsResponse);
  rpc CheckAccess(CheckAccessRequest) returns (CheckAccessResponse);
  rpc ListFiles(ListFilesTasksRequest) returns (FilesResponse);
  rpc CreateFile(CreateFileRequest) returns (FileResponse);

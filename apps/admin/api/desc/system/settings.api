@@ -17,6 +17,11 @@ type (
 		CreatedAt   string `json:"createdAt"`
 		ItemCount   int64  `json:"itemCount"`
 	}
+	SettingRule {
+		Min        int32  `json:"min"`
+		Max        int32  `json:"max"`
+		Permission string `json:"permission"`
+	}
 	SettingRecord {
 		Id          string `json:"id"`
 		Code        string `json:"code"`
@@ -30,6 +35,7 @@ type (
 		DictionaryCode string `json:"dictionaryCode,optional"`
 		DictionaryName string `json:"dictionaryName,optional"`
 		ValueLabel string `json:"valueLabel,optional"`
+		Rule *SettingRule `json:"rule,optional,omitempty"`
 	}
 	GetDictionaryRequest {
 		Id string `path:"id"`

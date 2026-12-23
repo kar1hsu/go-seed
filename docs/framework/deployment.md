@@ -72,7 +72,7 @@ docker volume ls --filter label=com.docker.compose.project=goseed
 
 以下为单机开发环境步骤。原网关内置 Vue 的环境首次切换到独立 `admin-web` 时需要重建网关，请安排维护窗口。若仅应用这次拆分且数据库迁移和权限目录均未变化，备份后执行 `make compose-up` 即可。升级前核对分支、配置、镜像和卷，记录旧版本。备份 system、member、文件和原凭据，需要一致快照时暂停写入和任务。缺失的原密码和密钥须从备份恢复。
 
-在上面定义过 `seed_compose` 的终端，按本次变更选用命令。仅在新增配置时执行 `make init` 补齐缺项。先构建包含新版 SQL 的镜像，再迁移。
+在上面定义过 `seed_compose` 的终端，按本次变更选用命令。仅在新增配置时执行 `make init` 补齐缺项。先构建包含新版迁移的镜像，再迁移。
 
 ```bash
 seed_compose build
@@ -84,6 +84,10 @@ make web-publish              # 同时更新前端时执行
 ```
 
 原版 system 包含 `00010_schedules.sql`、`00011_task_recovery.sql` 和 `00012_setting_dictionary.sql`。新增任务表字段及计划依赖前两项。字典迁移增加可空的分类引用，原有四种类型的值保持不变。见 [system 迁移](../../services/system/migrations/)、[member 迁移](../../services/member/migrations/)和[字典验证](system-settings.md#启用与验证)。
+
+升级到 [system 00013](../../services/system/migrations/00013_runtime_settings.go) 前，暂停系统配置写入及旧版清理任务。保留旧环境文件，迁移命令仅在首次应用时导入 `MEMBER_REGISTER_RATE`、`MEMBER_LOGIN_RATE` 和 `AUDIT_RETENTION_DAYS`。原值不合法或已有同名业务键时，事务回滚，先处理冲突再重试。迁移完成后核对[三项内置配置](system-settings.md#内置配置)，从环境文件移除旧项。后续迁移、重建或重启都不会覆盖后台值。
+
+先同步权限并更新所有 system-rpc 实例，再更新 member-rpc、worker、API 和后台。旧版 system-rpc 不支持新的限额 RPC。全部实例就绪后再开放配置编辑与清理。普通角色按需授予「调整会员注册和登录限额」或「调整操作日志保留期」。
 
 ## 生产发版流程
 
