@@ -12,3 +12,4 @@ bin
 
 .data
 web/admin/public/pdfjs
+logs

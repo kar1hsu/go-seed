@@ -8,8 +8,14 @@ Telemetry:
   Batcher: otlpgrpc
 Log:
   ServiceName: system-rpc
-  Mode: console
+  Mode: ${LOG_MODE}
   Encoding: json
+  Path: logs/system-rpc
+  Rotation: size
+  MaxSize: 20
+  MaxBackups: 4
+  KeepDays: 7
+  FileTimeFormat: "20060102-150405.000"
 MySQL:
   Host: ${MYSQL_HOST}
   Port: ${MYSQL_PORT}

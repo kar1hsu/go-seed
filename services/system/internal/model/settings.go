@@ -19,6 +19,9 @@ type DictionaryItem struct {
 type Setting struct {
 	ID                                   uint64 `gorm:"primaryKey"`
 	Code, Name, Description, Type, Value string
+	DictionaryCode                       *string
+	DictionaryName                       string `gorm:"->;-:migration"`
+	ValueLabel                           string `gorm:"->;-:migration"`
 	Enabled                              bool
 	CreatedAt, UpdatedAt                 time.Time
 }

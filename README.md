@@ -6,7 +6,7 @@ GoSeed 是基于 **go-zero** 的 Go 项目开发脚手架，提供管理端 API�
 
 后端使用 **GORM + MySQL、Redis、Casbin、RabbitMQ、robfig/cron**，管理后台使用 **Vue 3 + TypeScript + Element Plus**。项目包含可运行的会员业务样板、契约生成脚本、Docker Compose 和 CI。
 
-[快速启动](#快速启动) · [本地开发](#本地开发) · [架构与目录](#架构与目录) · [开发新模块](docs/new-module-guide.md) · [文档导航](#文档导航)
+[快速启动](#快速启动) · [使用自己的 Go module](#使用自己的-go-module) · [日志与 Grafana](#日志与-grafana) · [本地开发](#本地开发) · [架构与目录](#架构与目录) · [开发新模块](docs/new-module-guide.md) · [文档导航](#文档导航)
 
 ## 已实现功能
 
@@ -15,7 +15,7 @@ GoSeed 是基于 **go-zero** 的 Go 项目开发脚手架，提供管理端 API�
 | 管理员认证 | Ed25519 JWT、刷新 Cookie 轮换、退出登录、修改密码与会话撤销 |
 | 权限管理 | 管理员增改、启停与角色分配；Casbin RBAC、菜单与按钮授权、服务端权限校验 |
 | 操作日志 | 管理员、角色、字典、配置等变更的事务审计；按操作人、对象、日期和 Trace ID 查询 |
-| 字典与配置 | 字典分类和子项；文本、整数、布尔、JSON 配置；编辑冲突检测 |
+| 字典与配置 | 字典分类与子项、文本、整数、布尔、JSON 和[字典单选配置](docs/system-settings.md#用字典限定可选值)，支持引用保护和编辑冲突检测 |
 | 私有文件 | 本地或 S3 兼容存储；上传、下载、图片/PDF/文本预览；按配置时区生成日期目录与随机文件名 |
 | 队列与定时任务 | RabbitMQ、事务 outbox、Redis 调度锁、多副本消费与调度、后台管理 Cron 计划、执行记录与失败重试 |
 | C 端会员 | 账号密码注册登录、个人资料、改密与会话；后台查询和启停；独立 RPC、数据库账号、密钥与 Cookie |
@@ -32,7 +32,7 @@ GoSeed 是基于 **go-zero** 的 Go 项目开发脚手架，提供管理端 API�
 git clone --recurse-submodules https://github.com/kar1hsu/go-seed.git
 cd go-seed
 make init                          # 创建 .env，生成独立认证密钥与随机初始密码
-make compose-up                    # 构建并启动全部服务及 MySQL / Redis / RabbitMQ
+make compose-up                    # 构建并启动业务服务及 MySQL / Redis / RabbitMQ
 make compose-migrate               # 执行 system 和 member 数据库迁移
 make compose-bootstrap             # 初始化管理员与超级管理员角色
 ```
@@ -47,6 +47,35 @@ make compose-down                  # 移除所有 profile 的容器和网络，�
 ```
 
 Compose 提供同源入口，RPC 端口不发布到宿主机。它用于开发和部署参考；生产环境需要按[生产配置](docs/production.md)设置 `GOSEED_MODE=pro`、TLS、Secure Cookie、允许来源和密钥管理。
+
+## 使用自己的 Go module
+
+在新克隆的目录内执行 `make new`，让 Go 导入路径与自己的项目一致。目录名可以自由选择。
+
+```bash
+git clone --recurse-submodules https://github.com/kar1hsu/go-seed.git go-demo
+cd go-demo
+make new MODULE=go-demo
+```
+
+计划发布到代码托管平台时可直接使用 `make new MODULE=example.com/team/go-demo`。需要本机安装 Go、Python 3.10+、make、curl 和 unzip。缺少生成器时会按项目固定版本安装到 `.tools/bin`。命令在临时目录校验 Go 依赖并重新生成 API 与 RPC 代码，成功后写回。相同 module 重复执行会直接结束。
+
+这一步保留 Git 远端、产品名称、部署配置和本地数据。接着从上面的 `make init` 开始启动，或按下文准备开发环境。
+
+## 日志与 Grafana
+
+原版和 mini 可在不同目录并行测试。两套环境分别使用独立的 Compose 项目、数据卷、端口、登录 Cookie 和配置文件。
+
+| 版本 | Compose 项目 | 配置文件 | 后台 | Grafana（可选） |
+| --- | --- | --- | --- | --- |
+| 0.x | `goseed` | `.env` | `8088` | `13000` |
+| 0.x-mini | `goseed-mini` | `.env.mini` | `8188` | `14000` |
+
+Compose 默认将网关和六个 Go 服务的日志保存到当前项目的 `logs/`，即使不启用观测组件也能排查问题。运行 `make logs` 跟踪日志，或用 `grep -RF '响应中的 traceId' logs/` 关联请求。
+
+`.env` 中的 `GRAFANA_ENABLED` 默认为 `false`。改为 `true` 并执行 `make compose-up`，即可一并启用 Grafana、Loki、Tempo、Alloy 和 API/RPC 链路上报。改回 `false` 再执行同一命令可关闭。两种模式下宿主机日志都会继续写入。已有环境请保留原配置文件，先执行 `make init` 补齐配置，再执行 `make compose-up` 和 `make compose-migrate` 应用新镜像与字典关联迁移。
+
+只需临时查看时，执行 `make observability-up`，使用 `.env` 中的 `GRAFANA_ADMIN_USER` 和 `GRAFANA_ADMIN_PASSWORD` 登录 [Grafana Explore](http://127.0.0.1:13000/explore)。用完执行 `make observability-down`。更多示例见[日志与链路排障](docs/observability.md)。
 
 ## 本地开发
 
@@ -92,7 +121,7 @@ make dev                           # 启动六个 Go 进程和 Vite，Ctrl+C 统
 
 在「系统管理 → 定时任务」中调整五段 Cron 表达式、启停、错过后的处理方式或手动执行。点击最近任务可查看执行结果。新计划只可选择已注册的系统任务，当前提供清理任务。文件删除、字典导出由业务操作触发。
 
-已有环境先按[升级步骤](docs/files-and-tasks.md#升级与多副本部署)补齐凭证、迁移和权限。Compose 默认各启动一个副本。需要双副本时，将下面两项写入 `.env` 后运行 `make compose-up`，使用观测组件时运行 `make observability-up`。
+已有环境先按[升级步骤](docs/files-and-tasks.md#升级与多副本部署)补齐凭证、迁移和权限。Compose 默认各启动一个副本。需要双副本时，将下面两项写入 `.env` 后运行 `make compose-up`。
 
 ```dotenv
 SYSTEM_WORKER_REPLICAS=2
@@ -149,10 +178,12 @@ Go 运行镜像采用固定 digest 的 **Distroless Debian 13 nonroot**，包含
 | --- | --- |
 | `make check` | 格式、依赖边界、文档链接、vet、前端类型/格式和生成一致性检查 |
 | `make test` / `make build` | 无外部服务依赖的测试 / 六个服务、probe 与管理端构建 |
+| `make new MODULE=go-demo` | 使用自己的 Go module，更新内部导入和生成代码 |
+| `make logs` / `make logs-smoke` | 跟踪宿主机上的请求和错误日志，或验证写入及敏感字段过滤 |
 | `make observability-up` | 启动本地观测组件，开启 API、RPC 的 OTLP 上报 |
 | `make test-observability` | 在隔离栈验证零基础采样、隐私字段、全栈关闭及数据卷保留 |
 | `make observability-smoke` | 验证日志与链路关联、脱敏、探活过滤 |
-| `make observability-down` | 停止四个观测组件，保留观测数据；`make compose-up` 还原默认应用配置 |
+| `make observability-down` | 停止四个观测组件和内置链路上报，保留日志与观测数据 |
 | `make smoke` | 检查已运行服务的 API、RPC、MySQL、Redis、RabbitMQ 和各任务副本 |
 | `make test-auth` / `make auth-smoke` | MySQL 认证并发测试 / HTTP 会话链路 |
 | `make test-rbac` / `make rbac-smoke` | 权限、并发调度、消息重投和优雅退出测试 / HTTP 管理链路 |

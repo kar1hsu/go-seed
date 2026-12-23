@@ -9,6 +9,7 @@ import (
 	"github.com/kar1hsu/go-seed/services/system/worker/internal/handler"
 	"github.com/kar1hsu/go-seed/services/system/worker/internal/svc"
 	"github.com/zeromicro/go-zero/core/conf"
+	"github.com/zeromicro/go-zero/core/logx"
 	"log"
 	"net/http"
 	"os/signal"
@@ -33,11 +34,13 @@ func run() error {
 	if err := c.SetUp(); err != nil {
 		return err
 	}
+	defer logx.Close()
 	s, err := svc.New(c)
 	if err != nil {
 		return err
 	}
 	defer s.Close()
+	logx.Infow("service starting", logx.Field("service", c.Name))
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer cancel()
 	done := make(chan struct{})

@@ -162,6 +162,8 @@ system-scheduler 支持多副本。各实例按相同服务时区解析五段 Cr
 
 ## 部署与可观测性
 
+应用日志由容器直接写入宿主机的 `logs/`。配置 `GRAFANA_ENABLED=true` 后，Compose 额外启动 Grafana、Loki、Tempo 与 Alloy，采集同一批日志并关联 API/RPC 链路。关闭集中查询时，业务服务仍可独立写日志。
+
 | 组件 | 本地默认端口 | 部署要求 |
 | --- | --- | --- |
 | 统一入口 | `8088` | `/admin/` 静态页，`/admin-api/` 转发管理 API，`/api/` 转发业务 API |

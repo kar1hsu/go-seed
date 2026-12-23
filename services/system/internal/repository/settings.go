@@ -70,7 +70,13 @@ func (r *Settings) ListSettings(ctx context.Context, page, size int64, keyword, 
 		return nil, 0, err
 	}
 	items := []model.Setting{}
-	err := q.Order("id DESC").Offset(int((page - 1) * size)).Limit(int(size)).Find(&items).Error
+	// Page first so label lookups are bounded and never affect keyword matching or counts.
+	pageQuery := q.Order("id DESC").Offset(int((page - 1) * size)).Limit(int(size))
+	err := r.db.WithContext(ctx).Table("(?) AS s", pageQuery).
+		Select("s.*, d.name AS dictionary_name, i.label AS value_label").
+		Joins("LEFT JOIN dictionaries d ON d.code = s.dictionary_code").
+		Joins("LEFT JOIN dictionary_items i ON i.dictionary_id = d.id AND i.value = s.value COLLATE utf8mb4_bin").
+		Order("s.id DESC").Scan(&items).Error
 	return items, total, err
 }
 func (r *Settings) Setting(ctx context.Context, id uint64) (*model.Setting, error) {
@@ -82,8 +88,27 @@ func (r *Settings) CreateSetting(ctx context.Context, item *model.Setting) error
 	return r.db.WithContext(ctx).Create(item).Error
 }
 func (r *Settings) UpdateSetting(ctx context.Context, item *model.Setting) error {
-	return r.db.WithContext(ctx).Model(&model.Setting{}).Where("id = ?", item.ID).Updates(map[string]any{"name": item.Name, "description": item.Description, "value": item.Value, "enabled": item.Enabled, "updated_at": item.UpdatedAt}).Error
+	return r.db.WithContext(ctx).Model(&model.Setting{}).Where("id = ?", item.ID).Updates(map[string]any{"name": item.Name, "description": item.Description, "value": item.Value, "dictionary_code": item.DictionaryCode, "enabled": item.Enabled, "updated_at": item.UpdatedAt}).Error
 }
 func (r *Settings) DeleteSetting(ctx context.Context, id uint64) error {
 	return r.db.WithContext(ctx).Delete(&model.Setting{}, id).Error
+}
+
+// Resolve a live option in the same transaction as the setting mutation.
+func (r *Settings) EnabledOption(ctx context.Context, code, value string) (string, string, error) {
+	var option struct{ Name, Label string }
+	err := r.db.WithContext(ctx).Table("dictionaries d").
+		Select("d.name, i.label").
+		Joins("JOIN dictionary_items i ON i.dictionary_id = d.id").
+		Where("d.code = ? AND d.enabled = TRUE AND i.value = ? AND i.enabled = TRUE", code, value).
+		Take(&option).Error
+	return option.Name, option.Label, err
+}
+
+// Only distinct values are needed, even when many settings share the same option.
+func (r *Settings) ReferencedValues(ctx context.Context, code string) ([]string, error) {
+	var values []string
+	err := r.db.WithContext(ctx).Model(&model.Setting{}).Where("dictionary_code = ?", code).
+		Select("DISTINCT value COLLATE utf8mb4_bin").Scan(&values).Error
+	return values, err
 }

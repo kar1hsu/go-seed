@@ -209,3 +209,120 @@ func TestSettingsConcurrentRevisionAndAuditRollback(t *testing.T) {
 		t.Fatal("failed create persisted")
 	}
 }
+
+func TestSettingDictionaryReferences(t *testing.T) {
+	f := setup(t)
+	input := dictionaryInput()
+	input.Items = append(input.Items, model.DictionaryItem{Value: "off", Label: "已停用"})
+	d, err := f.a.CreateDictionary(ctx, f.root, "order.status", input)
+	require(t, err)
+	other := dictionaryInput()
+	other.Enabled = false
+	disabled, err := f.a.CreateDictionary(ctx, f.root, "disabled", other)
+	require(t, err)
+	create := func(raw, key, value string) (*model.Setting, error) {
+		return f.a.CreateSetting(ctx, raw, "order.initial", "dictionary", SettingInput{
+			Name: "初始状态", DictionaryCode: key, Value: value, Enabled: true,
+		})
+	}
+	for _, tc := range [][2]string{{"missing", "pending"}, {"disabled", "pending"}, {"order.status", "off"}, {"order.status", "Pending"}, {"order.status", "missing"}} {
+		_, err = create(f.root, tc[0], tc[1])
+		code(t, err, codes.InvalidArgument)
+	}
+	id, editor := f.user(t, "setting_editor")
+	role := f.role(t, "setting_only", resources.SettingRead, resources.SettingCreate, resources.SettingUpdate)
+	f.assign(t, id, role)
+	_, err = create(editor, d.Record.Code, "pending")
+	code(t, err, codes.PermissionDenied)
+
+	s, err := create(f.root, d.Record.Code, "pending")
+	require(t, err)
+	if s.DictionaryCode == nil || *s.DictionaryCode != d.Record.Code || s.ValueLabel != "待处理" || s.DictionaryName != input.Name {
+		t.Fatalf("create binding: %+v", s)
+	}
+	revision := Revision(d.Record.UpdatedAt)
+	for _, change := range []string{"category", "disable", "remove", "rename"} {
+		next := dictionaryInput()
+		switch change {
+		case "category":
+			next.Enabled = false
+		case "disable":
+			next.Items[0].Enabled = false
+		case "remove":
+			next.Items = next.Items[1:]
+		case "rename":
+			next.Items[0].Value = "new"
+		}
+		code(t, f.b.UpdateDictionary(ctx, f.root, d.Record.ID, next, revision), codes.FailedPrecondition)
+	}
+	input.Name = "流程状态"
+	input.Items[0].Label = "等待处理"
+	input.Items[0].Sort = 7
+	require(t, f.b.UpdateDictionary(ctx, f.root, d.Record.ID, input, revision))
+	q := Query{Page: 1, PageSize: 10, Enabled: "all", Keyword: "初始"}
+	read := func(raw string) model.Setting {
+		t.Helper()
+		rows, total, err := f.a.ListSettings(ctx, raw, q)
+		require(t, err)
+		if len(rows) != 1 || total != 1 || rows[0].ID != s.ID || rows[0].DictionaryCode == nil {
+			t.Fatal("missing dictionary reference")
+		}
+		return rows[0]
+	}
+	if got := read(f.root); got.Value != "pending" || got.ValueLabel != "等待处理" || got.DictionaryName != "流程状态" || Revision(got.UpdatedAt) != Revision(s.UpdatedAt) {
+		t.Fatalf("labels should resolve without modifying the setting: %+v", got)
+	}
+	if got := read(editor); got.Value != "pending" || got.ValueLabel != "" || got.DictionaryName != "" {
+		t.Fatal("unexpected dictionary label exposure")
+	}
+	update := SettingInput{Name: s.Name, Value: "done", DictionaryCode: d.Record.Code}
+	code(t, f.a.UpdateSetting(ctx, editor, s.ID, update, Revision(s.UpdatedAt)), codes.PermissionDenied)
+	update.DictionaryCode = disabled.Record.Code
+	code(t, f.a.UpdateSetting(ctx, f.root, s.ID, update, Revision(s.UpdatedAt)), codes.InvalidArgument)
+	other.Enabled = true
+	require(t, f.a.UpdateDictionary(ctx, f.root, disabled.Record.ID, other, Revision(disabled.Record.UpdatedAt)))
+	require(t, f.b.UpdateSetting(ctx, f.root, s.ID, update, Revision(s.UpdatedAt)))
+	changed := read(f.root)
+	if changed.Enabled || *changed.DictionaryCode != "disabled" || changed.ValueLabel != "已完成" {
+		t.Fatalf("failed to rebind: %+v", changed)
+	}
+	var log model.AuditLog
+	require(t, f.db.Where("target_key = ? AND action = ?", s.Code, resources.SettingUpdate).First(&log).Error)
+	if !strings.Contains(log.ChangesJSON, "dictionaryCode") || !strings.Contains(log.ChangesJSON, "order.status") || !strings.Contains(log.ChangesJSON, "disabled") {
+		t.Fatal("dictionary binding not audited")
+	}
+	// Disabled settings are still references. A value must not silently disappear.
+	next, err := f.a.GetDictionary(ctx, f.root, disabled.Record.ID)
+	require(t, err)
+	other.Enabled = false
+	code(t, f.b.UpdateDictionary(ctx, f.root, disabled.Record.ID, other, Revision(next.Record.UpdatedAt)), codes.FailedPrecondition)
+	require(t, f.b.DeleteSetting(ctx, f.root, s.ID, Revision(changed.UpdatedAt)))
+	require(t, f.b.UpdateDictionary(ctx, f.root, disabled.Record.ID, other, Revision(next.Record.UpdatedAt)))
+	next, err = f.a.GetDictionary(ctx, f.root, disabled.Record.ID)
+	require(t, err)
+	require(t, f.a.DeleteDictionary(ctx, f.root, disabled.Record.ID, Revision(next.Record.UpdatedAt)))
+}
+
+func TestSettingDictionaryConcurrentDisableAndBind(t *testing.T) {
+	f := setup(t)
+	d, err := f.a.CreateDictionary(ctx, f.root, "race.options", dictionaryInput())
+	require(t, err)
+	start := make(chan struct{})
+	created := make(chan error, 1)
+	go func() {
+		<-start
+		_, err := f.a.CreateSetting(ctx, f.root, "race.setting", "dictionary", SettingInput{Name: "状态", Enabled: true, DictionaryCode: d.Record.Code, Value: "pending"})
+		created <- err
+	}()
+	next := dictionaryInput()
+	next.Items[0].Enabled = false
+	close(start)
+	disabled := f.b.UpdateDictionary(ctx, f.root, d.Record.ID, next, Revision(d.Record.UpdatedAt))
+	bound := <-created
+	if disabled == nil {
+		code(t, bound, codes.InvalidArgument)
+	} else {
+		require(t, bound)
+		code(t, disabled, codes.FailedPrecondition)
+	}
+}

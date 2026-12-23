@@ -703,6 +703,7 @@ export interface components {
         CreateSettingRequest: {
             code: string;
             description: string;
+            dictionaryCode?: string;
             enabled: boolean;
             name: string;
             type: string;
@@ -991,12 +992,15 @@ export interface components {
             code: string;
             createdAt: string;
             description: string;
+            dictionaryCode?: string;
+            dictionaryName?: string;
             enabled: boolean;
             id: string;
             name: string;
             revision: string;
             type: string;
             value: string;
+            valueLabel?: string;
         };
         SettingResponse: {
             code: number;
@@ -1069,6 +1073,7 @@ export interface components {
         };
         UpdateSettingRequest: {
             description: string;
+            dictionaryCode?: string;
             enabled: boolean;
             name: string;
             revision: string;

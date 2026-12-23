@@ -7503,6 +7503,9 @@
           "description": {
             "type": "string"
           },
+          "dictionaryCode": {
+            "type": "string"
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -8653,6 +8656,12 @@
           "description": {
             "type": "string"
           },
+          "dictionaryCode": {
+            "type": "string"
+          },
+          "dictionaryName": {
+            "type": "string"
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -8669,6 +8678,9 @@
             "type": "string"
           },
           "value": {
+            "type": "string"
+          },
+          "valueLabel": {
             "type": "string"
           }
         }
@@ -8956,6 +8968,9 @@
         ],
         "properties": {
           "description": {
+            "type": "string"
+          },
+          "dictionaryCode": {
             "type": "string"
           },
           "enabled": {

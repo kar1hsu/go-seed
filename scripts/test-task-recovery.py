@@ -35,6 +35,11 @@ def isolated_stack(directory):
         service.pop('networks', None)
         if 'container_name' in service:
             raise RuntimeError('Cannot isolate a fixed container name')
+        if service.get('environment', {}).get('LOG_MODE') == 'file':
+            # Disposable fixtures must not mount the checkout's real logs.
+            service['environment']['LOG_MODE'] = 'console'
+            service['volumes'] = [v for v in service.get('volumes', [])
+                                  if v['target'] not in ('/app/logs/system-worker', '/app/logs/system-scheduler')]
         for mount in service.get('volumes', []):
             if mount['type'] != 'volume':
                 raise RuntimeError('Recovery tests require project-scoped named volumes')

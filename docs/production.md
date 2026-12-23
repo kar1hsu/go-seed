@@ -78,7 +78,9 @@ CA 证书与 tzdata 由 static 镜像提供，`TZ` 及 Go 内嵌时区数据继�
 
 ## 可观测性部署
 
-Grafana 查询权限、Docker socket 权限、OTLP 传输和尾部采样的部署边界见[可观测性生产配置](observability.md#生产配置)。
+`GRAFANA_ENABLED=false` 时只需为日志预留宿主机磁盘。`make init` 在项目根创建 `logs/`，按服务设置可写子目录。Go 镜像继续以 UID 65532 运行，Compose 通过 `LOG_GID` 追加宿主机组权限。在 Linux 上迁移目录或更换运行用户时，确保该组仍有读写权限，避免将目录开放给所有人。
+
+启用内置观测时，Alloy 只读挂载这棵目录，采集位置写入独立数据卷。线上应限制日志目录读权限，监控磁盘余量，并按保留要求归档已退出副本的目录。Grafana 查询权限、OTLP 传输和尾部采样见[可观测性生产配置](observability.md#生产配置)。
 
 ## 消息与调度
 

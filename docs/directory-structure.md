@@ -12,6 +12,7 @@ go-seed/
 ├── go.sum
 ├── Makefile                          # 统一开发命令
 ├── .env.example                      # 本地环境变量清单，无真实凭证
+├── logs/                             # make init 创建，按服务挂载，忽略提交
 ├── .gitignore
 ├── .github/workflows/                # 检查、构建与发布
 ├── apps/                             # 面向客户端的 HTTP 入口
@@ -220,7 +221,7 @@ feature 独有状态留在 feature；不要把所有列表筛选和弹窗状态�
 
 ## 命名与配置
 
-- 产品展示名为 GoSeed，仓库名为 `go-seed`，Go module 固定为 `github.com/kar1hsu/go-seed`。
+- 产品展示名为 GoSeed，仓库名为 `go-seed`，Go module 以 `go.mod` 为准，默认值为 `github.com/kar1hsu/go-seed`。
 - Go 包名采用小写简短单词；手写文件使用 `snake_case.go`，类型与方法使用 Go 常规命名。
 - 进程、容器名使用 `admin-api`、`system-rpc` 等短横线形式；目录按 `apps/admin/api`、`services/system/rpc` 表达层级。
 - HTTP 资源使用复数名词，前缀为 `/admin-api/v1` 与 `/api/v1`；JSON 使用 camelCase。

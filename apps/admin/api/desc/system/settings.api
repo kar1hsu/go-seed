@@ -27,6 +27,9 @@ type (
 		CreatedAt   string `json:"createdAt"`
 		Type        string `json:"type"`
 		Value       string `json:"value"`
+		DictionaryCode string `json:"dictionaryCode,optional"`
+		DictionaryName string `json:"dictionaryName,optional"`
+		ValueLabel string `json:"valueLabel,optional"`
 	}
 	GetDictionaryRequest {
 		Id string `path:"id"`
@@ -79,6 +82,7 @@ type (
 		Enabled     bool   `json:"enabled"`
 		Value       string `json:"value"`
 		Type        string `json:"type"`
+		DictionaryCode string `json:"dictionaryCode,optional"`
 	}
 	UpdateSettingRequest {
 		Id          string `path:"id"`
@@ -87,6 +91,7 @@ type (
 		Enabled     bool   `json:"enabled"`
 		Value       string `json:"value"`
 		Revision    string `json:"revision"`
+		DictionaryCode string `json:"dictionaryCode,optional"`
 	}
 	SettingListData {
 		Items    []SettingRecord `json:"items"`
