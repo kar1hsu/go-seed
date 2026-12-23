@@ -36,7 +36,6 @@ apps/admin/api/
 │   ├── member/users.api           后台会员管理
 │   └── system/                    management、menu、audit、settings、files、ping
 ├── etc/admin-api.yaml             进程配置
-├── resources/endpoints.yaml       身份要求与权限映射
 └── internal/
     ├── config/                    配置类型
     ├── handler/                   routes.go、按 group 生成的 handler
@@ -69,9 +68,9 @@ services/system/
 │   └── task/                      任务类型和消息协议
 ├── worker/                        Asynq / Redis 消费和 outbox 投递
 ├── scheduler/                     向队列发送小时清理触发消息
-├── cmd/system/                    migrate、bootstrap、sync-resources、disable
+├── cmd/system/                    migrate、bootstrap、disable
 ├── migrations/                    goose SQL、Go 迁移和嵌入代码
-└── resources/                     领域权限、Casbin 模型、生成的权限和菜单目录
+└── resources/                     领域权限常量、Casbin 模型、生成的页面组件清单
 ```
 
 `rpc/internal` 仅供 RPC 进程使用，`services/system/internal` 供领域内进程与命令共享。worker 和 scheduler 通过各自的 `main.go`、`etc/`、`internal/` 装配依赖。可复用业务规则写在领域用例中，不导入另一个进程的 logic。
@@ -131,6 +130,6 @@ go-zero 已提供的日志、配置、熔断等直接使用，不为了统一名
 | 初始 handler、logic、config、ServiceContext、main | 生成骨架后由项目维护 | 保持生成器约定。新增方法交由 goctl 补充 |
 | application、repository、迁移、前端 feature | 业务开发者 | 正常修改和验证 |
 | `docs/openapi/*.json`、`web/admin/src/api/generated/*.ts` | 派生文档和类型 | `make gen-web` 从 HTTP 契约生成 |
-| `permissions.generated.yaml`、`menus.generated.json`、`resources.generated.ts` | 聚合权限目录、服务端菜单目录和前端资源 | 改领域权限、路由映射或菜单声明，再执行 `make gen-web` |
+| `services/system/resources/components.generated.json` | 可绑定的页面组件名称 | 在 `web/admin/src/features/` 增删 `*Page.vue` 后运行 `make gen-web` |
 
 具体保留或覆盖行为取决于固定的 goctl 版本和模板。生成脚本必须验证重复生成不会覆盖手写内容。升级工具或模板时先在临时目录比较结果。删除或重命名接口后，审查并清理遗留骨架文件，不能只运行生成命令就认为清理完成。

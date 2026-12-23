@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   Fold,
   Expand,
+  ArrowLeft,
   ArrowRight,
   MoreFilled,
   Link,
@@ -11,18 +12,22 @@ import {
   RefreshRight,
 } from '@element-plus/icons-vue'
 import {
+  ElDialog,
   ElDropdown,
   ElDropdownMenu,
   ElDropdownItem,
   ElMessage,
+  ElScrollbar,
+  type ScrollbarInstance,
 } from 'element-plus'
 import { useAuthStore, authMessage } from '../features/auth/store'
-import { navigation } from '../router/navigation'
-import { presentationGroups } from '../router/menu-layout'
+import ForbiddenPage from '../features/auth/pages/ForbiddenPage.vue'
+import { presentationGroups, shortcut } from '../router/menu-layout'
 import SidebarNavigation from './SidebarNavigation.vue'
 import PageTab from './PageTab.vue'
 import TabActions from './TabActions.vue'
 import { closeTabs, type CloseAction } from './tabs'
+import { useTabScroll } from './use-tab-scroll'
 import { project } from '../app/project'
 import { useDashboardStore } from '../features/dashboard/store'
 
@@ -36,7 +41,23 @@ const mobileOpen = ref(false)
 const mobile = ref(false)
 const visited = ref<string[]>(['/'])
 const pageVersion = ref(0)
-const tabsElement = ref<HTMLElement>()
+const workspace = ref<ScrollbarInstance>()
+watch(
+  [() => route.fullPath, pageVersion],
+  () => workspace.value?.setScrollTop(0),
+  { flush: 'post' },
+)
+const {
+  tabsElement,
+  trackElement,
+  overflow,
+  canLeft,
+  canRight,
+  scrollTabs,
+  wheelTabs,
+  updateScroll,
+  revealActive,
+} = useTabScroll()
 try {
   collapsed.value = localStorage.getItem('admin:menu:collapsed') === 'true'
 } catch {
@@ -68,12 +89,17 @@ async function userAction(command: string) {
 }
 const groups = computed(() => presentationGroups(auth.navigation, auth.has))
 const pages = computed(() => groups.value.flatMap((group) => group.items))
+const docs = computed(() =>
+  shortcut(auth.navigation, 'api-docs/pages/ApiDocsPage'),
+)
 const current = computed(
   () =>
-    pages.value.find((item) => item.path === route.path) ||
-    (route.name === 'forbidden'
-      ? { ...navigation[0]!, title: '暂无访问权限', group: '账户' }
-      : navigation[0]!),
+    pages.value.find((item) => item.path === route.path) ?? {
+      title: '暂无访问权限',
+      group: '账户',
+      view: ForbiddenPage,
+      id: 'forbidden',
+    },
 )
 const tabs = computed(() =>
   visited.value
@@ -116,15 +142,13 @@ async function tabAction(path: string, command: string) {
 }
 watch([() => route.path, tabs], async () => {
   await nextTick()
-  tabsElement.value
-    ?.querySelector('[aria-current="page"]')
-    ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  revealActive()
 })
 watch(
   () => route.path,
   (path) => {
     if (
-      navigation.some((item) => item.path === path) &&
+      pages.value.some((item) => item.path === path) &&
       !visited.value.includes(path)
     )
       visited.value.push(path)
@@ -132,22 +156,13 @@ watch(
   },
   { immediate: true },
 )
-watch(
-  () => auth.permissions,
-  () => {
-    visited.value = visited.value.filter((path) =>
-      navigation.some(
-        (item) => item.path === path && auth.has(item.permission),
-      ),
-    )
-    if (
-      auth.admin &&
-      typeof route.meta.permission === 'string' &&
-      !auth.has(route.meta.permission)
-    )
-      void router.replace('/forbidden')
-  },
-)
+watch(pages, (available) => {
+  if (!auth.admin) return
+  const allowed = new Set(available.map((item) => item.path))
+  visited.value = visited.value.filter((path) => allowed.has(path))
+  if (route.name === 'workspace' && !allowed.has(route.path))
+    void router.replace('/forbidden')
+})
 watch(
   () => current.value.title,
   (title) => {
@@ -163,23 +178,25 @@ onBeforeUnmount(() => media.removeEventListener('change', updateMedia))
 </script>
 
 <template>
-  <div
-    class="admin-shell"
-    :class="{ 'is-collapsed': collapsed, 'mobile-open': mobileOpen }"
-    @keydown.esc="mobileOpen = false"
-  >
+  <div class="admin-shell" :class="{ 'is-collapsed': collapsed && !mobile }">
     <a class="skip-link" href="#main-content">跳到内容</a>
-    <button
-      v-if="mobileOpen"
-      class="sidebar-mask"
-      aria-label="关闭导航菜单"
-      @click="mobileOpen = false"
-    ></button>
-    <aside
-      class="app-sidebar"
-      aria-label="侧边导航"
-      :inert="mobile && !mobileOpen"
+    <ElDialog
+      v-if="mobile"
+      v-model="mobileOpen"
+      title="导航菜单"
+      class="admin-dialog navigation-dialog"
+      width="420px"
+      align-center
+      append-to-body
+      destroy-on-close
     >
+      <SidebarNavigation
+        :groups="groups"
+        :collapsed="false"
+        @navigate="mobileOpen = false"
+      />
+    </ElDialog>
+    <aside v-else class="app-sidebar" aria-label="侧边导航">
       <RouterLink
         class="app-brand"
         to="/"
@@ -187,7 +204,7 @@ onBeforeUnmount(() => media.removeEventListener('change', updateMedia))
         ><img :src="project.logo" alt="" /><strong>{{ project.name }}</strong
         ><span>Admin</span></RouterLink
       >
-      <SidebarNavigation :groups="groups" :collapsed="collapsed && !mobile" />
+      <SidebarNavigation :groups="groups" :collapsed="collapsed" />
       <div class="sidebar-bottom">
         <span>v{{ project.version }}</span
         ><button
@@ -205,7 +222,7 @@ onBeforeUnmount(() => media.removeEventListener('change', updateMedia))
           <div class="header-left">
             <button
               class="icon-button"
-              aria-label="切换侧边栏"
+              :aria-label="mobile ? '打开导航菜单' : '切换侧边栏'"
               :aria-expanded="mobile ? mobileOpen : !collapsed"
               @click="toggleSidebar"
             >
@@ -226,10 +243,11 @@ onBeforeUnmount(() => media.removeEventListener('change', updateMedia))
               title="项目仓库"
               ><Link class="icon" /></a
             ><RouterLink
-              to="/api-docs"
+              v-if="docs"
+              :to="docs.path"
               class="icon-button"
-              title="接口文档"
-              aria-label="打开接口文档"
+              :title="docs.title"
+              :aria-label="'打开' + docs.title"
               ><Document class="icon" /></RouterLink
             ><span class="header-divider"></span>
             <ElDropdown trigger="click" @command="userAction">
@@ -257,18 +275,46 @@ onBeforeUnmount(() => media.removeEventListener('change', updateMedia))
           </div>
         </header>
         <div class="tabs-bar">
-          <nav ref="tabsElement" class="page-tabs" aria-label="已打开页面">
-            <PageTab
-              v-for="item in tabs"
-              :key="item.path"
-              :path="item.path"
-              :title="item.title"
-              :icon="item.icon"
-              :active="route.path === item.path"
-              v-bind="tabOptions(item.path)"
-              @action="(command) => tabAction(item.path, command)"
-            />
+          <button
+            v-if="overflow"
+            class="icon-button tab-arrow"
+            aria-label="向左滚动页签"
+            title="向左滚动页签"
+            :disabled="!canLeft"
+            @click="scrollTabs(-1)"
+          >
+            <ArrowLeft class="small-icon" />
+          </button>
+          <nav
+            ref="tabsElement"
+            class="page-tabs"
+            aria-label="已打开页面"
+            @scroll.passive="updateScroll"
+            @wheel="wheelTabs"
+          >
+            <div ref="trackElement" class="tab-track">
+              <PageTab
+                v-for="item in tabs"
+                :key="item.path"
+                :path="item.path"
+                :title="item.title"
+                :icon="item.icon"
+                :active="route.path === item.path"
+                v-bind="tabOptions(item.path)"
+                @action="(command) => tabAction(item.path, command)"
+              />
+            </div>
           </nav>
+          <button
+            v-if="overflow"
+            class="icon-button tab-arrow"
+            aria-label="向右滚动页签"
+            title="向右滚动页签"
+            :disabled="!canRight"
+            @click="scrollTabs(1)"
+          >
+            <ArrowRight class="small-icon" />
+          </button>
           <div class="tab-tools">
             <button
               class="icon-button tab-refresh"
@@ -297,14 +343,22 @@ onBeforeUnmount(() => media.removeEventListener('change', updateMedia))
           </div>
         </div>
       </div>
-      <main id="main-content" class="page-content">
-        <RouterView v-slot="{ Component }"
-          ><component
-            :is="Component"
-            :key="`${route.path}:${JSON.stringify(route.query)}:${pageVersion}`"
-        /></RouterView>
-      </main>
-      <footer class="app-footer">{{ project.name }} Admin</footer>
+      <ElScrollbar
+        ref="workspace"
+        class="workspace-scroll"
+        wrap-class="workspace-scroll-wrap"
+        view-class="workspace-content"
+        :tabindex="0"
+        aria-label="页面内容"
+      >
+        <main id="main-content" tabindex="-1" class="page-content">
+          <component
+            :is="current.view"
+            :key="`${current.id}:${route.path}:${JSON.stringify(route.query)}:${pageVersion}`"
+          />
+        </main>
+        <footer class="app-footer">{{ project.name }} Admin</footer>
+      </ElScrollbar>
     </div>
   </div>
 </template>

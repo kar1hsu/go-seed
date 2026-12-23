@@ -20,7 +20,9 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	System_GetMenuTree_FullMethodName              = "/goseed.system.v1.System/GetMenuTree"
-	System_SaveMenuTree_FullMethodName             = "/goseed.system.v1.System/SaveMenuTree"
+	System_CreateMenu_FullMethodName               = "/goseed.system.v1.System/CreateMenu"
+	System_UpdateMenu_FullMethodName               = "/goseed.system.v1.System/UpdateMenu"
+	System_DeleteMenu_FullMethodName               = "/goseed.system.v1.System/DeleteMenu"
 	System_GetMemberRateLimits_FullMethodName      = "/goseed.system.v1.System/GetMemberRateLimits"
 	System_CheckAccess_FullMethodName              = "/goseed.system.v1.System/CheckAccess"
 	System_ListFiles_FullMethodName                = "/goseed.system.v1.System/ListFiles"
@@ -67,7 +69,9 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type SystemClient interface {
 	GetMenuTree(ctx context.Context, in *GetMenuTreeRequest, opts ...grpc.CallOption) (*MenuTree, error)
-	SaveMenuTree(ctx context.Context, in *MenuTree, opts ...grpc.CallOption) (*MenuTree, error)
+	CreateMenu(ctx context.Context, in *MenuInput, opts ...grpc.CallOption) (*MenuTree, error)
+	UpdateMenu(ctx context.Context, in *UpdateMenuRequest, opts ...grpc.CallOption) (*MenuTree, error)
+	DeleteMenu(ctx context.Context, in *DeleteMenuRequest, opts ...grpc.CallOption) (*MenuTree, error)
 	// Restricted to member-rpc. Only IP quotas are exposed, never arbitrary settings.
 	GetMemberRateLimits(ctx context.Context, in *GetMemberRateLimitsRequest, opts ...grpc.CallOption) (*GetMemberRateLimitsResponse, error)
 	CheckAccess(ctx context.Context, in *CheckAccessRequest, opts ...grpc.CallOption) (*CheckAccessResponse, error)
@@ -100,7 +104,7 @@ type SystemClient interface {
 	UpdateRole(ctx context.Context, in *UpdateRoleRequest, opts ...grpc.CallOption) (*AdminActionResponse, error)
 	GrantRole(ctx context.Context, in *GrantRoleRequest, opts ...grpc.CallOption) (*AdminActionResponse, error)
 	DeleteRole(ctx context.Context, in *DeleteRoleRequest, opts ...grpc.CallOption) (*AdminActionResponse, error)
-	ListPermissions(ctx context.Context, in *ListPermissionsRequest, opts ...grpc.CallOption) (*ListPermissionsResponse, error)
+	ListPermissions(ctx context.Context, in *ListPermissionsRequest, opts ...grpc.CallOption) (*MenuTree, error)
 	AdminLogin(ctx context.Context, in *AdminLoginRequest, opts ...grpc.CallOption) (*AdminAuthResponse, error)
 	AdminRefresh(ctx context.Context, in *AdminRefreshRequest, opts ...grpc.CallOption) (*AdminAuthResponse, error)
 	AdminLogout(ctx context.Context, in *AdminLogoutRequest, opts ...grpc.CallOption) (*AdminActionResponse, error)
@@ -130,10 +134,30 @@ func (c *systemClient) GetMenuTree(ctx context.Context, in *GetMenuTreeRequest, 
 	return out, nil
 }
 
-func (c *systemClient) SaveMenuTree(ctx context.Context, in *MenuTree, opts ...grpc.CallOption) (*MenuTree, error) {
+func (c *systemClient) CreateMenu(ctx context.Context, in *MenuInput, opts ...grpc.CallOption) (*MenuTree, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MenuTree)
-	err := c.cc.Invoke(ctx, System_SaveMenuTree_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, System_CreateMenu_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *systemClient) UpdateMenu(ctx context.Context, in *UpdateMenuRequest, opts ...grpc.CallOption) (*MenuTree, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MenuTree)
+	err := c.cc.Invoke(ctx, System_UpdateMenu_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *systemClient) DeleteMenu(ctx context.Context, in *DeleteMenuRequest, opts ...grpc.CallOption) (*MenuTree, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MenuTree)
+	err := c.cc.Invoke(ctx, System_DeleteMenu_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -450,9 +474,9 @@ func (c *systemClient) DeleteRole(ctx context.Context, in *DeleteRoleRequest, op
 	return out, nil
 }
 
-func (c *systemClient) ListPermissions(ctx context.Context, in *ListPermissionsRequest, opts ...grpc.CallOption) (*ListPermissionsResponse, error) {
+func (c *systemClient) ListPermissions(ctx context.Context, in *ListPermissionsRequest, opts ...grpc.CallOption) (*MenuTree, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ListPermissionsResponse)
+	out := new(MenuTree)
 	err := c.cc.Invoke(ctx, System_ListPermissions_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
@@ -535,7 +559,9 @@ func (c *systemClient) CheckReady(ctx context.Context, in *CheckReadyRequest, op
 // for forward compatibility.
 type SystemServer interface {
 	GetMenuTree(context.Context, *GetMenuTreeRequest) (*MenuTree, error)
-	SaveMenuTree(context.Context, *MenuTree) (*MenuTree, error)
+	CreateMenu(context.Context, *MenuInput) (*MenuTree, error)
+	UpdateMenu(context.Context, *UpdateMenuRequest) (*MenuTree, error)
+	DeleteMenu(context.Context, *DeleteMenuRequest) (*MenuTree, error)
 	// Restricted to member-rpc. Only IP quotas are exposed, never arbitrary settings.
 	GetMemberRateLimits(context.Context, *GetMemberRateLimitsRequest) (*GetMemberRateLimitsResponse, error)
 	CheckAccess(context.Context, *CheckAccessRequest) (*CheckAccessResponse, error)
@@ -568,7 +594,7 @@ type SystemServer interface {
 	UpdateRole(context.Context, *UpdateRoleRequest) (*AdminActionResponse, error)
 	GrantRole(context.Context, *GrantRoleRequest) (*AdminActionResponse, error)
 	DeleteRole(context.Context, *DeleteRoleRequest) (*AdminActionResponse, error)
-	ListPermissions(context.Context, *ListPermissionsRequest) (*ListPermissionsResponse, error)
+	ListPermissions(context.Context, *ListPermissionsRequest) (*MenuTree, error)
 	AdminLogin(context.Context, *AdminLoginRequest) (*AdminAuthResponse, error)
 	AdminRefresh(context.Context, *AdminRefreshRequest) (*AdminAuthResponse, error)
 	AdminLogout(context.Context, *AdminLogoutRequest) (*AdminActionResponse, error)
@@ -591,8 +617,14 @@ type UnimplementedSystemServer struct{}
 func (UnimplementedSystemServer) GetMenuTree(context.Context, *GetMenuTreeRequest) (*MenuTree, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetMenuTree not implemented")
 }
-func (UnimplementedSystemServer) SaveMenuTree(context.Context, *MenuTree) (*MenuTree, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method SaveMenuTree not implemented")
+func (UnimplementedSystemServer) CreateMenu(context.Context, *MenuInput) (*MenuTree, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CreateMenu not implemented")
+}
+func (UnimplementedSystemServer) UpdateMenu(context.Context, *UpdateMenuRequest) (*MenuTree, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateMenu not implemented")
+}
+func (UnimplementedSystemServer) DeleteMenu(context.Context, *DeleteMenuRequest) (*MenuTree, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DeleteMenu not implemented")
 }
 func (UnimplementedSystemServer) GetMemberRateLimits(context.Context, *GetMemberRateLimitsRequest) (*GetMemberRateLimitsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetMemberRateLimits not implemented")
@@ -687,7 +719,7 @@ func (UnimplementedSystemServer) GrantRole(context.Context, *GrantRoleRequest) (
 func (UnimplementedSystemServer) DeleteRole(context.Context, *DeleteRoleRequest) (*AdminActionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method DeleteRole not implemented")
 }
-func (UnimplementedSystemServer) ListPermissions(context.Context, *ListPermissionsRequest) (*ListPermissionsResponse, error) {
+func (UnimplementedSystemServer) ListPermissions(context.Context, *ListPermissionsRequest) (*MenuTree, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListPermissions not implemented")
 }
 func (UnimplementedSystemServer) AdminLogin(context.Context, *AdminLoginRequest) (*AdminAuthResponse, error) {
@@ -750,20 +782,56 @@ func _System_GetMenuTree_Handler(srv interface{}, ctx context.Context, dec func(
 	return interceptor(ctx, in, info, handler)
 }
 
-func _System_SaveMenuTree_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(MenuTree)
+func _System_CreateMenu_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MenuInput)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SystemServer).SaveMenuTree(ctx, in)
+		return srv.(SystemServer).CreateMenu(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: System_SaveMenuTree_FullMethodName,
+		FullMethod: System_CreateMenu_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SystemServer).SaveMenuTree(ctx, req.(*MenuTree))
+		return srv.(SystemServer).CreateMenu(ctx, req.(*MenuInput))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _System_UpdateMenu_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateMenuRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SystemServer).UpdateMenu(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: System_UpdateMenu_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SystemServer).UpdateMenu(ctx, req.(*UpdateMenuRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _System_DeleteMenu_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteMenuRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SystemServer).DeleteMenu(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: System_DeleteMenu_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SystemServer).DeleteMenu(ctx, req.(*DeleteMenuRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1482,8 +1550,16 @@ var System_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _System_GetMenuTree_Handler,
 		},
 		{
-			MethodName: "SaveMenuTree",
-			Handler:    _System_SaveMenuTree_Handler,
+			MethodName: "CreateMenu",
+			Handler:    _System_CreateMenu_Handler,
+		},
+		{
+			MethodName: "UpdateMenu",
+			Handler:    _System_UpdateMenu_Handler,
+		},
+		{
+			MethodName: "DeleteMenu",
+			Handler:    _System_DeleteMenu_Handler,
 		},
 		{
 			MethodName: "GetMemberRateLimits",

@@ -3,7 +3,6 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import {
   ElButton,
   ElDialog,
-  ElDrawer,
   ElForm,
   ElFormItem,
   ElInput,
@@ -29,7 +28,7 @@ import { authMessage, useAuthStore } from '../../auth/store'
 const auth = useAuthStore()
 const { query, filters, items, total, loading, error, load, search, reset } =
   useList(settings.settings)
-const drawer = ref(false),
+const dialog = ref(false),
   selected = ref<Setting | null>(null)
 const preview = ref<Setting | null>(null)
 const form = reactive({
@@ -83,7 +82,7 @@ async function open(row?: Setting) {
   })
   formError.value = ''
   dictionaryReady.value = false
-  drawer.value = true
+  dialog.value = true
   await nextTick()
   formRef.value?.clearValidate()
 }
@@ -144,7 +143,7 @@ async function save() {
         code: form.code,
         type: form.type,
       })
-    drawer.value = false
+    dialog.value = false
     ElMessage.success('配置已保存')
     await load()
   } catch (cause) {
@@ -176,7 +175,7 @@ watch(
   () => {
     if (!auth.has('system.setting.read')) preview.value = null
     if (!auth.has('system.setting.read') || !editable.value)
-      drawer.value = false
+      dialog.value = false
   },
 )
 </script>
@@ -309,6 +308,7 @@ watch(
     </div>
   </section>
   <ElDialog
+    class="admin-dialog"
     :model-value="!!preview"
     :title="preview ? `${preview.name} · JSON 配置值` : 'JSON 配置值'"
     width="min(600px, calc(100% - 32px))"
@@ -324,8 +324,11 @@ watch(
       <ElButton @click="preview = null">关闭</ElButton>
     </template>
   </ElDialog>
-  <ElDrawer
-    :model-value="drawer"
+  <ElDialog
+    class="admin-dialog"
+    align-center
+    append-to-body
+    :model-value="dialog"
     :title="
       rule
         ? form.name
@@ -335,15 +338,15 @@ watch(
             : '查看配置'
           : '新增配置'
     "
-    size="min(560px, 100vw)"
+    width="560px"
     :close-on-click-modal="!saving"
     :close-on-press-escape="!saving"
     :show-close="!saving"
     destroy-on-close
-    @update:model-value="drawer = false"
+    @update:model-value="dialog = false"
   >
-    <p v-if="rule" class="drawer-intro">{{ form.description }}</p>
-    <p v-else class="drawer-intro">
+    <p v-if="rule" class="dialog-intro">{{ form.description }}</p>
+    <p v-else class="dialog-intro">
       配置键和值类型创建后不可修改，变更会记录到操作日志。
     </p>
     <div v-if="formError" class="error-notice" role="alert">
@@ -455,18 +458,19 @@ watch(
       /></ElFormItem>
     </ElForm>
     <template #footer
-      ><ElButton :disabled="saving" @click="drawer = false">{{
+      ><ElButton :disabled="saving" @click="dialog = false">{{
         editable ? '取消' : '关闭'
       }}</ElButton
       ><ElButton v-if="editable" type="primary" :loading="saving" @click="save"
         >保存配置</ElButton
       ></template
     >
-  </ElDrawer>
+  </ElDialog>
 </template>
 <style scoped>
 .json-preview {
-  max-height: 60vh;
-  overflow: auto;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 </style>

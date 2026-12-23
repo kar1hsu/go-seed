@@ -93,8 +93,7 @@ export const useAuthStore = defineStore('auth', () => {
       channel = new BroadcastChannel('admin-api:auth:session')
     if (channel)
       channel.onmessage = (event) => {
-        if (event.data === 'permissions' || event.data === 'menus')
-          void reconcile()
+        if (event.data === 'permissions') void reconcile()
         if (event.data === 'logout') {
           clear()
           initialized.value = true
@@ -239,14 +238,6 @@ export const useAuthStore = defineStore('auth', () => {
     policyVersion.value = data.data.policyVersion
     superAdmin.value = data.data.superAdmin
   }
-  function menuSaved(tree: components['schemas']['MenuTree']) {
-    if (
-      !navigation.value ||
-      BigInt(tree.revision) >= BigInt(navigation.value.revision)
-    )
-      navigation.value = tree
-    channel?.postMessage('menus')
-  }
   async function permissionsChanged() {
     channel?.postMessage('permissions')
     await current()
@@ -296,7 +287,6 @@ export const useAuthStore = defineStore('auth', () => {
     has,
     permissionsChanged,
     navigation,
-    menuSaved,
     initialized,
     connectionError,
     clear,

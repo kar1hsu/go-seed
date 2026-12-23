@@ -96,6 +96,7 @@ type (
 		Revision    string `json:"revision"`
 	}
 	GrantRoleRequest {
+		MenuRevision string `json:"menuRevision"`
 		Id          string   `path:"id"`
 		Permissions []string `json:"permissions"`
 		Revision    string   `json:"revision"`
@@ -103,22 +104,6 @@ type (
 	DeleteRoleRequest {
 		Id       string `path:"id"`
 		Revision string `form:"revision"`
-	}
-	PermissionRecord {
-		Code     string   `json:"code"`
-		Name     string   `json:"name"`
-		Group    string   `json:"group"`
-		Kind     string   `json:"kind"`
-		Requires []string `json:"requires"`
-	}
-	PermissionListData {
-		Items []PermissionRecord `json:"items"`
-	}
-	PermissionListResponse {
-		Code    int                `json:"code"`
-		Message string             `json:"message"`
-		Data    PermissionListData `json:"data"`
-		TraceId string             `json:"traceId"`
 	}
 )
 
@@ -129,14 +114,23 @@ type (
 	tags:       "System management"
 )
 service admin-api {
+	@doc (
+		permission: "system.user.read"
+	)
 	@handler ListAdministrators
 	get /administrators (ListManagementRequest) returns (AdministratorListResponse)
 
+	@doc (
+		permission: "system.role.read"
+	)
 	@handler ListRoles
 	get /roles (ListManagementRequest) returns (RoleListResponse)
 
+	@doc (
+		permission: "system.role.read"
+	)
 	@handler ListPermissions
-	get /permissions returns (PermissionListResponse)
+	get /permissions returns (MenuTreeResponse)
 }
 
 @server (
@@ -146,24 +140,47 @@ service admin-api {
 	tags:       "System management"
 )
 service admin-api {
+	@doc (
+		permission: "system.user.create"
+		respCode: "201"
+	)
 	@handler CreateAdministrator
 	post /administrators (CreateAdministratorRequest) returns (AdministratorResponse)
 
+	@doc (
+		permission: "system.user.update"
+	)
 	@handler UpdateAdministrator
 	patch /administrators/:id (UpdateAdministratorRequest) returns (ActionResponse)
 
+	@doc (
+		permission: "system.user.assign_role"
+	)
 	@handler AssignAdministratorRoles
 	put /administrators/:id/roles (AssignAdministratorRolesRequest) returns (ActionResponse)
 
+	@doc (
+		permission: "system.role.create"
+		respCode: "201"
+	)
 	@handler CreateRole
 	post /roles (CreateRoleRequest) returns (RoleResponse)
 
+	@doc (
+		permission: "system.role.update"
+	)
 	@handler UpdateRole
 	patch /roles/:id (UpdateRoleRequest) returns (ActionResponse)
 
+	@doc (
+		permission: "system.role.grant"
+	)
 	@handler GrantRole
 	put /roles/:id/permissions (GrantRoleRequest) returns (ActionResponse)
 
+	@doc (
+		permission: "system.role.delete"
+	)
 	@handler DeleteRole
 	delete /roles/:id (DeleteRoleRequest) returns (ActionResponse)
 }

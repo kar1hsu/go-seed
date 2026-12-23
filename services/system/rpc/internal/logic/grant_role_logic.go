@@ -29,6 +29,6 @@ func (l *GrantRoleLogic) GrantRole(in *pb.GrantRoleRequest) (*pb.AdminActionResp
 	if err != nil {
 		return nil, err
 	}
-	err = l.svcCtx.Management.GrantRole(l.ctx, identity.RawToken(l.ctx), id, in.Permissions, in.Revision)
+	err = l.svcCtx.Management.GrantRole(l.ctx, identity.RawToken(l.ctx), id, in.Permissions, in.Revision, in.MenuRevision)
 	return &pb.AdminActionResponse{}, err
 }

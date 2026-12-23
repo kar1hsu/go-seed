@@ -1,0 +1,16 @@
+[
+  "about/pages/AboutPage",
+  "api-docs/pages/ApiDocsPage",
+  "auth/pages/SecurityPage",
+  "dashboard/pages/DashboardPage",
+  "dashboard/pages/MonitorPage",
+  "member/users/MembersPage",
+  "system/audit/AuditLogsPage",
+  "system/files/FilesPage",
+  "system/files/TasksPage",
+  "system/menus/MenusPage",
+  "system/pages/AdministratorsPage",
+  "system/pages/RolesPage",
+  "system/settings/DictionariesPage",
+  "system/settings/SettingsPage"
+]

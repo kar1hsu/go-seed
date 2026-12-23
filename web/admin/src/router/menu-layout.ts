@@ -1,51 +1,71 @@
+import { defineAsyncComponent, type Component } from 'vue'
 import type { components } from '../api/generated/schema'
-import { menuIcon, navigation } from './navigation'
+import { menuIcon } from './navigation'
+import { pageLoadError } from './page-error'
 
 type MenuTree = components['schemas']['MenuTree']
-const defaultGroups = [...new Set(navigation.map((item) => item.group))].map(
-  (title) => {
-    const pages = navigation
-      .filter((item) => item.group === title)
-      .map((item) => ({
-        path: item.path,
-        title: item.title,
-        icon: item.iconName,
-        hidden: item.hidden,
-      }))
-    return {
-      id: 'builtin-' + title,
-      title,
-      icon: pages[0]!.icon,
-      hidden: false,
-      pages,
-    }
-  },
-)
 
-// Bind display settings only to routes shipped with this build. Router guards
-// and button permissions continue to use the compiled permission declarations.
+// Database values select a bundled component. Never import a URL provided by the server.
+const modules = import.meta.glob<{ default: Component }>([
+  '../features/**/*Page.vue',
+  '!../features/auth/pages/LoginPage.vue',
+  '!../features/auth/pages/ForbiddenPage.vue',
+])
+const views = new Map(
+  Object.entries(modules).map(([file, load]) => [
+    file.slice('../features/'.length, -4),
+    defineAsyncComponent({
+      loader: load,
+      onError(error, _retry, fail) {
+        pageLoadError(error)
+        fail()
+      },
+    }),
+  ]),
+)
+export const pageComponents = [...views.keys()].sort()
+
 export function presentationGroups(
   tree: MenuTree | null,
   has: (code?: string) => boolean,
 ) {
-  return (tree?.groups ?? defaultGroups).map((group) => ({
-    id: group.id,
-    title: group.title,
-    hidden: group.hidden,
-    icon: menuIcon(group.icon),
-    items: group.pages.flatMap((page) => {
-      const route = navigation.find((item) => item.path === page.path)
-      if (!route || !has(route.permission)) return []
-      return [
-        {
-          ...route,
-          title: page.title,
-          group: group.title,
-          icon: menuIcon(page.icon),
-          hidden: page.hidden,
-        },
-      ]
-    }),
-  }))
+  return (tree?.groups || [])
+    .filter((group) => group.enabled)
+    .map((group) => ({
+      id: group.id,
+      title: group.title,
+      hidden: group.hidden,
+      icon: menuIcon(group.icon),
+      items: group.pages.flatMap((page) => {
+        const view = views.get(page.component)
+        if (
+          !view ||
+          !page.path ||
+          !page.active ||
+          !page.enabled ||
+          !has(page.permission)
+        )
+          return []
+        return [
+          { ...page, group: group.title, icon: menuIcon(page.icon), view },
+        ]
+      }),
+    }))
+    .filter((group) => group.items.length > 0)
 }
+
 export type PresentationGroup = ReturnType<typeof presentationGroups>[number]
+
+export function shortcut(tree: MenuTree | null, component: string) {
+  for (const group of tree?.groups || []) {
+    if (!group.enabled || group.hidden) continue
+    const page = group.pages.find(
+      (page) =>
+        page.builtIn &&
+        page.active &&
+        !page.hidden &&
+        page.component === component,
+    )
+    if (page) return page
+  }
+}

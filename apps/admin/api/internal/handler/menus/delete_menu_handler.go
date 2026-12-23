@@ -14,17 +14,17 @@ import (
 	"github.com/zeromicro/go-zero/rest/httpx"
 )
 
-// Save the ordered navigation tree with revision checking
-func SaveMenuTreeHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
+// Delete an unreferenced leaf
+func DeleteMenuHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var req types.MenuTree
+		var req types.DeleteMenuRequest
 		if err := httpx.Parse(r, &req); err != nil {
 			httpx.ErrorCtx(r.Context(), w, xerr.New(codes.InvalidArgument))
 			return
 		}
 
-		l := menus.NewSaveMenuTreeLogic(r.Context(), svcCtx)
-		resp, err := l.SaveMenuTree(&req)
+		l := menus.NewDeleteMenuLogic(r.Context(), svcCtx)
+		resp, err := l.DeleteMenu(&req)
 		if err != nil {
 			httpx.ErrorCtx(r.Context(), w, err)
 		} else {

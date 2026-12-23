@@ -12,9 +12,15 @@ import (
 func Tree(in *pb.MenuTree) types.MenuTree {
 	tree := types.MenuTree{Revision: in.GetRevision(), Groups: []types.MenuGroup{}}
 	for _, g := range in.GetGroups() {
-		group := types.MenuGroup{Id: g.Id, Title: g.Title, Icon: g.Icon, Hidden: g.Hidden, Pages: []types.MenuPage{}}
+		group := types.MenuGroup{Id: g.Id, Title: g.Title, Sort: g.Sort, Enabled: g.Enabled, BuiltIn: g.BuiltIn, Icon: g.Icon, Hidden: g.Hidden, Pages: []types.MenuPage{}}
 		for _, p := range g.Pages {
-			group.Pages = append(group.Pages, types.MenuPage{Path: p.Path, Title: p.Title, Icon: p.Icon, Hidden: p.Hidden})
+			page := types.MenuPage{Id: p.Id, Title: p.Title, Sort: p.Sort, Enabled: p.Enabled, BuiltIn: p.BuiltIn, Path: p.Path, Icon: p.Icon, Hidden: p.Hidden,
+				Component: p.Component, Permission: p.Permission, Requires: append([]string{}, p.Requires...), Active: p.Active, Assigned: p.Assigned, Buttons: []types.MenuButton{}}
+			for _, b := range p.Buttons {
+				page.Buttons = append(page.Buttons, types.MenuButton{Id: b.Id, Title: b.Title, Sort: b.Sort, Enabled: b.Enabled, BuiltIn: b.BuiltIn,
+					Permission: b.Permission, Requires: append([]string{}, b.Requires...), Active: b.Active, Assigned: b.Assigned})
+			}
+			group.Pages = append(group.Pages, page)
 		}
 		tree.Groups = append(tree.Groups, group)
 	}
@@ -26,16 +32,4 @@ func Response(ctx context.Context, in *pb.MenuTree, err error) (*types.MenuTreeR
 		return nil, err
 	}
 	return &types.MenuTreeResponse{Message: "ok", Data: Tree(in), TraceId: trace.TraceIDFromContext(ctx)}, nil
-}
-
-func Request(tree *types.MenuTree) *pb.MenuTree {
-	out := &pb.MenuTree{Revision: tree.Revision}
-	for _, g := range tree.Groups {
-		group := &pb.MenuGroup{Id: g.Id, Title: g.Title, Icon: g.Icon, Hidden: g.Hidden}
-		for _, p := range g.Pages {
-			group.Pages = append(group.Pages, &pb.MenuPage{Path: p.Path, Title: p.Title, Icon: p.Icon, Hidden: p.Hidden})
-		}
-		out.Groups = append(out.Groups, group)
-	}
-	return out
 }

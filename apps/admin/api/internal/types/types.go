@@ -152,6 +152,20 @@ type CreateFileRequest struct {
 	ContentType string `json:"contentType"`
 }
 
+type CreateMenuRequest struct {
+	Revision   string `json:"revision"`
+	ParentId   string `json:"parentId"`
+	Kind       string `json:"kind"`
+	Title      string `json:"title"`
+	Path       string `json:"path,optional"`
+	Component  string `json:"component,optional"`
+	Icon       string `json:"icon,optional"`
+	Permission string `json:"permission,optional"`
+	Sort       int64  `json:"sort"`
+	Enabled    bool   `json:"enabled"`
+	Hidden     bool   `json:"hidden"`
+}
+
 type CreateRoleRequest struct {
 	Code        string `json:"code"`
 	Name        string `json:"name"`
@@ -182,6 +196,11 @@ type CurrentResponse struct {
 	Message string      `json:"message"`
 	Data    CurrentData `json:"data"`
 	TraceId string      `json:"traceId"`
+}
+
+type DeleteMenuRequest struct {
+	Id       string `path:"id"`
+	Revision string `form:"revision"`
 }
 
 type DeleteRoleRequest struct {
@@ -291,9 +310,10 @@ type GetDictionaryRequest struct {
 }
 
 type GrantRoleRequest struct {
-	Id          string   `path:"id"`
-	Permissions []string `json:"permissions"`
-	Revision    string   `json:"revision"`
+	MenuRevision string   `json:"menuRevision"`
+	Id           string   `path:"id"`
+	Permissions  []string `json:"permissions"`
+	Revision     string   `json:"revision"`
 }
 
 type ListAuditLogsRequest struct {
@@ -376,19 +396,44 @@ type MemberUserResponse struct {
 	TraceId string           `json:"traceId"`
 }
 
+type MenuButton struct {
+	Id         string   `json:"id"`
+	Title      string   `json:"title"`
+	Sort       int64    `json:"sort"`
+	Enabled    bool     `json:"enabled"`
+	BuiltIn    bool     `json:"builtIn"`
+	Permission string   `json:"permission"`
+	Requires   []string `json:"requires"`
+	Active     bool     `json:"active"`
+	Assigned   bool     `json:"assigned"`
+}
+
 type MenuGroup struct {
-	Id     string     `json:"id"`
-	Title  string     `json:"title"`
-	Icon   string     `json:"icon"`
-	Hidden bool       `json:"hidden"`
-	Pages  []MenuPage `json:"pages"`
+	Id      string     `json:"id"`
+	Title   string     `json:"title"`
+	Sort    int64      `json:"sort"`
+	Enabled bool       `json:"enabled"`
+	BuiltIn bool       `json:"builtIn"`
+	Icon    string     `json:"icon"`
+	Hidden  bool       `json:"hidden"`
+	Pages   []MenuPage `json:"pages"`
 }
 
 type MenuPage struct {
-	Path   string `json:"path"`
-	Title  string `json:"title"`
-	Icon   string `json:"icon"`
-	Hidden bool   `json:"hidden"`
+	Id         string       `json:"id"`
+	Title      string       `json:"title"`
+	Sort       int64        `json:"sort"`
+	Enabled    bool         `json:"enabled"`
+	BuiltIn    bool         `json:"builtIn"`
+	Path       string       `json:"path"`
+	Icon       string       `json:"icon"`
+	Hidden     bool         `json:"hidden"`
+	Component  string       `json:"component"`
+	Permission string       `json:"permission"`
+	Buttons    []MenuButton `json:"buttons"`
+	Requires   []string     `json:"requires"`
+	Active     bool         `json:"active"`
+	Assigned   bool         `json:"assigned"`
 }
 
 type MenuTree struct {
@@ -401,25 +446,6 @@ type MenuTreeResponse struct {
 	Message string   `json:"message"`
 	Data    MenuTree `json:"data"`
 	TraceId string   `json:"traceId"`
-}
-
-type PermissionListData struct {
-	Items []PermissionRecord `json:"items"`
-}
-
-type PermissionListResponse struct {
-	Code    int                `json:"code"`
-	Message string             `json:"message"`
-	Data    PermissionListData `json:"data"`
-	TraceId string             `json:"traceId"`
-}
-
-type PermissionRecord struct {
-	Code     string   `json:"code"`
-	Name     string   `json:"name"`
-	Group    string   `json:"group"`
-	Kind     string   `json:"kind"`
-	Requires []string `json:"requires"`
 }
 
 type PingData struct {
@@ -577,6 +603,21 @@ type UpdateDictionaryRequest struct {
 	Enabled     bool             `json:"enabled"`
 	Items       []DictionaryItem `json:"items"`
 	Revision    string           `json:"revision"`
+}
+
+type UpdateMenuRequest struct {
+	Id         string `path:"id"`
+	Revision   string `json:"revision"`
+	ParentId   string `json:"parentId"`
+	Kind       string `json:"kind"`
+	Title      string `json:"title"`
+	Path       string `json:"path,optional"`
+	Component  string `json:"component,optional"`
+	Icon       string `json:"icon,optional"`
+	Permission string `json:"permission,optional"`
+	Sort       int64  `json:"sort"`
+	Enabled    bool   `json:"enabled"`
+	Hidden     bool   `json:"hidden"`
 }
 
 type UpdateRoleRequest struct {

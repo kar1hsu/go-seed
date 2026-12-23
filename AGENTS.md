@@ -16,7 +16,7 @@
 
 - 新模块参考[会员样板教程](docs/framework/new-module-guide.md)。先改 `.api` 或 `.proto`，再通过 `make gen` 或对应子命令生成。仅修改业务逻辑时无需重新生成。
 - 版本以 [工具清单](tools/versions.env) 和 `go.mod` 为准。先检查工具版本与 `--help`，使用 `--style go_zero`。工具装到 `.tools`，不擅自升级全局环境。
-- 遵守[文件所有权](docs/framework/directory-structure.md#生成文件的所有权)。保留手写实现，禁止直接修改派生文件、生成客户端、路由和聚合权限。校验 HTTP 响应、错误码及文档一致，避免重复包裹。
+- 遵守[文件所有权](docs/framework/directory-structure.md#生成文件的所有权)。保留手写实现，禁止直接修改派生文件、生成客户端、路由和页面组件清单。校验 HTTP 响应、错误码及文档一致，避免重复包裹。
 - 框架说明放 `docs/framework/`，接口产物由 `make gen-web` 写入 `docs/openapi/`，业务说明按主题放在 `docs/` 下。
 
 ## 官方参考

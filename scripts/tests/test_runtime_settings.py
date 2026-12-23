@@ -1,9 +1,7 @@
-"""Runtime policies are imported once, never injected into serving processes."""
+"""Runtime policies are set in SQL, never forwarded to services or commands."""
 from pathlib import Path
-import os
 import runpy
 import sys
-import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -16,14 +14,6 @@ import up
 class RuntimeSettingsTests(unittest.TestCase):
     legacy = {'MEMBER_REGISTER_RATE': '7', 'MEMBER_LOGIN_RATE': '63', 'AUDIT_RETENTION_DAYS': '90'}
 
-    def test_legacy_import_uses_only_the_deployment_file(self):
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, self.legacy):
-            root = Path(folder)
-            (root / '.env.example').write_text((ROOT / '.env.example').read_text())
-            (root / env.ENV_FILE).write_text('MEMBER_LOGIN_RATE=25\n')
-            settings = env.environment(root)
-            self.assertEqual({k: settings[k] for k in self.legacy if k in settings}, {'MEMBER_LOGIN_RATE': '25'})
-
     def test_migration_discovery_and_service_isolation(self):
         self.assertIn(13, up.migrations('system'))
         for file in ('.env.example', 'deploy/compose/compose.yaml'):
@@ -33,9 +23,9 @@ class RuntimeSettingsTests(unittest.TestCase):
         for service in ('admin-api', 'app-api', 'system-rpc', 'system-worker', 'member-rpc', 'system-scheduler'):
             self.assertFalse(self.legacy.keys() & env.service_environment(self.legacy, service).keys())
 
-    def test_only_migrate_imports_legacy_values(self):
+    def test_commands_do_not_import_legacy_values(self):
         for compose in (False, True):
-            for command in ('migrate', 'bootstrap', 'sync-resources'):
+            for command in ('migrate', 'bootstrap', 'disable'):
                 args = ['system.py', *(['--compose'] if compose else []), command]
                 with self.subTest(args=args), patch.object(sys, 'argv', args), \
                      patch.object(env, 'environment', return_value=dict(self.legacy)), \
@@ -44,5 +34,5 @@ class RuntimeSettingsTests(unittest.TestCase):
                     call = run.call_args
                     forwarded = call.args[0] if compose else call.kwargs['env']
                     for key in self.legacy:
-                        self.assertEqual(key in forwarded, command == 'migrate')
+                        self.assertNotIn(key, forwarded)
                     self.assertEqual('ADMIN_BOOTSTRAP_PASSWORD' in call.args[0], compose and command == 'bootstrap')

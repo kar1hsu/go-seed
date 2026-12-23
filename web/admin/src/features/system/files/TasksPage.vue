@@ -9,7 +9,7 @@ import {
   ElTag,
   ElMessage,
   ElMessageBox,
-  ElDrawer,
+  ElDialog,
   ElDescriptions,
   ElDescriptionsItem,
 } from 'element-plus'
@@ -32,7 +32,7 @@ const { query, filters, items, total, loading, error, load, search, reset } =
 const creating = ref(false),
   requestKey = ref(''),
   selected = ref<TaskRecord | null>(null),
-  drawer = ref(false),
+  dialog = ref(false),
   retrying = ref('')
 async function create() {
   if (creating.value) return
@@ -79,7 +79,7 @@ async function download(row: TaskRecord) {
 }
 function details(row: TaskRecord) {
   selected.value = row
-  drawer.value = true
+  dialog.value = true
 }
 </script>
 <template>
@@ -215,7 +215,14 @@ function details(row: TaskRecord) {
     内置定时任务：每小时清理超过 24
     小时仍未完成的上传；服务恢复后执行当前小时的清理。
   </p>
-  <ElDrawer v-model="drawer" title="任务详情" size="min(580px, 100vw)"
+  <ElDialog
+    class="admin-dialog"
+    align-center
+    append-to-body
+    destroy-on-close
+    v-model="dialog"
+    title="任务详情"
+    width="580px"
     ><ElDescriptions v-if="selected" :column="1" border>
       <ElDescriptionsItem label="任务 ID">{{ selected.id }}</ElDescriptionsItem
       ><ElDescriptionsItem label="类型">{{
@@ -244,6 +251,6 @@ function details(row: TaskRecord) {
       ><ElDescriptionsItem label="最近结果">{{
         selected.error || '—'
       }}</ElDescriptionsItem>
-    </ElDescriptions></ElDrawer
+    </ElDescriptions></ElDialog
   >
 </template>

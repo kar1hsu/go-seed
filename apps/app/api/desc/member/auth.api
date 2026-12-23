@@ -59,14 +59,27 @@ type (
  middleware: BrowserOrigin
 )
 service app-api {
- @doc "Register a member account; sign in separately"
+ @doc (
+     summary: "Register a member account; sign in separately"
+     access: "public"
+     respCode: "201"
+ )
  @handler RegisterMember
  post /register (RegisterMemberRequest) returns (MemberProfileResponse)
- @doc "Sign in with member credentials; sets a member-only HttpOnly cookie"
+ @doc (
+     summary: "Sign in with member credentials; sets a member-only HttpOnly cookie"
+     access: "public"
+ )
  @handler MemberLogin
  post /login (MemberLoginRequest) returns (MemberAuthResponse)
+ @doc (
+     access: "cookie"
+ )
  @handler MemberRefresh
  post /refresh (MemberRefreshRequest) returns (MemberAuthResponse)
+ @doc (
+     access: "cookie"
+ )
  @handler MemberLogout
  post /logout returns (MemberActionResponse)
 }
@@ -77,7 +90,10 @@ service app-api {
  middleware: MemberAccess
 )
 service app-api {
- @doc "Read the current member; no client-supplied user ID"
+ @doc (
+     summary: "Read the current member; no client-supplied user ID"
+     access: "session"
+ )
  @handler MemberCurrent
  get /me returns (MemberProfileResponse)
 }
@@ -88,9 +104,15 @@ service app-api {
  middleware: BrowserOrigin,MemberAccess
 )
 service app-api {
+ @doc (
+     access: "session"
+ )
  @handler UpdateMemberProfile
  patch /me (UpdateMemberProfileRequest) returns (MemberProfileResponse)
- @doc "Change password and revoke all member sessions"
+ @doc (
+     summary: "Change password and revoke all member sessions"
+     access: "session"
+ )
  @handler MemberChangePassword
  post /me/password (MemberPasswordRequest) returns (MemberActionResponse)
 }

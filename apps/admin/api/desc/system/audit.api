@@ -71,10 +71,16 @@ type (
 	tags:       "Operation audit"
 )
 service admin-api {
-	@doc "Audit search; page offset must be below 10000 and time window at most 366 days"
+	@doc (
+		summary: "Audit search; page offset must be below 10000 and time window at most 366 days"
+		permission: "system.audit.read"
+	)
 	@handler ListAuditLogs
 	get /audit-logs (ListAuditLogsRequest) returns (AuditLogListResponse)
 
+	@doc (
+		permission: "system.audit.read"
+	)
 	@handler GetAuditLog
 	get /audit-logs/:id (GetAuditLogRequest) returns (AuditLogDetailResponse)
 }

@@ -17,7 +17,7 @@ Member 是独立业务领域。后台账号用于管理，会员账号用于 C �
 | `GET /admin-api/v1/member/users/:id` | 查看会员详情及最近 20 条变更事件 |
 | `PUT /admin-api/v1/member/users/:id/status` | 按 revision 启停。停用后旧会话失效，重新启用需重新登录 |
 
-后台菜单为“业务管理 → 会员管理”。普通角色需要显式授予 `member.user.read`。启停还需要 `member.user.update_status`。目录同步不自动授权普通角色。
+后台菜单为“业务管理 → 会员管理”。普通角色需要显式授予 `member.user.read`。启停还需要 `member.user.update_status`。
 
 账号为 3–32 位小写 ASCII，以字母开头，允许数字和 `_.-`，创建后不可修改。昵称为 1–64 个 Unicode 字符，拒绝纯空格和控制字符。密码为 12–72 字节，使用 bcrypt cost 12。不能包含 NUL。JSON body 上限 16 KiB。列表 pageSize 上限 100。
 

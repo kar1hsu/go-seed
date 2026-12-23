@@ -1,132 +1,144 @@
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import YAML from 'yaml'
-import prettier from 'prettier'
 
-export async function loadResources(root) {
-  const read = async (name) =>
-    YAML.parse(await fs.readFile(path.join(root, name), 'utf8'))
-  const domains = (await fs.readdir(path.join(root, 'services'))).sort()
-  const permissions = []
-  for (const domain of domains) {
-    const file = `services/${domain}/resources/permissions.yaml`
-    try {
-      permissions.push(...(await read(file)))
-    } catch (error) {
-      if (error.code !== 'ENOENT') throw error
-    }
-  }
-  const menus = await read('web/admin/src/router/menu.yaml')
+const root = fileURLToPath(new URL('../../../', import.meta.url))
+const permissionKey = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/
 
-  const known = new Set()
-  for (const p of permissions) {
-    if (known.has(p.code) || !/^\w+\.\w+\.\w+$/.test(p.code))
-      throw Error('Duplicate or invalid permission: ' + p.code)
-    known.add(p.code)
-  }
-  for (const p of permissions)
-    for (const dependency of p.requires || [])
-      if (!known.has(dependency) || dependency === p.code)
-        throw Error('Invalid permission dependency')
-  const components = new Set([
-    'dashboard',
-    'monitor',
-    'administrators',
-    'roles',
-    'menus',
-    'auditLogs',
-    'dictionaries',
-    'settings',
-    'files',
-    'tasks',
-    'apiDocs',
-    'about',
-    'security',
-    'members',
-  ])
-  const paths = new Set()
-  for (const menu of menus) {
-    if (
-      paths.has(menu.path) ||
-      !components.has(menu.component) ||
-      (menu.permission && !known.has(menu.permission))
-    )
-      throw Error('Invalid menu: ' + menu.path)
-    paths.add(menu.path)
-  }
-  async function endpointsFor(app) {
-    const endpoints = await read(`apps/${app}/api/resources/endpoints.yaml`)
-    const endpointMap = new Map()
-    for (const entry of endpoints) {
-      const key = entry.method + ' ' + entry.path
-      if (
-        endpointMap.has(key) ||
-        (entry.permission && !known.has(entry.permission)) ||
-        (!entry.permission &&
-          !['public', 'cookie', 'session'].includes(entry.access))
-      )
-        throw Error('Invalid endpoint: ' + key)
-      endpointMap.set(key, entry)
-    }
-    const swagger = JSON.parse(
-      await fs.readFile(path.join(root, `docs/openapi/${app}.json`), 'utf8'),
-    )
-    const implemented = new Set()
-    for (const [route, item] of Object.entries(swagger.paths))
-      for (const method of ['get', 'post', 'put', 'patch', 'delete'])
-        if (item[method]) {
-          const key = method + ' ' + route
-          if (!endpointMap.has(key))
-            throw Error('Missing endpoint authorization declaration: ' + key)
-          implemented.add(key)
-        }
-    for (const key of endpointMap.keys())
-      if (!implemented.has(key))
-        throw Error('Orphan endpoint declaration: ' + key)
-    return endpointMap
-  }
-  return {
-    permissions,
-    menus,
-    endpointMap: await endpointsFor('admin'),
-    appEndpointMap: await endpointsFor('app'),
-  }
+// Use the same goctl parser as the router and Swagger generator. The plugin
+// passes the parsed spec on stdin, so no extra endpoint registry is needed.
+export function endpointsFor(app, swagger) {
+  const spec = JSON.parse(
+    execFileSync(
+      'goctl',
+      [
+        'api',
+        'plugin',
+        '--api',
+        'apps/' + app + '/api/desc/' + app + '.api',
+        '--plugin',
+        'cat',
+        '--style',
+        'go_zero',
+      ],
+      {
+        cwd: root,
+        env: {
+          ...process.env,
+          PATH:
+            path.join(root, '.tools/bin') + path.delimiter + process.env.PATH,
+        },
+        encoding: 'utf8',
+        maxBuffer: 16 * 1024 * 1024,
+      },
+    ),
+  )
+  return checkEndpoints(app, spec.Api.Service.Groups, swagger.paths)
 }
+
+export function checkEndpoints(app, groups, paths) {
+  const endpoints = new Map()
+  for (const group of groups) {
+    const { prefix = '', middleware = '' } = group.Annotation.Properties
+    const chain = middleware.split(',').map((name) => name.trim())
+    const signedIn = chain.includes(
+      app === 'admin' ? 'AdminAccess' : 'MemberAccess',
+    )
+    for (const route of group.Routes) {
+      const method = route.Method.toLowerCase()
+      const url = path.posix.join(prefix, route.Path).replace(/:(\w+)/g, '{$1}')
+      const key = method + ' ' + url
+      const entry = route.AtDoc.Properties || {}
+      const {
+        permission,
+        access,
+        requestBody,
+        responseBody,
+        respCode = '200',
+      } = entry
+      const validAccess = permission
+        ? !access &&
+          permissionKey.test(permission) &&
+          app === 'admin' &&
+          signedIn
+        : signedIn
+          ? access === 'session'
+          : ['public', 'cookie'].includes(access)
+      if (
+        !validAccess ||
+        (method !== 'get' && !chain.includes('BrowserOrigin'))
+      )
+        throw Error('Invalid @doc access or middleware: ' + key)
+      if (
+        (requestBody &&
+          (requestBody !== 'binary' ||
+            !['put', 'post'].includes(method) ||
+            route.RequestType?.Members?.some((m) =>
+              m.Tag?.includes('json:'),
+            ))) ||
+        (responseBody &&
+          (responseBody !== 'binary' ||
+            method !== 'get' ||
+            route.ResponseType)) ||
+        (!responseBody && !route.ResponseType)
+      )
+        throw Error('Invalid @doc body format: ' + key)
+      if (
+        endpoints.has(key) ||
+        !/^2\d\d$/.test(respCode) ||
+        !paths[url]?.[method]?.responses?.[respCode]
+      )
+        throw Error('Duplicate route or unknown success response: ' + key)
+      endpoints.set(key, entry)
+    }
+  }
+  for (const [route, item] of Object.entries(paths))
+    for (const method of ['get', 'post', 'put', 'patch', 'delete'])
+      if (item[method] && !endpoints.has(method + ' ' + route))
+        throw Error('Undeclared endpoint: ' + method + ' ' + route)
+  return endpoints
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const root = fileURLToPath(new URL('../../../', import.meta.url))
-  const { menus, permissions } = await loadResources(root)
-  const menuCatalog = path.join(
+  const features = path.join(root, 'web/admin/src/features')
+  const pages = (
+    await fs.readdir(features, { recursive: true, withFileTypes: true })
+  )
+    .filter((entry) => entry.isFile() && entry.name.endsWith('Page.vue'))
+    .map((entry) =>
+      path
+        .relative(features, path.join(entry.parentPath, entry.name))
+        .split(path.sep)
+        .join('/'),
+    )
+    .filter(
+      (file) =>
+        !['auth/pages/LoginPage.vue', 'auth/pages/ForbiddenPage.vue'].includes(
+          file,
+        ),
+    )
+    .map((file) => file.slice(0, -4))
+    .sort()
+  const target = path.join(
     root,
-    'services/system/resources/menus.generated.json',
+    'services/system/resources/components.generated.json',
   )
-  const menuSource = JSON.stringify(menus, null, 2) + '\n'
-  if (process.argv.includes('--write'))
-    await fs.writeFile(menuCatalog, menuSource)
-  else if ((await fs.readFile(menuCatalog, 'utf8')) !== menuSource)
-    throw Error('System menu catalog is stale; run make gen-web')
-  const catalogTarget = path.join(
-    root,
-    'services/system/resources/permissions.generated.yaml',
-  )
-  const catalogSource =
-    '# Code generated from services/*/resources/permissions.yaml. DO NOT EDIT.\n' +
-    YAML.stringify(permissions)
-  if (process.argv.includes('--write'))
-    await fs.writeFile(catalogTarget, catalogSource)
-  else if ((await fs.readFile(catalogTarget, 'utf8')) !== catalogSource)
-    throw Error('Permission catalog is stale; run make gen-web')
-  const target = path.join(root, 'web/admin/src/router/resources.generated.ts')
-  const source = await prettier.format(
-    '// Code generated from menu.yaml. DO NOT EDIT.\nexport const menuResources = ' +
-      JSON.stringify(menus, null, 2) +
-      ' as const\n',
-    { ...(await prettier.resolveConfig(target)), parser: 'typescript' },
-  )
+  const source = JSON.stringify(pages, null, 2) + '\n'
   if (process.argv.includes('--write')) await fs.writeFile(target, source)
-  else if ((await fs.readFile(target, 'utf8')) !== source)
-    throw Error('Menu declarations are stale; run make gen-web')
-  console.log(
-    'Permission references, menu component allowlist and HTTP coverage passed.',
-  )
+  else {
+    if ((await fs.readFile(target, 'utf8')) !== source)
+      throw Error('Vue component manifest is stale; run make gen-web')
+    for (const app of ['admin', 'app'])
+      endpointsFor(
+        app,
+        JSON.parse(
+          await fs.readFile(
+            path.join(root, 'docs/openapi/' + app + '.json'),
+            'utf8',
+          ),
+        ),
+      )
+  }
+  console.log('Component manifest verified.')
 }
