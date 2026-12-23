@@ -226,6 +226,7 @@ watch(
           </div>
           <div class="header-tools">
             <a
+              v-if="project.repository"
               :href="project.repository"
               target="_blank"
               rel="noopener noreferrer"

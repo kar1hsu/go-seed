@@ -69,14 +69,6 @@ func validPath(path string) bool {
 	return true
 }
 
-func validIcon(icon string) bool {
-	switch icon {
-	case "Menu", "DataBoard", "Monitor", "Document", "InfoFilled", "Lock", "User", "Key", "Collection", "Setting", "FolderOpened", "Timer", "Calendar", "Tools", "Files", "Folder", "House", "OfficeBuilding", "Tickets", "List", "Edit", "Picture", "Bell", "Coin", "DataAnalysis", "Shop", "Grid", "Management", "Operation", "Box":
-		return true
-	}
-	return false
-}
-
 func findMenu(nodes []model.Menu, id uint64) model.Menu {
 	for _, m := range nodes {
 		if m.ID == id {
@@ -129,11 +121,11 @@ func (s *Service) validateMenu(nodes []model.Menu, old model.Menu, in MenuInput,
 	}
 	switch in.Kind {
 	case model.Directory:
-		if in.ParentID != 0 || in.Permission != "" || in.Path != "" || in.Component != "" || !validIcon(in.Icon) {
+		if in.ParentID != 0 || in.Permission != "" || in.Path != "" || in.Component != "" || !s.icons[in.Icon] {
 			return invalid
 		}
 	case model.Page:
-		if parent.Kind != model.Directory || !validIcon(in.Icon) {
+		if parent.Kind != model.Directory || !s.icons[in.Icon] {
 			return invalid
 		}
 		if !old.BuiltIn && in.Permission == "" {

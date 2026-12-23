@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { effectScope, h } from 'vue'
+import { createSSRApp, effectScope, h } from 'vue'
+import { ID_INJECTION_KEY, ZINDEX_INJECTION_KEY } from 'element-plus'
 import { renderToString } from 'vue/server-renderer'
 import vue from '@vitejs/plugin-vue'
 import { createServer } from 'vite'
@@ -52,6 +53,7 @@ test('pages reuse common dialogs and calendars, with colors defined in the theme
         /<el-?drawer\b|<input\b[^>]*\btype=['"]date['"]/i,
         file,
       )
+      assert.doesNotMatch(body, /controls-position=['"]right['"]/, file)
       if (file !== 'components/AdminDialog.vue')
         assert.doesNotMatch(body, /<el-?dialog\b/i, file)
     }
@@ -68,6 +70,18 @@ const server = await createServer({
 const component = async (name) =>
   (await server.ssrLoadModule('/src/components/' + name + '.vue')).default
 try {
+  await test('the icon field presents the current value before opening the library', async () => {
+    const Picker = await component('IconPicker')
+    const app = createSSRApp(Picker, { modelValue: 'Document', disabled: true })
+    app.provide(ID_INJECTION_KEY, { prefix: 1, current: 0 })
+    app.provide(ZINDEX_INJECTION_KEY, { current: 0 })
+    const html = await renderToString(app)
+    assert.match(html, /aria-label="选择图标，Document"/)
+    assert.match(html, /aria-haspopup="dialog"/)
+    assert.match(html, /disabled/)
+    assert.doesNotMatch(html, /icon-grid/)
+  })
+
   await test('the status indicator distinguishes inherited inactivity from a disabled resource', async () => {
     const Status = await component('StatusIndicator')
     for (const [props, label] of [

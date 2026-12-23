@@ -1,5 +1,12 @@
 import { randomUUID } from '../../../lib/random'
+import type { PresentationGroup } from '../../../router/menu-layout'
 import type { schedules } from './api'
+
+export function taskPagePath(groups: PresentationGroup[]) {
+  return groups
+    .flatMap((group) => group.items)
+    .find((item) => item.component === 'system/files/TasksPage')?.path
+}
 
 // Keep the same idempotency key across an uncertain response. Each plan has
 // its own key so that retrying one does not resubmit another.

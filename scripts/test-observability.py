@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Tail sampling and full-stack shutdown regressions in a disposable Compose project."""
 import json
+import shutil
 from pathlib import Path
-import shlex
 import subprocess
 import tempfile
 import time
 from urllib import error, request
 import uuid
+
+from project import ENV_FILE, compose_name
 
 ROOT = Path(__file__).resolve().parents[1]
 DEPLOY = ROOT / 'deploy'
@@ -111,13 +113,21 @@ def main():
     services = json.loads(run('docker', 'compose', '--env-file', '/dev/null', '-f', str(DEPLOY / 'compose/compose.yaml'),
                               '--profile', 'observability', 'config', '--no-interpolate', '--no-normalize',
                               '--format', 'json'))['services']
-    project = 'goseedobs' + uuid.uuid4().hex[:12]
+    base = 'obs-' + uuid.uuid4().hex[:12]
+    project = compose_name(base)
     volume = project + '_traces'
     with tempfile.TemporaryDirectory() as directory:
-        tmp = Path(directory)
+        tmp = Path(directory).resolve()
         bridge = tmp / 'input.alloy'
         bridge.write_text(BRIDGE)
-        compose_file = tmp / 'compose.json'
+        # Exercise the same guarded Make target as a real checkout, with no
+        # connection to its environment, containers or volumes.
+        for name in ['Makefile', '.env.example', 'scripts/env.py', 'scripts/compose.py', 'scripts/project.py']:
+            (tmp / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, tmp / name)
+        (tmp / ENV_FILE).write_text('PROJECT_NAME=' + base + '\n')
+        compose_file = tmp / 'deploy/compose/compose.yaml'
+        compose_file.parent.mkdir(parents=True)
         compose_file.write_text(json.dumps({'services': {
             'tempo': {'image': services['tempo']['image'], 'ports': ['127.0.0.1::3200'],
                       'stop_grace_period': services['tempo']['stop_grace_period'],
@@ -136,7 +146,7 @@ def main():
             otlp = 'http://' + run(*dc, '--profile', 'observability', 'port', 'alloy', '4318')
             wait('Tempo readiness', lambda: fetch(tempo + '/ready')[0] == 200, 120)
             test_sampling(otlp, tempo)
-            run('make', 'compose-down', 'COMPOSE=' + shlex.join(dc))
+            run('make', '-C', str(tmp), 'compose-down', 'PROJECT_NAME=' + base)
             for kind in ('container', 'network'):
                 if run('docker', kind, 'ls', *(['-a'] if kind == 'container' else []), '-q',
                        '--filter', 'label=com.docker.compose.project=' + project):

@@ -24,4 +24,4 @@ datasources:
         spanStartTimeShift: '-1m'
         spanEndTimeShift: '1m'
         customQuery: true
-        query: '{compose_project="goseed"} |= "$${__span.traceId}"'
+        query: '{compose_project="${LOG_PROJECT}"} |= "$${__span.traceId}"'

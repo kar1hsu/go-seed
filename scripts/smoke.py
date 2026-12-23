@@ -8,7 +8,8 @@ import subprocess
 from pathlib import Path
 import time
 import urllib.request
-from env import COMPOSE, environment
+import compose
+from env import environment
 
 env = environment()
 root = Path(__file__).resolve().parents[1]
@@ -40,9 +41,9 @@ def task_ports():
     # Compose assigns a different loopback port to every replica. In make dev
     # only the infrastructure runs in Docker, so use the process ports instead.
     ports = {'system-worker': [], 'system-scheduler': []}
-    command = [*COMPOSE, 'ps', '--all', '--format', 'json', *ports]
+    command = [*compose.command(env), 'ps', '--all', '--format', 'json', *ports]
     try:
-        raw = subprocess.check_output(command, cwd=root, text=True, stderr=subprocess.DEVNULL).strip()
+        raw = subprocess.check_output(command, cwd=root, env=compose.docker_env(env), text=True, stderr=subprocess.DEVNULL).strip()
     except (OSError, subprocess.CalledProcessError):
         raw = ''
     containers = json.loads(raw) if raw.startswith('[') else [json.loads(line) for line in raw.splitlines()]

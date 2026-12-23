@@ -230,7 +230,7 @@ export interface operations {
         responses: {
             200: {
                 headers: {
-                    /** @description Host-only member_refresh cookie; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure over HTTPS. */
+                    /** @description Host-only refresh cookie (default member_refresh, custom projects use PROJECT_NAME_member_refresh); HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure over HTTPS. */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
@@ -297,7 +297,7 @@ export interface operations {
         responses: {
             200: {
                 headers: {
-                    /** @description Host-only member_refresh cookie; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure over HTTPS. */
+                    /** @description Host-only refresh cookie (default member_refresh, custom projects use PROJECT_NAME_member_refresh); HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure over HTTPS. */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };

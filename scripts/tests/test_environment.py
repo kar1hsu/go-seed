@@ -4,6 +4,7 @@ import json
 import os
 import runpy
 from pathlib import Path
+import shutil
 import stat
 import subprocess
 import sys
@@ -13,11 +14,95 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from env import COMPOSE, ENV_FILE, PROJECT, environment, service_environment
+import compose
+from project import ENV_FILE, MINI, compose_name
+from env import environment, prepare_logs, service_environment, validate_local
 import stack
 spec = importlib.util.spec_from_file_location('init_env', ROOT / 'scripts/init-env.py')
 init_env = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(init_env)
+
+
+class DevelopmentChecks(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        (self.root / 'scripts').mkdir()
+
+    def test_foreign_log_group_blocks_start_but_not_offline_verification(self):
+        settings = dict(ADMIN_BOOTSTRAP_PASSWORD='temporary', LOG_GID='48129')
+        with patch('os.geteuid', return_value=501), patch('os.getegid', return_value=20), \
+             patch('os.getgroups', return_value=[20, 101]):
+            validate_local(settings, archive=True)
+            with self.assertRaisesRegex(SystemExit, 'LOG_GID'):
+                validate_local(settings)
+            with self.assertRaisesRegex(SystemExit, 'LOG_GID'):
+                prepare_logs(self.root, 48129)
+            self.assertFalse((self.root / 'logs').exists())
+            validate_local(dict(settings, LOG_GID='101'))
+
+    def test_failed_log_chown_leaves_no_unwritable_directory_on_retry(self):
+        logs = self.root / 'logs'
+        existing = logs / 'admin-api'
+        existing.mkdir(parents=True)
+        file = existing / 'access.log'
+        file.write_text('keep')
+        gid = logs.stat().st_gid + 1
+        with patch('os.getgroups', return_value=[gid]), patch('os.chown') as chown:
+            chown.side_effect = PermissionError('denied')
+            with self.assertRaises(PermissionError):
+                prepare_logs(self.root, gid)
+            self.assertFalse((logs / 'app-api').exists())
+            chown.side_effect = None
+            prepare_logs(self.root, gid)
+        self.assertEqual((logs / 'app-api').stat().st_mode & 0o777, 0o770)
+        self.assertEqual(file.read_text(), 'keep')
+
+    def test_doctor_only_reports_missing_ai_references(self):
+        shutil.copy(ROOT / 'scripts/doctor.sh', self.root / 'scripts')
+        (self.root / 'tools').mkdir()
+        # Keep this test independent of local tool versions and a running daemon.
+        versions = (ROOT / 'tools/versions.env').read_text()
+        (self.root / 'tools/versions.env').write_text(versions + """
+go() { echo "go$GO_VERSION"; }
+goctl() { echo "goctl version $GOCTL_VERSION"; }
+protoc() { echo "libprotoc $PROTOC_VERSION"; }
+protoc-gen-go() { echo "protoc-gen-go v$PROTOC_GEN_GO_VERSION"; }
+protoc-gen-go-grpc() { echo "protoc-gen-go-grpc $PROTOC_GEN_GO_GRPC_VERSION"; }
+node() { echo "v$NODE_VERSION"; }
+pnpm() { echo "$PNPM_VERSION"; }
+docker() { return 0; }
+""")
+        entries = ('.ai-context/go-zero/00-instructions.md', '.agents/skills/zero-skills/SKILL.md')
+        command = ['bash', 'scripts/doctor.sh']
+        for installed in ((), entries[:1], entries[1:], entries):
+            with self.subTest(installed=installed):
+                for name in installed:
+                    entry = self.root / name
+                    entry.parent.mkdir(parents=True, exist_ok=True)
+                    entry.touch()
+                output = subprocess.check_output(command, cwd=self.root, text=True)
+                for name in entries:
+                    self.assertEqual(name in output, name not in installed)
+                    (self.root / name).unlink(missing_ok=True)
+        with (self.root / 'tools/versions.env').open('a') as config:
+            config.write('go() { echo wrong-version; }\n')
+        result = subprocess.run(command, cwd=self.root, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('wrong-version', result.stderr)
+
+    def test_project_rules_are_independent_of_framework_link_checks(self):
+        check = self.root / 'scripts/check.py'
+        shutil.copy(ROOT / 'scripts/check.py', check)
+        for name in ('AGENTS.md', 'AGENTS.override.md'):
+            (self.root / name).write_text('[Team guide](private.md)')
+        with patch('subprocess.check_output', return_value=''), patch('builtins.print'):
+            runpy.run_path(str(check))
+            (self.root / 'README.md').write_text('[Missing](missing.md)')
+            with self.assertRaisesRegex(SystemExit, 'Broken relative link: README.md'):
+                runpy.run_path(str(check))
+
 
 class EnvironmentTests(unittest.TestCase):
     @classmethod
@@ -31,6 +116,9 @@ class EnvironmentTests(unittest.TestCase):
         cls.tool_dir.cleanup()
 
     def setUp(self):
+        clean = patch.dict(os.environ, PROJECT_NAME='')
+        clean.start()
+        self.addCleanup(clean.stop)
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
@@ -38,6 +126,107 @@ class EnvironmentTests(unittest.TestCase):
         command = patch.object(init_env, 'key_command', return_value=[self.keygen])
         command.start()
         self.addCleanup(command.stop)
+
+    def test_renamed_module_scopes_compose_and_host_settings(self):
+        (self.root / 'go.mod').write_text('module example.com/team/shop/v2\n')
+        path = self.root / ENV_FILE
+        # A copied example also picks up automatic defaults without overriding edits.
+        path.write_text((self.root / '.env.example').read_text().replace('ADMIN_WEB_PATH=/admin', 'ADMIN_WEB_PATH=/ops'))
+        init_env.initialize(self.root)
+        first = path.read_bytes()
+        env = environment(self.root)
+        project = 'shop-mini' if MINI else 'shop'
+        sql = project.replace('-', '_')
+        self.assertEqual(env['PROJECT_NAME'], 'shop')
+        self.assertEqual(env['APP_NAMESPACE'], project)
+        web = service_environment(dict(env, VITE_PRIVATE_TOKEN='never'), 'web')
+        self.assertEqual(web['VITE_PROJECT_NAME'], project)
+        self.assertNotIn('VITE_PRIVATE_TOKEN', web)
+        self.assertEqual(env['ADMIN_WEB_PATH'], '/ops')
+        self.assertEqual(env['MYSQL_DATABASE'], sql + '_system')
+        self.assertEqual(env['MYSQL_USER'], sql)
+        self.assertEqual(env['MEMBER_MYSQL_DATABASE'], sql + '_member')
+        self.assertEqual(env['MEMBER_MYSQL_USER'], sql + '_member')
+        self.assertEqual(env['QUEUE_NAME'], sql + '_dev_system')
+        if MINI:
+            self.assertEqual(env['QUEUE_PORT'], env['REDIS_PORT'])
+        else:
+            self.assertEqual(env['RABBITMQ_USER'], sql)
+        for domain in ('ADMIN', 'MEMBER'):
+            self.assertIn('http://127.0.0.1:' + env['GATEWAY_PORT'], env[domain + '_ALLOWED_ORIGINS'].split(','))
+        for service in ('admin-api', 'app-api'):
+            self.assertEqual(service_environment(env, service)['PROJECT_NAME'], 'shop')
+        clean = compose.docker_env(env)
+        cmd = ['docker', 'compose', '--env-file', str(path), '-f', str(ROOT / 'deploy/compose/compose.yaml')]
+        model = json.loads(subprocess.check_output(cmd + ['--profile', 'observability', 'config', '--format', 'json'], env=clean))
+        self.assertEqual(model['name'], project)
+        for resource in [*model['networks'].values(), *model['volumes'].values()]:
+            self.assertTrue(resource['name'].startswith(project + '_'))
+            self.assertEqual(resource['labels'][compose.OWNER], compose.checkout(ROOT))
+        gateway = env['INGRESS_PREFIX'] + '.2'
+        services = model['services']
+        self.assertEqual(model['networks']['ingress']['ipam']['config'][0]['subnet'], env['INGRESS_PREFIX'] + '.0/28')
+        self.assertEqual(services['gateway']['networks']['ingress']['ipv4_address'], gateway)
+        for service in ('admin-api', 'app-api'):
+            runtime = services[service]['environment']
+            self.assertEqual(runtime['PROJECT_NAME'], 'shop')
+            self.assertEqual(runtime['TRUSTED_PROXY_CIDRS'], gateway + '/32')
+        for service in ('alloy', 'grafana'):
+            self.assertEqual(services[service]['environment']['LOG_PROJECT'], project)
+        self.assertEqual(services['grafana']['environment']['GF_AUTH_LOGIN_COOKIE_NAME'], project + '_grafana_session')
+        for key, svc in [('GATEWAY_PORT', 'gateway'), ('MYSQL_PORT', 'mysql'), ('REDIS_PORT', 'redis'),
+                         ('ADMIN_API_PORT', 'admin-api'), ('APP_API_PORT', 'app-api'), ('GRAFANA_PORT', 'grafana')]:
+            self.assertEqual(str(services[svc]['ports'][0]['published']), env[key])
+        (self.root / 'go.mod').write_text('module new-location\n')
+        init_env.initialize(self.root)
+        self.assertEqual(first, path.read_bytes())
+        with patch.dict(os.environ, PROJECT_NAME='foreign'), self.assertRaisesRegex(SystemExit, 'belongs to'):
+            init_env.initialize(self.root)
+        self.assertEqual(first, path.read_bytes())
+
+    def test_preserve_existing_resource_definitions_in_compose(self):
+        init_env.initialize(self.root)
+        settings = environment(self.root)
+        args = ['docker', 'compose', '--env-file', str(self.root / ENV_FILE),
+                '-f', str(ROOT / 'deploy/compose/compose.yaml')]
+        override = compose.existing_resources({'network': {'default', 'web', 'ingress'},
+                                               'volume': {'mysql-data'}}, self.root)
+        model = json.loads(subprocess.check_output([*args, *override, 'config', '--format', 'json'],
+                                                    env=compose.docker_env(settings)))
+        for resource in [*model['networks'].values(), model['volumes']['mysql-data']]:
+            self.assertNotIn(compose.OWNER, resource.get('labels', {}))
+        self.assertTrue(model['networks']['web']['internal'])
+        self.assertEqual(model['networks']['ingress']['ipam']['config'][0]['subnet'], settings['INGRESS_PREFIX'] + '.0/28')
+        self.assertEqual(model['volumes']['redis-data']['labels'][compose.OWNER], compose.checkout(ROOT))
+
+    def test_explicit_name_and_ports_override_automatic_selection(self):
+        path = self.root / ENV_FILE
+        path.write_text('PROJECT_NAME=shop-ci\nGATEWAY_PORT=45001\nQUEUE_NAME=custom_system\n'
+                        'INGRESS_PREFIX=192.168.109\nAPP_NAMESPACE=override\nREDIS_PORT=45002\n')
+        init_env.initialize(self.root)
+        env = environment(self.root)
+        self.assertEqual(env['APP_NAMESPACE'], 'override')
+        self.assertEqual(env['QUEUE_NAME'], 'custom_system')
+        self.assertEqual(env['INGRESS_PREFIX'], '192.168.109')
+        self.assertEqual(env['REDIS_PORT'], '45002')
+        if MINI:
+            self.assertEqual(env['QUEUE_PORT'], '45002')
+        for kind in ('ADMIN', 'MEMBER'):
+            self.assertIn('http://127.0.0.1:45001', env[kind + '_ALLOWED_ORIGINS'])
+
+    def test_legacy_install_keeps_credentials_and_all_existing_identifiers(self):
+        path = self.root / ENV_FILE
+        init_env.initialize(self.root)
+        old = '\n'.join(line for line in path.read_text().splitlines()
+                        if not line.startswith(('PROJECT_NAME=', 'INGRESS_PREFIX=', 'GRAFANA_COOKIE_NAME='))) + '\n'
+        path.write_text(old)
+        (self.root / 'go.mod').write_text('module example.org/team/renamed\n')
+        self.assertEqual(environment(self.root)['PROJECT_NAME'], 'goseed')
+        init_env.initialize(self.root)
+        updated = init_env.entries(path.read_text())
+        self.assertEqual(updated['PROJECT_NAME'], 'goseed')
+        for key, value in init_env.entries(old).items():
+            self.assertEqual(updated[key], value, key)
 
     def test_local_password_defaults_are_development_only(self):
         init_env.initialize(self.root)
@@ -110,11 +299,11 @@ class EnvironmentTests(unittest.TestCase):
                 init_env.initialize(self.root)
 
     def test_member_provisioning_accepts_custom_project_and_rejects_unsafe_names(self):
-        base = dict(MYSQL_DATABASE='shop_system', MYSQL_USER='shop', MYSQL_ROOT_PASSWORD='root',
+        base = dict(PROJECT_NAME='shop', MYSQL_DATABASE='shop_system', MYSQL_USER='shop', MYSQL_ROOT_PASSWORD='root',
                     MEMBER_MYSQL_DATABASE='shop_member', MEMBER_MYSQL_USER='shop_member',
                     MEMBER_MYSQL_PASSWORD='generated-test-only-password')
         script = str(ROOT / 'scripts/provision-member.py')
-        with patch('env.environment', return_value=base.copy()), patch('builtins.print'), \
+        with patch('env.environment', return_value=base.copy()), patch('builtins.print'), patch('compose.check_owner', return_value={}), patch('compose.deployment', return_value=None), \
              patch('subprocess.run') as run:
             run.return_value.returncode = 0
             runpy.run_path(script)
@@ -317,7 +506,8 @@ class EnvironmentTests(unittest.TestCase):
         self.assertNotEqual(values['ADMIN_BOOTSTRAP_PASSWORD'], 'must-not-inherit')
         self.assertEqual(other.read_text(), 'ADMIN_BOOTSTRAP_PASSWORD=must-not-inherit\n')
         self.assertEqual(values['GRAFANA_ENABLED'], 'false')
-        self.assertEqual(COMPOSE[3:6], [ENV_FILE, '-p', PROJECT])
+        PROJECT = compose_name('goseed')
+        self.assertEqual(compose.command(values)[3:6], [ENV_FILE, '-p', PROJECT])
         self.assertEqual(stat.S_IMODE((self.root / 'logs').stat().st_mode), 0o700)
         for name in (*stack.TRACED, 'system-worker', 'system-scheduler'):
             directory = self.root / 'logs' / name
@@ -369,21 +559,24 @@ class EnvironmentTests(unittest.TestCase):
                 self.assertTrue(collector['read_only'])
                 self.assertIn('loki.source.file', Path(collector['source']).read_text())
                 datasource = next(v for v in services['grafana']['volumes'] if v['target'].endswith('/goseed.yaml'))
-                self.assertIn(f'compose_project="{PROJECT}"', Path(datasource['source']).read_text())
+                self.assertEqual(services['grafana']['environment']['LOG_PROJECT'], PROJECT)
+                self.assertIn('compose_project="${LOG_PROJECT}"', Path(datasource['source']).read_text())
                 self.assertTrue(read['read_only'])
                 self.assertEqual(str(services['grafana']['ports'][0]['published']), values['GRAFANA_PORT'])
 
     def test_switch_reconciles_containers_and_trace_endpoint(self):
         init_env.initialize(self.root)
         values = environment(self.root)
+        base = [*compose.command(values), '-f', 'compose-existing.yaml']
         for flag, endpoint, expected in [
             ('false', '', ''), ('true', '', 'alloy:4317'),
             ('false', 'alloy:4317', ''), ('false', 'collector:4317', 'collector:4317'),
         ]:
             with self.subTest(flag=flag, endpoint=endpoint), patch.object(stack, 'ROOT', self.root), \
                  patch.object(stack.subprocess, 'run') as run:
-                stack.apply(dict(values, GRAFANA_ENABLED=flag, COMPOSE_OTEL_ENDPOINT=endpoint))
+                stack.apply(dict(values, GRAFANA_ENABLED=flag, COMPOSE_OTEL_ENDPOINT=endpoint), base)
                 start = run.call_args_list[0]
+                self.assertEqual(start.args[0][:len(base)], base)
                 self.assertIn('up', start.args[0])
                 self.assertEqual('--profile' in start.args[0],flag == 'true')
                 self.assertEqual(start.kwargs['env']['COMPOSE_OTEL_ENDPOINT'],expected)
@@ -392,7 +585,7 @@ class EnvironmentTests(unittest.TestCase):
                     self.assertIn('stop',run.call_args.args[0])
         with patch.object(stack, 'ROOT', self.root), patch.object(stack.subprocess, 'run') as run:
             run.return_value.stdout = 'admin-api\nsystem-rpc\ngateway\n'
-            stack.apply(dict(values, GRAFANA_ENABLED='true'), disable=True)
+            stack.apply(dict(values, GRAFANA_ENABLED='true'), base, disable=True)
             refresh = run.call_args_list[1]
             self.assertEqual(refresh.kwargs['env']['COMPOSE_OTEL_ENDPOINT'], '')
             self.assertIn('admin-api', refresh.args[0])
@@ -400,4 +593,4 @@ class EnvironmentTests(unittest.TestCase):
             self.assertNotIn('gateway', refresh.args[0])
             self.assertIn('stop',run.call_args.args[0])
         with self.assertRaises(SystemExit):
-            stack.apply(dict(values, GRAFANA_ENABLED='typo'))
+            stack.apply(dict(values, GRAFANA_ENABLED='typo'), base)

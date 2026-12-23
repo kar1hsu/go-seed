@@ -25,6 +25,105 @@ try {
   const { tabScrollState } = await server.ssrLoadModule(
     '/src/layouts/use-tab-scroll.ts',
   )
+  await test('menu moves use one revision-checked update and preserve sibling and ID ordering', async () => {
+    const { movedSort, editValues } = await server.ssrLoadModule(
+      '/src/features/system/menus/tree.ts',
+    )
+    const sibling = (id, sort, parentId = '0') => ({
+      id,
+      sort,
+      parentId,
+      title: '报表',
+      children: [],
+      requires: ['edit'],
+    })
+    const rows = [
+      sibling('1', 10),
+      sibling('2', 20),
+      sibling('3', 30),
+      sibling('4', 40),
+    ]
+    const [a, b, c, d] = rows
+    assert.equal(movedSort(rows, a, b), 25)
+    assert.equal(movedSort(rows, b, a), 5)
+    assert.equal(movedSort(rows, b, d), 50)
+    assert.equal(movedSort(rows, d, b), 15)
+    assert.equal(movedSort(rows, c, c), undefined)
+    assert.equal(movedSort(rows, b, sibling('8', 40, '3')), undefined)
+    const large = sibling('9007199254740993', 0)
+    const small = sibling('9007199254740992', 0)
+    assert.equal(movedSort([small, large], large, small), undefined)
+    const dense = [sibling('3', 10), sibling('4', 10), sibling('5', 11)]
+    assert.equal(movedSort(dense, dense[2], dense[1]), undefined)
+    const update = editValues(a, '7')
+    assert.equal(update.revision, '7')
+    assert.equal(update.title, '报表')
+    for (const key of ['id', 'children', 'requires', 'builtIn', 'assigned'])
+      assert.ok(!(key in update))
+    assert.deepEqual(
+      rows.map((r) => r.sort),
+      [10, 20, 30, 40],
+    )
+  })
+  await test('menu names, picker, lazy icons and the server allowlist agree', async () => {
+    const { loadIcons, menuIcon } = await server.ssrLoadModule(
+      '/src/router/navigation.ts',
+    )
+    const { filterIcons, iconKeywords, commonIcons, searchSelection } =
+      await server.ssrLoadModule('/src/components/icon-search.ts')
+    const icons = await loadIcons()
+    assert.equal(await loadIcons(), icons)
+    const manifest = JSON.parse(
+      await readFile(
+        new URL(
+          '../../../services/system/resources/icons.generated.json',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    )
+    assert.deepEqual(Object.keys(icons).sort(), manifest)
+    assert.ok(manifest.length > 200)
+    assert.equal(menuIcon('WalletFilled'), menuIcon('WalletFilled'))
+    assert.equal(
+      await menuIcon('WalletFilled').__asyncLoader(),
+      icons.WalletFilled,
+    )
+    assert.equal(menuIcon('constructor'), menuIcon('FolderOpened'))
+    assert.equal(
+      await menuIcon('UnlistedIcon').__asyncLoader(),
+      menuIcon('FolderOpened'),
+    )
+    assert.deepEqual(filterIcons(manifest, 'wallet-fILLed'), ['WalletFilled'])
+    assert.ok(filterIcons(manifest, '钱包').includes('WalletFilled'))
+    assert.ok(filterIcons(manifest, '用户').includes('User'))
+    assert.deepEqual(filterIcons(manifest, 'not-an-icon'), [])
+    assert.deepEqual(filterIcons(manifest, '  '), manifest)
+    for (const name of manifest)
+      assert.match(iconKeywords(name), /\p{Script=Han}/u, name)
+    assert.ok(commonIcons.every((name) => manifest.includes(name)))
+    assert.equal(new Set(commonIcons).size, commonIcons.length)
+    for (const [word, name] of Object.entries({
+      打印: 'Printer',
+      购物车: 'ShoppingCart',
+      复制: 'CopyDocument',
+      返回: 'Back',
+      密码: 'Key',
+      客服: 'Service',
+      报表: 'DataBoard',
+      优惠券: 'Tickets',
+    }))
+      assert.ok(filterIcons(manifest, word).includes(name), word)
+    for (const blank of ['', '   ', '-_']) {
+      assert.equal(searchSelection(manifest, blank, 'DataBoard'), 'DataBoard')
+      assert.equal(searchSelection(commonIcons, blank, 'unknown'), undefined)
+    }
+    assert.equal(searchSelection([], 'not-an-icon', 'User'), undefined)
+    assert.equal(
+      searchSelection(filterIcons(manifest, 'wallet'), 'wallet', 'User'),
+      'Wallet',
+    )
+  })
   const page = {
     id: '2',
     title: '日报',

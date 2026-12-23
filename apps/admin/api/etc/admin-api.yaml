@@ -34,6 +34,7 @@ Tokens:
 RPCCredential:
   Name: admin-api
   Secret: "${ADMIN_RPC_SECRET}"
+ProjectName: "${PROJECT_NAME}"
 CookieSecure: ${ADMIN_COOKIE_SECURE}
 AllowedOrigins: "${ADMIN_ALLOWED_ORIGINS}"
 

@@ -10,12 +10,12 @@ import uuid
 from pathlib import Path
 from urllib import error, parse, request
 
-from env import COMPOSE, PROJECT, environment
+from compose import checked, docker_env
+from project import compose_name
+from env import environment
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SELECTOR = '{compose_project="' + PROJECT + '"}'
-PROFILE = [*COMPOSE, '--profile', 'observability']
 
 
 def require(condition, message):
@@ -53,7 +53,8 @@ def spans(data):
 
 class Smoke:
     def __init__(self):
-        env = environment()
+        env = self.settings = environment()
+        self.selector = '{compose_project="' + compose_name(env['PROJECT_NAME']) + '"}'
         self.base = {name: 'http://127.0.0.1:' + env[key] for name, key in (
             ('gateway', 'GATEWAY_PORT'), ('admin', 'ADMIN_API_PORT'), ('app', 'APP_API_PORT'),
             ('tempo', 'TEMPO_PORT'), ('loki', 'LOKI_PORT'), ('grafana', 'GRAFANA_PORT'))}
@@ -113,12 +114,12 @@ class Smoke:
         wait('OTLP delivery: fresh ping with admin-api and system-rpc spans', delivered)
 
     def logs(self, text):
-        query = SELECTOR + ' |= ' + json.dumps(text)
+        query = self.selector + ' |= ' + json.dumps(text)
         status, raw = self.fetch('loki', '/loki/api/v1/query_range', query={
             'query': query, 'start': self.start * 10**9, 'end': time.time_ns(), 'limit': 500})
-        require(status == 200, f'Loki query_range HTTP {status}, selector {SELECTOR}')
+        require(status == 200, f'Loki query_range HTTP {status}, selector {self.selector}')
         data = json.loads(raw)
-        require(data.get('status') == 'success', 'Loki query_range failed: ' + SELECTOR)
+        require(data.get('status') == 'success', 'Loki query_range failed: ' + self.selector)
         return [(stream['stream'].get('compose_service'), line)
                 for stream in data['data']['result'] for _, line in stream['values']]
 
@@ -135,7 +136,7 @@ class Smoke:
                 gateway |= (service == 'gateway' and row.get('uri') == path and row.get('status') == status
                             and trace_id in row.get('traceparent', ''))
             return api and gateway
-        wait(f'Loki {SELECTOR} |= "{trace_id}": {path} status {status}, admin-api and gateway', find)
+        wait(f'Loki {self.selector} |= "{trace_id}": {path} status {status}, admin-api and gateway', find)
 
     def run(self):
         checks = [('loki', '/ready'), ('tempo', '/ready'), ('grafana', '/api/health')]
@@ -188,8 +189,9 @@ class Smoke:
         print('PASS probe spans filtered', flush=True)
 
     def fault(self):
+        profile = [*checked(self.settings, maintenance=True), '--profile', 'observability']
         def compose(action, service):
-            subprocess.run(PROFILE + [action, service], cwd=ROOT, check=True)
+            subprocess.run(profile + [action, service], cwd=ROOT, env=docker_env(self.settings), check=True)
 
         path = '/admin-api/v1/system/ping'
         try:

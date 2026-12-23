@@ -1,5 +1,8 @@
+import {
+  requestFailure,
+  type Notice,
+} from '../../../components/request-failure'
 import { ref, shallowRef } from 'vue'
-import { authMessage } from '../../auth/store'
 import type { FileRecord } from './api'
 
 export const TEXT_PREVIEW_LIMIT = 256 * 1024
@@ -26,7 +29,7 @@ export function createFilePreview(
   const selected = shallowRef<FileRecord | null>(null)
   const kind = ref<ReturnType<typeof previewKind>>('unsupported')
   const loading = ref(false)
-  const error = ref('')
+  const error = ref<Notice>('')
   const url = ref('')
   const pdfData = shallowRef<Uint8Array | null>(null)
   const text = ref('')
@@ -89,7 +92,7 @@ export function createFilePreview(
         )
       }
     } catch (cause) {
-      if (attempt === sequence) error.value = authMessage(cause)
+      if (attempt === sequence) error.value = requestFailure(cause)
     } finally {
       if (attempt === sequence) {
         loading.value = false

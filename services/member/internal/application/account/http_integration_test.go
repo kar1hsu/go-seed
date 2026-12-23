@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"github.com/kar1hsu/go-seed/pkg/dbx"
 	"github.com/kar1hsu/go-seed/pkg/identity"
+	"github.com/kar1hsu/go-seed/pkg/xhttp"
 	"github.com/kar1hsu/go-seed/services/member/internal/model"
 	"io"
 	"net/http"
@@ -26,6 +27,8 @@ type response struct {
 }
 
 func TestHTTPMember(t *testing.T) {
+	adminCookieName := xhttp.RefreshCookieName(os.Getenv("PROJECT_NAME"), "admin_refresh")
+	memberCookieName := xhttp.RefreshCookieName(os.Getenv("PROJECT_NAME"), "member_refresh")
 	if os.Getenv("MEMBER_SMOKE") != "1" {
 		t.Skip("run make member-smoke against the running stack")
 	}
@@ -138,12 +141,12 @@ func TestHTTPMember(t *testing.T) {
 	if _, err = verifier.Parse(token); err != nil || namespace == "" {
 		t.Fatal("unexpected member JWT namespace")
 	}
-	cookie := cookieValue(headers, "member_refresh")
+	cookie := cookieValue(headers, memberCookieName)
 	if bytes.Contains(auth.Data, []byte("refreshToken")) {
 		t.Fatal("refresh token exposed in JSON")
 	}
 	for _, c := range headers.Cookies() {
-		if c.Name == "member_refresh" && c.Path != "/api/v1/auth" {
+		if c.Name == memberCookieName && c.Path != "/api/v1/auth" {
 			t.Fatal("wrong cookie path")
 		}
 	}
@@ -161,22 +164,22 @@ func TestHTTPMember(t *testing.T) {
 	}
 	_, first := call(app, "POST", "/api/v1/auth/refresh", nil, "", cookie, true, 200)
 	_, retry := call(app, "POST", "/api/v1/auth/refresh", nil, "", cookie, true, 200)
-	recovered := cookieValue(retry, "member_refresh")
-	if recovered == cookie || recovered != cookieValue(first, "member_refresh") {
+	recovered := cookieValue(retry, memberCookieName)
+	if recovered == cookie || recovered != cookieValue(first, memberCookieName) {
 		t.Fatal("retry did not recover the first rotated member cookie")
 	}
 	cookie, retryKey = recovered, ""
 	rotated, rotatedHeaders := call(app, "POST", "/api/v1/auth/refresh", nil, "", cookie, true, 200)
 	newToken := decode(rotated)["accessToken"].(string)
-	newCookie := cookieValue(rotatedHeaders, "member_refresh")
+	newCookie := cookieValue(rotatedHeaders, memberCookieName)
 	call(app, "POST", "/api/v1/auth/refresh", nil, "", cookie, true, 401)
 	call(app, "GET", "/api/v1/me", nil, newToken, "", false, 401)
 	auth, headers = call(app, "POST", "/api/v1/auth/login", loginInput, "", "", true, 200)
 	token = decode(auth)["accessToken"].(string)
-	cookie = cookieValue(headers, "member_refresh")
+	cookie = cookieValue(headers, memberCookieName)
 	rootLogin, rootHeaders := call(admin, "POST", "/admin-api/v1/auth/login", map[string]string{"username": "admin", "password": os.Getenv("ADMIN_BOOTSTRAP_PASSWORD")}, "", "", true, 200)
 	rootToken := decode(rootLogin)["accessToken"].(string)
-	rootCookie := cookieValue(rootHeaders, "admin_refresh")
+	rootCookie := cookieValue(rootHeaders, adminCookieName)
 	defer call(admin, "POST", "/admin-api/v1/auth/logout", nil, "", rootCookie, true, 200)
 	call(app, "GET", "/api/v1/me", nil, rootToken, "", false, 401)
 	call(app, "POST", "/api/v1/auth/refresh", nil, "", rootCookie, true, 401)
@@ -199,7 +202,7 @@ func TestHTTPMember(t *testing.T) {
 	call(app, "GET", "/api/v1/me", nil, token, "", false, 401)
 	auth, headers = call(app, "POST", "/api/v1/auth/login", loginInput, "", "", true, 200)
 	token = decode(auth)["accessToken"].(string)
-	cookie = cookieValue(headers, "member_refresh")
+	cookie = cookieValue(headers, memberCookieName)
 	call(app, "POST", "/api/v1/me/password", map[string]string{"currentPassword": password, "newPassword": "member-http-password-two"}, token, "", true, 200)
 	call(app, "GET", "/api/v1/me", nil, token, "", false, 401)
 	call(app, "POST", "/api/v1/auth/refresh", nil, "", cookie, true, 401)
@@ -207,7 +210,7 @@ func TestHTTPMember(t *testing.T) {
 	loginInput["password"] = "member-http-password-two"
 	auth, headers = call(app, "POST", "/api/v1/auth/login", loginInput, "", "", true, 200)
 	token = decode(auth)["accessToken"].(string)
-	cookie = cookieValue(headers, "member_refresh")
+	cookie = cookieValue(headers, memberCookieName)
 	call(app, "POST", "/api/v1/auth/logout", nil, "", cookie, true, 200)
 	call(app, "GET", "/api/v1/me", nil, token, "", false, 401)
 	// A live administrator with no member grants must be rejected at the domain boundary.

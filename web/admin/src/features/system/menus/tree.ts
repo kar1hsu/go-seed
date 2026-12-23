@@ -64,6 +64,58 @@ export function flatten(rows: MenuRow[]): MenuRow[] {
   return rows.flatMap((row) => [row, ...flatten(row.children)])
 }
 
+export function editValues(row: MenuRow, revision: string): MenuForm {
+  const {
+    kind,
+    parentId,
+    title,
+    icon,
+    sort,
+    path,
+    component,
+    permission,
+    enabled,
+    hidden,
+  } = row
+  return {
+    kind,
+    parentId,
+    title,
+    icon,
+    sort,
+    path,
+    component,
+    permission,
+    enabled,
+    hidden,
+    revision,
+  }
+}
+
+// The server orders by (sort, id). Submit one revision-checked write even
+// for a long move. Several successive writes could leave a half-sorted tree.
+export function movedSort(rows: MenuRow[], source: MenuRow, target: MenuRow) {
+  if (source.parentId !== target.parentId || source.id === target.id) return
+  const siblings = rows.filter((r) => r.parentId === source.parentId)
+  const from = siblings.findIndex((r) => r.id === source.id)
+  const to = siblings.findIndex((r) => r.id === target.id)
+  if (from < 0 || to < 0) return
+  siblings.splice(from, 1)
+  const left = siblings[to - 1],
+    right = siblings[to]
+  const low = left ? left.sort + Number(BigInt(source.id) < BigInt(left.id)) : 0
+  const high = right
+    ? right.sort - Number(BigInt(source.id) > BigInt(right.id))
+    : 999999
+  if (low > high) return
+  const preferred = !left
+    ? Math.floor(right!.sort / 2)
+    : !right
+      ? left.sort + 10
+      : Math.floor((left.sort + right.sort) / 2)
+  return Math.max(low, Math.min(high, preferred))
+}
+
 export function toggleGrant(
   nodes: MenuRow[],
   checked: string[],

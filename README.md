@@ -32,29 +32,30 @@ make up
 | 操作 | 命令 |
 | --- | --- |
 | [仅发布 Vue，保留上版](docs/framework/deployment.md#仅发布后台页面) | `make web-publish`，回滚用 `make web-rollback` |
-| 重建本地服务镜像 | `make compose-up`，可能中断请求 |
+| 检查环境、状态与版本 | `make preflight`、`make status`、`make version` |
+| 重建服务镜像 / 同时发布 Vue | `make compose-up` / `make rebuild`，可能中断请求 |
+| [备份与恢复](docs/framework/release.md#停机备份) | 停写后执行 `make compose-down`、`make backup` |
 | 查看宿主机日志 | `make logs`，[Grafana](docs/framework/observability.md#本地集中查询) 默认关闭 |
 | 停止并保留数据 | `make compose-down` |
 
 ## 使用自己的 Go module
 
-在克隆目录执行以下命令。需要本机安装[指定版本的 Go](tools/versions.env)、make、Python 3.10+、curl 和 unzip。缺少生成器时会自动安装到 `.tools/bin`。
+新项目请在首次初始化前设置 module。需要本机安装[指定版本的 Go](tools/versions.env)、make、Python 3.10+、curl 和 unzip。缺少生成器时会自动安装到 `.tools/bin`。
 
 ```bash
-make new MODULE=go-demo
-go list -m
+make new MODULE=example.com/team/shop
+make up
 ```
 
-也可以直接指定 `MODULE=example.com/team/shop`。脚本在临时目录更新 [go.mod](go.mod)、内部导入、模板和 Protobuf 的 `go_package`，重新生成 API 与 RPC 代码并检查依赖。检查通过后写回，重复指定相同路径会直接退出。
+`make new` 在临时目录更新 module、内部导入、模板和 Protobuf 的 `go_package`，重新生成 API、RPC 并检查依赖。检查通过后写回。也可以用 `MODULE=go-demo`。
 
-`make new` 只更新 Go module 及其引用。后台展示名和仓库链接在 [project.ts](web/admin/src/app/project.ts) 设置。新项目首次启动前可在本地配置中设置 `APP_NAMESPACE`、数据库名和 `QUEUE_NAME`，参见[环境隔离](docs/framework/deployment.md#并行运行两版)。
+首次启动从 module 推导项目名。上例的 Compose 项目和后台名称为 `shop`，端口以启动输出为准。要在另一目录运行同版的第二套环境，首次执行 `make up PROJECT_NAME=shop-dev`。已初始化的配置、凭据和数据卷保留原名。详见[环境隔离](docs/framework/deployment.md#并行运行两版)和[后台品牌配置](web/admin/src/app/project.ts)。
 
 ## 本地开发
 
 Go 和生成器版本见 [tools/versions.env](tools/versions.env)，Node.js 与 pnpm 版本见 [package.json](web/admin/package.json)。本机进程与本版容器共用 API 端口，切换前先运行 `make compose-down`。
 
 ```bash
-git submodule update --init --recursive  # 获取开发用的 AI 参考资料
 make init tools
 pnpm --dir web/admin install --frozen-lockfile
 make doctor
@@ -62,7 +63,9 @@ make infra-up migrate bootstrap
 make dev
 ```
 
-访问 [Vite 管理端](http://127.0.0.1:5173/admin/)。另开终端运行 `make smoke` 检查服务，按 Ctrl+C 结束联调后可用 `make infra-down` 停止基础设施。提交前执行 `make check test build`，其他验证见[开发约定](docs/framework/development-guide.md#验证要求)。
+访问 [Vite 管理端](http://127.0.0.1:5173/admin/)。另开终端运行 `make smoke` 检查服务，按 Ctrl+C 结束联调后可用 `make infra-down` 停止基础设施。提交前执行 `make check test build`。发版前运行[完整验收](docs/framework/release.md#发版基线)，其他验证见[开发约定](docs/framework/development-guide.md#验证要求)。
+
+使用 AI 助手时可按需加载 [go-zero 参考资料](docs/framework/ai-development.md)，在项目根目录自行编写 `AGENTS.md`。常规开发、构建和测试均可跳过这一步。
 
 ## 内置功能
 

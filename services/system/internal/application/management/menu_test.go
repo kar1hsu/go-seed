@@ -5,12 +5,17 @@ import (
 
 	"github.com/kar1hsu/go-seed/services/system/internal/authorization"
 	"github.com/kar1hsu/go-seed/services/system/internal/model"
+	"github.com/kar1hsu/go-seed/services/system/resources"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
 func TestMenuValidation(t *testing.T) {
-	s := &Service{components: map[string]bool{"reports/ReportPage": true}}
+	icons, err := resources.Icons()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Service{icons: icons, components: map[string]bool{"reports/ReportPage": true}}
 	nodes := []model.Menu{
 		{ID: 1, Kind: model.Directory, Enabled: true},
 		{ID: 2, Kind: model.Page, ParentID: 1, Path: "/existing", Permission: "reports.list.read", Enabled: true},
@@ -33,6 +38,9 @@ func TestMenuValidation(t *testing.T) {
 		{"duplicate path", func(in *MenuInput) { in.Path = "/EXISTING" }, codes.AlreadyExists},
 		{"duplicate permission", func(in *MenuInput) { in.Permission = "reports.list.read" }, codes.AlreadyExists},
 		{"invalid sort", func(in *MenuInput) { in.Sort = -1 }, codes.InvalidArgument},
+		{"library icon", func(in *MenuInput) { in.Icon = "WalletFilled" }, codes.OK},
+		{"unknown icon", func(in *MenuInput) { in.Icon = "UnlistedIcon" }, codes.InvalidArgument},
+		{"case sensitive icon", func(in *MenuInput) { in.Icon = "databoard" }, codes.InvalidArgument},
 		{"icon", func(in *MenuInput) { in.Icon = "<script>" }, codes.InvalidArgument},
 		{"type", func(in *MenuInput) { in.Kind = "link" }, codes.InvalidArgument},
 	} {

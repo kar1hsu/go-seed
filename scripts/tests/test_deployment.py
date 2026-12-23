@@ -12,6 +12,7 @@ from unittest.mock import patch, call
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
+import compose
 import up
 import web
 
@@ -22,6 +23,8 @@ class DeploymentTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.state = self.root / 'installing'
+        project = compose.compose_name('goseed')
+        self.volume = [f'{project}_mysql-data|{project}|']
         self.cfg = {'MYSQL_DATABASE': 'goseed_system', 'MEMBER_MYSQL_DATABASE': 'goseed_member'}
         self.expected = [[1, 2, 12], [1, 2]]
         for mock in (patch.object(up, 'STATE', self.state),
@@ -94,7 +97,7 @@ class DeploymentTests(unittest.TestCase):
     def test_credentials_missing_aborts_before_initialization(self):
         (self.root / '.env.example').write_text('ENV_MODE=dev\n')
         with patch.object(up, 'ROOT', self.root), patch.dict(up.os.environ, clear=True), \
-             patch.object(up, 'run') as run, patch.object(up, 'output', side_effect=[up.PROJECT + '_mysql-data', '']):
+             patch.object(up, 'run') as run, patch.object(compose, 'output', side_effect=[self.volume, [], []]):
             with self.assertRaisesRegex(SystemExit, 'Restore'):
                 up.start()
             self.assertEqual(run.call_args_list, [call('docker', 'compose', 'version')])
@@ -108,20 +111,22 @@ class DeploymentTests(unittest.TestCase):
         settings.update(MYSQL_ROOT_PASSWORD='root', ENV_MODE='dev')
         with patch.object(up, 'ROOT', self.root), patch.object(up, 'environment', return_value=settings), \
              patch.dict(up.os.environ, clear=True), patch.object(up, 'run'), \
-             patch.object(up, 'output', side_effect=[up.PROJECT + '_mysql-data', '']), \
+             patch.object(compose, 'output', side_effect=[self.volume, [], []]), \
              self.assertRaisesRegex(SystemExit, 'incomplete credentials'):
             up.preflight()
 
     def test_no_rebuild_on_regular_start(self):
-        model = {'services': {'admin-web': {'build': {'context': '.'}}, 'mysql': {'image': 'mysql'}}}
+        settings = {'PROJECT_NAME': 'shop'}
+        model = {'name': compose.compose_name('shop'), 'services': {'admin-web': {'build': {'context': '.'}}, 'mysql': {'image': 'mysql'}}}
         with patch.object(subprocess, 'run') as inspect, patch.object(up, 'run') as run:
             inspect.return_value.returncode = 0
-            up.ensure_images(model, False)
+            up.ensure_images(settings, model, False)
             run.assert_not_called()
+            self.assertIn(model['name'] + '-admin-web', inspect.call_args.args[0])
             inspect.return_value.returncode = 1
-            up.ensure_images(model, False)
-            up.ensure_images(model, True)
-            self.assertEqual(run.call_args_list, [call(*up.COMPOSE, 'build')] * 2)
+            up.ensure_images(settings, model, False)
+            up.ensure_images(settings, model, True)
+            self.assertEqual(run.call_args_list, [call(*compose.command(settings), 'build', env=compose.docker_env(settings))] * 2)
 
     def test_refresh_headers_and_cookie_match_both_public_contracts(self):
         prefix = 'mini_' if up.ENV_FILE == '.env.mini' else ''
@@ -158,7 +163,7 @@ class WebTests(unittest.TestCase):
             mock.__enter__()
             self.addCleanup(mock.__exit__, None, None, None)
         web.WEB.mkdir(parents=True)
-        self.settings = {'ADMIN_WEB_PATH': '/admin'}
+        self.settings = {'ADMIN_WEB_PATH': '/admin', 'PROJECT_NAME': 'shop'}
 
     def release(self, tag, base='/admin/'):
         path = web.WEB / 'staged'
@@ -179,13 +184,14 @@ class WebTests(unittest.TestCase):
 
     def test_path_change_requires_up_and_disallows_cross_path_rollback(self):
         a, b = self.release('a'), self.release('b', '/ops/console/')
-        settings = {'ADMIN_WEB_PATH': '/ops/console'}
-        with patch.object(web, 'build', side_effect=[a, b]):
+        settings = dict(self.settings, ADMIN_WEB_PATH='/ops/console')
+        with patch.object(web, 'build', side_effect=[a, b]) as build:
             web.publish(self.settings, check=False)
             with self.assertRaisesRegex(SystemExit, 'make up'):
                 web.publish(settings)
             self.assertEqual(web.release('current'), a)
             web.publish(settings, check=False)
+            build.assert_called_with('/ops/console/', compose.compose_name('shop'))
             with self.assertRaisesRegex(SystemExit, 'different ADMIN_WEB_PATH'):
                 web.publish(settings, rollback=True)
             self.assertEqual(web.release('current'), b)

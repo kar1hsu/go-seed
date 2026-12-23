@@ -1,12 +1,10 @@
 """Load local KEY=value settings without executing shell code."""
+from contextlib import suppress
 from pathlib import Path
 import os
 import re
-import shlex
+from project import ENV_FILE, compose_name, entries, project_name, validate_prefix
 
-ENV_FILE = '.env'
-PROJECT = 'goseed'
-COMPOSE = ['docker', 'compose', '--env-file', ENV_FILE, '-p', PROJECT, '-f', 'deploy/compose/compose.yaml']
 
 def app_namespace(value):
     if not re.fullmatch(r'[a-z][a-z0-9_-]{0,47}', value):
@@ -24,22 +22,34 @@ def admin_web_path(value):
     return value.rstrip('/')
 
 
+def check_log_group(gid, *, archive=False):
+    if not 0 < gid < 2**32 - 1:
+        raise SystemExit('LOG_GID must be a non-root group.')
+    if not archive and os.geteuid() and gid not in {os.getegid(), *os.getgroups()}:
+        raise SystemExit(f'LOG_GID is unavailable to the current user. Set a local non-root group in {ENV_FILE}.')
+
+
+def validate_local(settings, *, archive=False):
+    password = settings['ADMIN_BOOTSTRAP_PASSWORD']
+    if len(password) < 8 or len(password.encode('utf-8')) > 72 or '\0' in password:
+        raise SystemExit('ADMIN_BOOTSTRAP_PASSWORD must contain at least 8 characters and at most 72 UTF-8 bytes.')
+    gid = settings.get('LOG_GID')
+    if gid:
+        if not gid.isascii() or not gid.isdigit():
+            raise SystemExit('LOG_GID must be a non-root group.')
+        check_log_group(int(gid), archive=archive)
+
+
 def environment(root=Path(__file__).resolve().parents[1]):
     path = root / ENV_FILE
+    if path.is_symlink():
+        raise SystemExit(f'Refusing symlinked {ENV_FILE}.')
     if not path.is_file():
         raise SystemExit(f'Missing {ENV_FILE}. Run make init.')
-    env = os.environ.copy()
-    for line in ((path.parent / '.env.example').read_text() + '\n' + path.read_text()).splitlines():
-        line = line.strip()
-        if not line or line.startswith('#'):
-            continue
-        key, sep, value = line.partition('=')
-        if not sep or not re.fullmatch(r'[A-Z][A-Z0-9_]*', key):
-            raise SystemExit(f'Invalid {ENV_FILE} entry (expected KEY=value)')
-        values = shlex.split(value, comments=True)
-        if len(values) > 1:
-            raise SystemExit(f'Quote spaces in {ENV_FILE} value: {key}')
-        env[key] = values[0] if values else ''
+    saved = entries(path.read_text())
+    env = {**os.environ, **entries((root / '.env.example').read_text()), **saved}
+    env['PROJECT_NAME'] = project_name(root, saved, os.getenv('PROJECT_NAME', ''))
+    validate_prefix(env['INGRESS_PREFIX'])
     app_namespace(env['APP_NAMESPACE'])
     env['ADMIN_WEB_PATH'] = admin_web_path(env['ADMIN_WEB_PATH'])
     # Shell overrides for host-side runtime settings; credentials stay scoped.
@@ -74,12 +84,14 @@ def service_environment(source, service, extra=()):
             password = 'MYSQL_PASSWORD' if service == 'system-command' else 'MEMBER_MYSQL_PASSWORD'
             required = {key for key in required if key == password or not any(part in key for part in ('_TOKEN_', '_REFRESH_KEY', 'SECRET', 'PASSWORD', '_KEY'))}
     allowed = _HOST_KEYS | required | {'TZ'} | set(extra)
-    return {key: value for key, value in source.items() if key in allowed}
+    scoped = {key: value for key, value in source.items() if key in allowed}
+    if service == 'web':
+        scoped['VITE_PROJECT_NAME'] = compose_name(source.get('PROJECT_NAME') or 'goseed')
+    return scoped
 
 def prepare_logs(root, gid):
     """Keep log files private to the checkout and writable by nonroot containers."""
-    if gid <= 0:
-        raise SystemExit('LOG_GID must be a non-root group. Run make init.')
+    check_log_group(gid)
     logs = root / 'logs'
     if logs.is_symlink():
         raise SystemExit('Refusing a symlinked logs directory')
@@ -90,7 +102,13 @@ def prepare_logs(root, gid):
             raise SystemExit(f'Expected a real log directory: {directory}')
         if not directory.exists():
             directory.mkdir(mode=0o700)
-            # Preserve the host owner. Distroless gets this one supplementary group.
-            if directory.stat().st_gid != gid:
-                os.chown(directory, -1, gid)
-            directory.chmod(0o755 if name == 'gateway' else 0o2770)
+            try:
+                # Preserve the host owner. Distroless gets this one supplementary group.
+                if directory.stat().st_gid != gid:
+                    os.chown(directory, -1, gid)
+                directory.chmod(0o755 if name == 'gateway' else 0o2770)
+            except OSError:
+                # A failed chown must not leave a 0700 directory that retries skip.
+                with suppress(OSError):
+                    directory.rmdir()
+                raise

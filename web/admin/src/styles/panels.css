@@ -314,6 +314,12 @@
 }
 
 /* Only the body scrolls, even when an editor contains a long table. */
+/* Closing a dialog can immediately dispose its form, file URL or JSON data.
+   Keep the entrance transition, but never paint the emptied panel on exit. */
+.admin-dialog-layer.dialog-fade-leave-active {
+  display: none;
+  animation: none;
+}
 .admin-dialog.el-dialog {
   --el-dialog-padding-primary: 0px;
   --inset: 22px;
