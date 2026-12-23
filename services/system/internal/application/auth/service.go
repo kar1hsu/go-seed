@@ -5,13 +5,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"github.com/kar1hsu/go-seed/pkg/authlimit"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	mysql "github.com/go-sql-driver/mysql"
+	"github.com/kar1hsu/go-seed/pkg/authlimit"
 	"github.com/kar1hsu/go-seed/pkg/dbx"
 	"github.com/kar1hsu/go-seed/pkg/identity"
 	"github.com/kar1hsu/go-seed/pkg/xerr"
@@ -61,7 +62,7 @@ func New(store *repository.Auth, tokens *identity.Signer, refreshTTL time.Durati
 
 func ValidUsername(value string) bool { return usernamePattern.MatchString(value) }
 func ValidPassword(value string) bool {
-	return len(value) >= 12 && len(value) <= 72 && !strings.ContainsRune(value, 0)
+	return len(value) <= 72 && utf8.ValidString(value) && utf8.RuneCountInString(value) >= 8 && !strings.ContainsRune(value, 0)
 }
 
 // Commands performs account maintenance without token signing material.
@@ -74,7 +75,7 @@ func (s *Commands) Bootstrap(ctx context.Context, username, password, displayNam
 }
 
 func validBootstrapPassword(mode, username, password string) bool {
-	return ValidPassword(password) || (mode == "dev" && username == "admin" && password == "admin")
+	return ValidPassword(password) && (password != "admin123" || (mode == "dev" && username == "admin"))
 }
 
 // BootstrapForMode limits the local demo password to the initial development account.

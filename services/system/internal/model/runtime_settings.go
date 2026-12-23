@@ -8,9 +8,9 @@ import (
 )
 
 const (
-	MemberLoginRate    = "member.login_per_minute"
-	MemberRegisterRate = "member.register_per_minute"
-	AuditRetention     = "audit.retention_days"
+	MemberLoginRate    = "member_login_per_minute"
+	MemberRegisterRate = "member_register_per_minute"
+	AuditRetention     = "audit_retention_days"
 )
 
 // SettingRule describes an always-enabled integer owned by the application.

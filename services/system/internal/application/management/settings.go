@@ -36,9 +36,11 @@ type SettingInput struct {
 	Enabled                                  bool
 }
 
-func validSettingCode(value string) bool {
-	return len(value) <= 64 && regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$`).MatchString(value)
-}
+// Dictionary identifiers and setting keys share one format.
+var settingCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+
+func validSettingCode(value string) bool { return settingCodePattern.MatchString(value) }
+
 func validSettingText(value string, max int, empty bool) bool {
 	return utf8.ValidString(value) && len([]rune(value)) <= max && (empty || strings.TrimSpace(value) != "") && !strings.ContainsFunc(value, unicode.IsControl)
 }

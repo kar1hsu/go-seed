@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import AdminDialog from '../components/AdminDialog.vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Fold,
@@ -12,7 +13,6 @@ import {
   RefreshRight,
 } from '@element-plus/icons-vue'
 import {
-  ElDialog,
   ElDropdown,
   ElDropdownMenu,
   ElDropdownItem,
@@ -28,6 +28,7 @@ import PageTab from './PageTab.vue'
 import TabActions from './TabActions.vue'
 import { closeTabs, type CloseAction } from './tabs'
 import { useTabScroll } from './use-tab-scroll'
+import { useMediaQuery } from '../composables/use-media-query'
 import { project } from '../app/project'
 import { useDashboardStore } from '../features/dashboard/store'
 
@@ -38,7 +39,7 @@ const router = useRouter()
 const status = useDashboardStore()
 const collapsed = ref(false)
 const mobileOpen = ref(false)
-const mobile = ref(false)
+const mobile = useMediaQuery('(max-width: 760px)')
 const visited = ref<string[]>(['/'])
 const pageVersion = ref(0)
 const workspace = ref<ScrollbarInstance>()
@@ -106,11 +107,9 @@ const tabs = computed(() =>
     .map((path) => pages.value.find((item) => item.path === path)!)
     .filter((item) => item && auth.has(item.permission)),
 )
-const media = window.matchMedia('(max-width: 760px)')
-function updateMedia() {
-  mobile.value = media.matches
+watch(mobile, () => {
   mobileOpen.value = false
-}
+})
 function toggleSidebar() {
   if (mobile.value) mobileOpen.value = !mobileOpen.value
   else collapsed.value = !collapsed.value
@@ -170,32 +169,24 @@ watch(
   },
   { immediate: true },
 )
-onMounted(() => {
-  updateMedia()
-  media.addEventListener('change', updateMedia)
-})
-onBeforeUnmount(() => media.removeEventListener('change', updateMedia))
 </script>
 
 <template>
   <div class="admin-shell" :class="{ 'is-collapsed': collapsed && !mobile }">
     <a class="skip-link" href="#main-content">跳到内容</a>
-    <ElDialog
+    <AdminDialog
       v-if="mobile"
       v-model="mobileOpen"
       title="导航菜单"
-      class="admin-dialog navigation-dialog"
+      class="navigation-dialog"
       width="420px"
-      align-center
-      append-to-body
-      destroy-on-close
     >
       <SidebarNavigation
         :groups="groups"
         :collapsed="false"
         @navigate="mobileOpen = false"
       />
-    </ElDialog>
+    </AdminDialog>
     <aside v-else class="app-sidebar" aria-label="侧边导航">
       <RouterLink
         class="app-brand"

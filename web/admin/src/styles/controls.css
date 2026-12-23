@@ -1,0 +1,371 @@
+/* Element Plus controls. Apply compact defaults locally in tables and toolbars. */
+.el-button {
+  font-size: var(--ui-control-size);
+  font-weight: 500;
+}
+.el-button:not(.is-link, .is-text, .el-button--large, .el-button--small) {
+  height: var(--ui-control-height);
+  padding-inline: 14px;
+  box-shadow: var(--ui-control-shadow);
+}
+.el-button--primary:not(.is-link, .is-text, .is-plain) {
+  --el-button-text-color: var(--ui-surface);
+  --el-button-hover-bg-color: var(--ui-accent-hover);
+  --el-button-hover-border-color: var(--ui-accent-hover);
+  --el-button-active-bg-color: var(--ui-accent-active);
+  --el-button-active-border-color: var(--ui-accent-active);
+  box-shadow: var(--ui-primary-shadow);
+}
+.el-button:not([class*='el-button--'], .is-link, .is-text) {
+  --el-button-text-color: var(--ui-ink);
+  --el-button-hover-bg-color: var(--ui-hover);
+  --el-button-hover-border-color: var(--ui-hover-edge);
+}
+.el-button .el-icon {
+  font-size: 15px;
+}
+.action-link {
+  display: inline-block;
+  color: var(--ui-accent);
+  font-weight: 500;
+}
+.el-button.is-link,
+.action-link {
+  --action-ink: var(--ui-accent-hover);
+  --action-bg: var(--ui-action-hover);
+  --action-down: var(--ui-action-pressed);
+  --el-button-disabled-text-color: var(--ui-disabled);
+  border-radius: var(--ui-small-radius);
+  padding: 6px;
+  transition:
+    background-color 0.14s,
+    color 0.14s;
+}
+.el-button.is-link.el-button--danger {
+  --action-ink: var(--ui-danger-hover);
+  --action-bg: var(--ui-danger-soft);
+  --action-down: var(--ui-danger-pressed);
+}
+.el-button.is-link:not(.is-disabled, .is-loading):is(:hover, :focus-visible),
+.action-link:is(:hover, :focus-visible) {
+  background-color: var(--action-bg);
+  color: var(--action-ink);
+}
+.el-button.is-link:not(.is-disabled, .is-loading):active,
+.action-link:active {
+  background-color: var(--action-down);
+  color: var(--action-ink);
+}
+.el-button.is-link:focus-visible,
+.action-link:focus-visible {
+  outline: 2px solid var(--action-ink);
+  outline-offset: -2px;
+}
+.el-button.is-link.is-disabled,
+.el-button.is-link.is-disabled:is(:hover, :focus, :active) {
+  color: var(--ui-disabled);
+}
+.el-button.is-text {
+  color: var(--ui-muted);
+  padding-inline: 8px;
+}
+.el-button.is-text:hover {
+  color: var(--ui-accent);
+}
+.el-button + .el-button {
+  margin-left: 10px;
+}
+.el-input,
+.el-textarea,
+.el-select__wrapper,
+.el-form-item__label,
+.el-checkbox__label,
+.el-select-dropdown__item,
+.el-dropdown-menu__item,
+.el-switch__label * {
+  font-size: var(--ui-control-size);
+}
+.el-input:not(.el-input--small, .el-input--large) {
+  --el-input-height: var(--ui-control-height);
+}
+.el-select__wrapper:not(
+  .el-select__wrapper--large,
+  .el-select__wrapper--small
+) {
+  min-height: var(--ui-control-height);
+}
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  border-radius: var(--ui-control-radius);
+  color: var(--ui-ink);
+}
+.el-input__wrapper.is-focus,
+.el-textarea__inner:focus,
+.el-select__wrapper.is-focused {
+  box-shadow:
+    0 0 0 1px var(--ui-accent-edge) inset,
+    var(--ui-focus);
+}
+.el-input__prefix,
+.el-select__caret {
+  color: var(--ui-muted);
+}
+.el-form-item__label {
+  font-weight: 500;
+  color: var(--ui-text);
+}
+.el-form-item--label-top .el-form-item__label {
+  line-height: 20px;
+  margin-bottom: 6px;
+}
+.admin-dialog .el-form-item__error {
+  position: static;
+  width: 100%;
+  padding-top: 5px;
+  line-height: 1.45;
+}
+.el-input-number:not(
+  .is-without-controls,
+  .el-input-number--small,
+  .el-input-number--large
+) {
+  line-height: calc(var(--ui-control-height) - 2px);
+}
+.el-input-number.is-controls-right
+  :is(.el-input-number__increase, .el-input-number__decrease) {
+  line-height: calc((var(--ui-control-height) - 2px) / 2);
+}
+.el-popper.is-light.el-select__popper,
+.el-popper.is-light.el-dropdown__popper,
+.el-popper.is-light.sidebar-submenu,
+.el-popper.is-light.el-popover.date-popover {
+  border: 1px solid var(--ui-edge);
+  border-radius: var(--ui-radius);
+  box-shadow: var(--ui-float-shadow);
+}
+.el-popover.date-popover {
+  padding: 0;
+  overflow: hidden;
+  max-width: calc(100vw - 24px);
+}
+.el-dropdown-menu,
+.el-select-dropdown__list {
+  padding: 5px;
+}
+.el-dropdown-menu__item,
+.el-select-dropdown__item {
+  border-radius: var(--ui-small-radius);
+  padding-inline: 12px;
+}
+.el-dropdown-menu__item {
+  line-height: 24px;
+  min-height: 34px;
+}
+.el-select-dropdown__item.is-selected {
+  background: var(--ui-selected);
+  font-weight: 600;
+}
+.el-dropdown-menu__item:not(.is-disabled):is(:hover, :focus) {
+  color: var(--ui-accent-hover);
+  background: var(--ui-action-hover);
+}
+.el-dropdown-menu__item.danger-action:not(.is-disabled) {
+  color: var(--ui-danger);
+}
+.el-dropdown-menu__item.danger-action:not(.is-disabled):is(:hover, :focus) {
+  background: var(--ui-danger-soft);
+  color: var(--ui-danger-hover);
+}
+.el-tag {
+  --el-tag-border-radius: var(--ui-small-radius);
+  font-weight: 500;
+  padding-inline: 7px;
+}
+.el-tag.el-tag--small {
+  height: 22px;
+  padding-inline: 6px;
+}
+.el-tag.el-tag--light {
+  border-color: transparent;
+}
+.el-tag.el-tag--info.el-tag--plain {
+  color: var(--ui-header-text);
+  border-color: var(--ui-edge);
+  background: var(--ui-subtle);
+}
+.el-tag.el-tag--success.el-tag--plain {
+  border-color: var(--el-color-success-light-8);
+  background: var(--ui-success-soft);
+}
+.el-tag.el-tag--danger.el-tag--plain {
+  border-color: var(--el-color-danger-light-8);
+  background: var(--ui-danger-soft);
+}
+.el-descriptions .el-descriptions__label {
+  width: 120px;
+  font-weight: 500;
+}
+.el-descriptions__content {
+  overflow-wrap: anywhere;
+}
+.el-descriptions__body .el-descriptions__table .el-descriptions__cell {
+  font-size: var(--ui-control-size);
+}
+.el-descriptions__body
+  .el-descriptions__table.is-bordered
+  .el-descriptions__cell {
+  padding: 9px 12px;
+}
+.el-message-box {
+  --el-messagebox-border-radius: var(--ui-radius);
+  --el-messagebox-padding-primary: 20px;
+  --el-messagebox-title-color: var(--ui-ink);
+  --el-messagebox-font-size: var(--ui-heading-size);
+  box-shadow: var(--ui-float-shadow);
+}
+.el-message-box .el-message-box__title {
+  font-weight: 600;
+}
+.el-message-box__message p {
+  overflow-wrap: anywhere;
+}
+.el-message-box__btns {
+  padding-top: 18px;
+}
+
+/* Panels use a single scrollable table, including fixed action columns. */
+.el-table {
+  --el-table-header-bg-color: var(--ui-header);
+  --el-table-header-text-color: var(--ui-header-text);
+  --el-table-text-color: var(--ui-ink);
+  --el-table-border-color: var(--ui-line);
+  --el-table-row-hover-bg-color: var(--ui-hover);
+  --el-table-fixed-right-column: inset -8px 0 8px -9px var(--ui-hover-edge);
+  --el-table-fixed-left-column: inset 8px 0 8px -9px var(--ui-hover-edge);
+  font-size: var(--ui-control-size);
+}
+.el-table .cell {
+  padding-inline: 12px;
+  line-height: 1.45;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+.el-table .el-table__cell {
+  padding-block: 8px;
+  height: var(--ui-row-height);
+}
+.el-table th.el-table__cell {
+  height: var(--ui-table-head-height);
+  padding-block: 6px;
+  background: var(--ui-header);
+  font-size: var(--ui-caption-size);
+  font-weight: 550;
+  border-block: 1px solid var(--ui-edge);
+}
+.panel-table .el-table__cell:first-child > .cell {
+  padding-left: var(--ui-inset);
+}
+.panel-table .el-table__cell:last-child > .cell {
+  padding-right: var(--ui-inset);
+}
+.el-table .cell :is(.el-button.is-link, .action-link):first-child {
+  margin-left: -5px;
+}
+.el-table .cell .el-button.is-link + .el-button.is-link {
+  margin-left: 2px;
+}
+.el-table__empty-block {
+  min-height: 164px;
+}
+.el-table__empty-text {
+  line-height: 1.6;
+  padding: 20px 0;
+  color: var(--ui-muted);
+}
+.panel-table[aria-busy='false'] .el-table__empty-text::before,
+.panel.plain-empty:not([aria-busy='true'])::before {
+  content: '';
+  display: block;
+  width: 44px;
+  height: 36px;
+  margin: 0 auto 11px;
+  background: url('./empty-list.svg') center/contain no-repeat;
+}
+.el-table:not(.el-table--border) .el-table__inner-wrapper::before {
+  display: none;
+}
+.el-table__expand-icon {
+  color: var(--ui-quiet);
+}
+.el-table__expand-icon--expanded {
+  color: var(--ui-accent);
+}
+.el-table__body-wrapper .el-scrollbar__bar.is-horizontal {
+  height: 7px;
+}
+.table-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 13px var(--ui-inset);
+  color: var(--ui-muted);
+  font-size: var(--ui-caption-size);
+}
+.el-pagination {
+  --el-pagination-font-size: var(--ui-control-size);
+  --el-pagination-button-color: var(--ui-muted);
+  --el-pagination-border-radius: var(--ui-small-radius);
+}
+.table-pagination .el-pagination {
+  max-width: 100%;
+  overflow: auto;
+}
+.el-pagination .el-select__wrapper {
+  min-height: var(--ui-compact-height);
+}
+.el-pagination .el-pagination__sizes {
+  margin-right: 10px;
+}
+.el-pagination .el-pager li,
+.el-pagination button {
+  border: 1px solid transparent;
+  border-radius: var(--ui-small-radius);
+  font-weight: 500;
+  margin-inline: 2px;
+}
+.el-pagination .el-pager li.is-active {
+  background: var(--ui-selected);
+  border-color: var(--ui-accent-edge);
+  font-weight: 600;
+}
+.el-pagination .el-pager li:hover,
+.el-pagination button:not(:disabled):hover {
+  background: var(--ui-hover);
+}
+@media (max-width: 760px) {
+  .table-pagination .el-pagination__sizes {
+    display: none;
+  }
+  .el-pagination {
+    --el-pagination-button-width: 28px;
+    --el-pagination-button-height: 29px;
+  }
+  .el-table .cell {
+    padding-inline: 9px;
+  }
+  .el-table__empty-text {
+    width: auto;
+    max-width: 85vw;
+  }
+  .el-descriptions .el-descriptions__label {
+    width: 86px;
+  }
+  .el-descriptions__body
+    .el-descriptions__table.is-bordered
+    .el-descriptions__cell {
+    padding: 7px 8px;
+  }
+}

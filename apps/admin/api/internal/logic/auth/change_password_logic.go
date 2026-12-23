@@ -5,6 +5,7 @@ package auth
 
 import (
 	"context"
+	"unicode/utf8"
 
 	"github.com/kar1hsu/go-seed/apps/admin/api/internal/svc"
 	"github.com/kar1hsu/go-seed/apps/admin/api/internal/types"
@@ -31,7 +32,7 @@ func NewChangePasswordLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Ch
 }
 
 func (l *ChangePasswordLogic) ChangePassword(req *types.ChangePasswordRequest) (*types.ActionResponse, error) {
-	if len(req.CurrentPassword) == 0 || len(req.CurrentPassword) > 72 || len(req.NewPassword) < 12 || len(req.NewPassword) > 72 {
+	if len(req.CurrentPassword) == 0 || len(req.CurrentPassword) > 72 || len(req.NewPassword) > 72 || utf8.RuneCountInString(req.NewPassword) < 8 {
 		return nil, xerr.New(codes.InvalidArgument)
 	}
 	_, err := l.svcCtx.System.AdminChangePassword(l.ctx, &pb.AdminPasswordRequest{CurrentPassword: req.CurrentPassword, NewPassword: req.NewPassword})

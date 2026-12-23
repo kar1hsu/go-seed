@@ -105,7 +105,7 @@ func TestFilesPrivacyVerificationAndDelete(t *testing.T) {
 func TestExportOutboxIdempotencyCrashAndPermissions(t *testing.T) {
 	f := setup(t)
 	objects, worker := fileJobs(t, f)
-	_, err := f.a.CreateDictionary(ctx, f.root, "export.test", DictionaryInput{Name: "=1+1", Enabled: true, Items: []model.DictionaryItem{{Value: "1", Label: "测试", Enabled: true}}})
+	_, err := f.a.CreateDictionary(ctx, f.root, "export_test", DictionaryInput{Name: "=1+1", Enabled: true, Items: []model.DictionaryItem{{Value: "1", Label: "测试", Enabled: true}}})
 	require(t, err)
 	request := "6fd751c2-44ab-4c6d-8d04-80b2e4e0dc59"
 	var ids [2]uint64

@@ -195,8 +195,8 @@ onBeforeUnmount(() => {
 .pdf-surface canvas {
   display: block;
   margin: 0 auto;
-  background: white;
-  box-shadow: 0 1px 6px #00000014;
+  background: var(--ui-surface);
+  box-shadow: 0 1px 6px var(--ui-edge);
 }
 .pdf-loading {
   color: var(--el-text-color-secondary);

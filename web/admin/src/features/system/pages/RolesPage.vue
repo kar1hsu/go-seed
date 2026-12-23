@@ -1,8 +1,14 @@
 <script setup lang="ts">
+import ActionColumn, {
+  type RowAction,
+} from '../../../components/ActionColumn.vue'
+import PageHeader from '../../../components/PageHeader.vue'
+import AdminDialog from '../../../components/AdminDialog.vue'
+import ListPanel from '../../../components/ListPanel.vue'
+import StatusIndicator from '../../../components/StatusIndicator.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import {
   ElButton,
-  ElDialog,
   ElForm,
   ElFormItem,
   ElInput,
@@ -10,14 +16,13 @@ import {
   ElCheckbox,
   ElTable,
   ElTableColumn,
-  ElPagination,
   ElTag,
   ElMessage,
   ElMessageBox,
   type FormInstance,
   type FormRules,
 } from 'element-plus'
-import { Plus, RefreshRight, Lock } from '@element-plus/icons-vue'
+import { Plus, Lock } from '@element-plus/icons-vue'
 import { management, type Role } from '../api'
 import {
   filterRows,
@@ -27,8 +32,8 @@ import {
   type MenuTree,
   type MenuRow,
 } from '../menus/tree'
-import { useList } from '../use-list'
-import ListFilters from '../components/ListFilters.vue'
+import { useList } from '../../../composables/use-list'
+import ListFilters from '../../../components/ListFilters.vue'
 import { authMessage, useAuthStore } from '../../auth/store'
 const auth = useAuthStore()
 const { query, filters, items, total, loading, error, load, search, reset } =
@@ -218,14 +223,35 @@ watch(
     if (auth.admin) void load()
   },
 )
+
+function rowActions(row: Role) {
+  const actions: RowAction[] = []
+  if (auth.has('system.role.update'))
+    actions.push({
+      title: '编辑',
+      disabled: !row.manageable,
+      run: () => open('edit', row),
+    })
+  actions.push({
+    title:
+      auth.has('system.role.grant') && row.manageable ? '设置权限' : '查看权限',
+    run: () => open('grant', row),
+  })
+  if (auth.has('system.role.delete'))
+    actions.push({
+      title: '删除',
+      danger: true,
+      disabled: !row.manageable || row.memberCount > 0,
+      run: () => remove(row),
+    })
+  return actions
+}
 </script>
 <template>
-  <div class="page-heading">
-    <div>
-      <h1>角色管理</h1>
-      <p>按职责组织权限，为角色设置菜单访问与按钮操作范围。</p>
-    </div>
-  </div>
+  <PageHeader
+    title="角色管理"
+    description="按职责组织权限，为角色设置菜单访问与按钮操作范围。"
+  />
   <ListFilters
     :filters="filters"
     placeholder="角色名称 / 标识"
@@ -234,119 +260,69 @@ watch(
     @reset="reset"
   />
   <div v-if="error" class="error-notice" role="alert">{{ error }}</div>
-  <section class="panel">
-    <div class="panel-heading">
-      <h2>
-        角色列表 <span class="count-label">{{ total }}</span>
-      </h2>
-      <div class="table-tools">
-        <ElButton
-          v-if="auth.has('system.role.create')"
-          type="primary"
-          :icon="Plus"
-          @click="open('create')"
-          >新增角色</ElButton
-        ><ElButton
-          :icon="RefreshRight"
-          :loading="loading"
-          aria-label="刷新角色列表"
-          @click="load"
-        />
-      </div>
-    </div>
-    <div class="panel-table management-table" :aria-busy="loading">
-      <ElTable
-        :data="items"
-        row-key="id"
-        :empty-text="loading ? '加载中…' : '暂无角色'"
+  <ListPanel
+    title="角色列表"
+    :total="total"
+    :loading="loading"
+    v-model:page="query.page"
+    v-model:page-size="query.pageSize"
+    @refresh="load"
+    @change="load"
+  >
+    <template #tools
+      ><ElButton
+        v-if="auth.has('system.role.create')"
+        type="primary"
+        :icon="Plus"
+        @click="open('create')"
+        >新增角色</ElButton
+      ></template
+    >
+    <ElTable
+      :data="items"
+      row-key="id"
+      :empty-text="loading ? '加载中…' : '暂无角色'"
+    >
+      <ElTableColumn label="角色" min-width="210"
+        ><template #default="{ row }"
+          ><div class="role-cell">
+            <strong
+              >{{ row.name }}
+              <ElTag v-if="row.builtIn" size="small" type="info" effect="plain"
+                >内置</ElTag
+              ></strong
+            ><small>{{ row.code }}</small>
+          </div></template
+        ></ElTableColumn
       >
-        <ElTableColumn label="角色" min-width="210"
-          ><template #default="{ row }"
-            ><div class="role-cell">
-              <strong
-                >{{ row.name }}
-                <ElTag
-                  v-if="row.builtIn"
-                  size="small"
-                  type="info"
-                  effect="plain"
-                  >内置</ElTag
-                ></strong
-              ><small>{{ row.code }}</small>
-            </div></template
-          ></ElTableColumn
-        >
-        <ElTableColumn
-          prop="description"
-          label="说明"
-          min-width="220"
-          show-overflow-tooltip
-        />
-        <ElTableColumn label="状态" width="100"
-          ><template #default="{ row }"
-            ><span class="status-dot" :class="{ enabled: row.enabled }"></span
-            >{{ row.enabled ? '启用' : '停用' }}</template
-          ></ElTableColumn
-        >
-        <ElTableColumn prop="memberCount" label="成员数" width="90" />
-        <ElTableColumn label="权限数" width="90"
-          ><template #default="{ row }">{{
-            row.permissions.length
-          }}</template></ElTableColumn
-        >
-        <ElTableColumn label="操作" width="220" fixed="right"
-          ><template #default="{ row }"
-            ><ElButton
-              v-if="auth.has('system.role.update')"
-              link
-              type="primary"
-              :disabled="!row.manageable"
-              @click="open('edit', row as Role)"
-              >编辑</ElButton
-            ><ElButton
-              link
-              type="primary"
-              @click="open('grant', row as Role)"
-              >{{
-                auth.has('system.role.grant') && row.manageable
-                  ? '设置权限'
-                  : '查看权限'
-              }}</ElButton
-            ><ElButton
-              v-if="auth.has('system.role.delete')"
-              link
-              type="danger"
-              :disabled="!row.manageable || row.memberCount > 0"
-              @click="remove(row as Role)"
-              >删除</ElButton
-            ></template
-          ></ElTableColumn
-        >
-      </ElTable>
-    </div>
-    <div class="table-pagination">
-      <span>共 {{ total }} 条</span
-      ><ElPagination
-        v-model:current-page="query.page"
-        v-model:page-size="query.pageSize"
-        :page-sizes="[10, 20, 50]"
-        :total="total"
-        layout="sizes, prev, pager, next"
-        @change="load"
+      <ElTableColumn
+        prop="description"
+        label="说明"
+        min-width="220"
+        show-overflow-tooltip
       />
-    </div>
-  </section>
-  <ElDialog
-    class="admin-dialog"
-    align-center
-    append-to-body
+      <ElTableColumn label="状态" width="100"
+        ><template #default="{ row }"
+          ><StatusIndicator :enabled="row.enabled" /></template
+      ></ElTableColumn>
+      <ElTableColumn prop="memberCount" label="成员数" width="90" />
+      <ElTableColumn label="权限数" width="90"
+        ><template #default="{ row }">{{
+          row.permissions.length
+        }}</template></ElTableColumn
+      >
+      <ActionColumn
+        :width="220"
+        :label="(row) => row.name"
+        :actions="rowActions"
+      />
+    </ElTable>
+  </ListPanel>
+  <AdminDialog
     :model-value="!!dialog"
     :title="title"
     :width="dialog === 'grant' ? '810px' : '520px'"
-    :close-on-click-modal="!saving"
-    :close-on-press-escape="!saving"
-    :show-close="!saving"
-    destroy-on-close
+    :busy="saving"
     @update:model-value="dialog = ''"
   >
     <p class="dialog-intro">
@@ -475,11 +451,13 @@ watch(
         >保存</ElButton
       ></template
     >
-  </ElDialog>
+  </AdminDialog>
 </template>
 
 <style scoped>
 .permission-summary {
+  display: flex;
+  justify-content: space-between;
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
@@ -490,14 +468,14 @@ watch(
   max-width: 100%;
 }
 .permission-summary span {
-  color: #55647b;
+  color: var(--ui-text);
   font-size: 13px;
 }
 .grant-page {
   padding: 10px 16px 12px;
 }
 .grant-page + .grant-page {
-  border-top: 1px solid #eef0f3;
+  border-top: 1px solid var(--ui-line);
 }
 .permission-row {
   display: flex;
@@ -511,13 +489,9 @@ watch(
 }
 .permission-row code,
 .grant-action code {
-  color: #8590a1;
+  color: var(--ui-muted);
   overflow-wrap: anywhere;
-  font:
-    12px/1.5 ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
+  font: var(--ui-caption-size) / 1.5 var(--ui-mono);
 }
 .grant-buttons {
   display: grid;
@@ -546,6 +520,6 @@ watch(
 }
 .inactive-grant {
   font-size: 12px;
-  color: #ad6b00;
+  color: var(--ui-warning);
 }
 </style>

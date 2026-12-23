@@ -70,7 +70,7 @@ docker volume ls --filter label=com.docker.compose.project=goseed
 
 ## 已有环境升级
 
-本次升级会替换菜单表和授权接口，需要维护窗口。检查当前分支、容器组、卷、凭据和回退镜像。使用上面定义的 `seed_compose` 构建新版，暂停入口并等待在途请求和任务完成。停止所有旧版本写入进程，包括宿主机进程。
+菜单授权和配置标识涉及数据库变更，升级前安排维护窗口。旧环境若还在使用五位开发初始密码，请先更新环境文件中的 `ADMIN_BOOTSTRAP_PASSWORD`。修改环境文件不会更改已有管理员的密码。检查当前分支、容器组、卷、凭据和回退镜像。使用上面定义的 `seed_compose` 构建新版，暂停入口并等待在途请求和任务完成。停止所有旧版本写入进程，包括宿主机进程。
 
 ```bash
 seed_compose build
@@ -82,11 +82,13 @@ make up
 make web-publish
 ```
 
-原版 system 包含 `00010_schedules.sql`、`00011_task_recovery.sql` 和 `00012_setting_dictionary.sql`。新增任务表字段及计划依赖前两项。字典迁移增加可空的分类引用，原有四种类型的值保持不变。见 [system 迁移](../../services/system/migrations/)、[member 迁移](../../services/member/migrations/)和[字典验证](system-settings.md#启用与验证)。
+原版 system 包含 `00010_schedules.sql`、`00011_task_recovery.sql` 和 `00012_setting_dictionary.sql`。新增任务表字段及计划依赖前两项。配置表增加可空的字典引用，原有四种类型的值保持不变。见 [system 迁移](../../services/system/migrations/)、[member 迁移](../../services/member/migrations/)和[字典验证](system-settings.md#启用与验证)。
 
 [00013](../../services/system/migrations/00013_runtime_settings.sql) 一次性写入三项[内置配置](system-settings.md#内置配置)的默认值。已执行此版本的数据库保留后台值。更早版本若存在同名业务键，先解决冲突再重试。
 
 [00014](../../services/system/migrations/00014_menus.sql) 建表，[00015](../../services/system/migrations/00015_seed_menus.sql) 写入初始目录、菜单、按钮与依赖。[00016](../../services/system/migrations/00016_import_menus.go) 在事务内迁移布局、启停状态和角色授权，校验失败时保留原表，排查并修复后重新执行迁移。[00017](../../services/system/migrations/00017_retire_menu_catalog.sql) 移除已迁移的旧表。
+
+[00018](../../services/system/migrations/00018_underscore_codes.sql) 在同一事务内将配置键、字典标识和引用中的点改为下划线，保留原值和 ID。升级前检查同表内替换后是否重名，若有冲突先处理业务键，再执行迁移。同步更新外部使用这些标识的代码，历史审计记录保留原文。
 
 核对账号、角色、菜单、权限及三项配置，验证受限账号的允许与拒绝场景后再开放入口。新增、删除和管理路由的权限需单独授予普通角色。不要混用新旧服务与后台页面。如需整体回退，暂停写入，恢复配套数据库备份、服务镜像和页面。
 

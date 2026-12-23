@@ -1,16 +1,21 @@
 <script setup lang="ts">
-import { validPassword } from '../../../lib/random'
+import ActionColumn, {
+  type RowAction,
+} from '../../../components/ActionColumn.vue'
+import PageHeader from '../../../components/PageHeader.vue'
+import AdminDialog from '../../../components/AdminDialog.vue'
+import ListPanel from '../../../components/ListPanel.vue'
+import StatusIndicator from '../../../components/StatusIndicator.vue'
+import { passwordHint, validPassword } from '../../auth/password'
 import { computed, reactive, ref, watch } from 'vue'
 import {
   ElButton,
-  ElDialog,
   ElForm,
   ElFormItem,
   ElInput,
   ElSwitch,
   ElSelect,
   ElOption,
-  ElPagination,
   ElTable,
   ElTableColumn,
   ElTag,
@@ -18,10 +23,10 @@ import {
   type FormInstance,
   type FormRules,
 } from 'element-plus'
-import { Plus, RefreshRight } from '@element-plus/icons-vue'
+import { Plus } from '@element-plus/icons-vue'
 import { management, type Administrator, type Role } from '../api'
-import { useList } from '../use-list'
-import ListFilters from '../components/ListFilters.vue'
+import { useList } from '../../../composables/use-list'
+import ListFilters from '../../../components/ListFilters.vue'
 import { authMessage, useAuthStore } from '../../auth/store'
 const auth = useAuthStore()
 const { query, filters, items, total, loading, error, load, search, reset } =
@@ -70,9 +75,7 @@ const rules: FormRules = {
       required: true,
       validator: (_rule, value, callback) =>
         callback(
-          validPassword(value)
-            ? undefined
-            : new Error('密码须为 12–72 字节，中文通常占 3 字节'),
+          validPassword(value) ? undefined : new Error('密码' + passwordHint),
         ),
       trigger: 'blur',
     },
@@ -176,14 +179,30 @@ function date(value: string) {
     new Date(value),
   )
 }
+
+function rowActions(row: Administrator) {
+  const actions: RowAction[] = []
+  if (auth.has('system.user.update'))
+    actions.push({
+      title: '编辑',
+      disabled: !row.manageable,
+      run: () => open('edit', row),
+    })
+  if (auth.has('system.user.assign_role'))
+    actions.push({
+      title: '分配角色',
+      disabled:
+        !row.manageable || (row.id === auth.admin?.id && !auth.superAdmin),
+      run: () => open('roles', row),
+    })
+  return actions
+}
 </script>
 <template>
-  <div class="page-heading">
-    <div>
-      <h1>管理员管理</h1>
-      <p>管理后台成员、账户状态及角色分配。</p>
-    </div>
-  </div>
+  <PageHeader
+    title="管理员管理"
+    description="管理后台成员、账户状态及角色分配。"
+  />
   <ListFilters
     :filters="filters"
     placeholder="账号 / 姓名"
@@ -192,128 +211,81 @@ function date(value: string) {
     @reset="reset"
   />
   <div v-if="error" class="error-notice" role="alert">{{ error }}</div>
-  <section class="panel">
-    <div class="panel-heading">
-      <h2>
-        管理员列表 <span class="count-label">{{ total }}</span>
-      </h2>
-      <div class="table-tools">
-        <ElButton
-          v-if="auth.has('system.user.create')"
-          type="primary"
-          :icon="Plus"
-          @click="open('create')"
-          >新增管理员</ElButton
-        ><ElButton
-          :icon="RefreshRight"
-          :loading="loading"
-          aria-label="刷新管理员列表"
-          @click="load"
-        />
-      </div>
-    </div>
-    <div class="panel-table management-table" :aria-busy="loading">
-      <ElTable
-        :data="items"
-        row-key="id"
-        :empty-text="loading ? '加载中…' : '暂无管理员'"
+  <ListPanel
+    title="管理员列表"
+    :total="total"
+    :loading="loading"
+    v-model:page="query.page"
+    v-model:page-size="query.pageSize"
+    @refresh="load"
+    @change="load"
+  >
+    <template #tools
+      ><ElButton
+        v-if="auth.has('system.user.create')"
+        type="primary"
+        :icon="Plus"
+        @click="open('create')"
+        >新增管理员</ElButton
+      ></template
+    >
+    <ElTable
+      :data="items"
+      row-key="id"
+      :empty-text="loading ? '加载中…' : '暂无管理员'"
+    >
+      <ElTableColumn label="管理员" min-width="220"
+        ><template #default="{ row }"
+          ><div class="member-cell">
+            <span class="member-avatar">{{ row.displayName.slice(0, 1) }}</span>
+            <div>
+              <strong>{{ row.displayName }}</strong
+              ><small
+                >{{ row.username
+                }}<span v-if="row.id === auth.admin?.id" class="self-label"
+                  >当前账户</span
+                ></small
+              >
+            </div>
+          </div></template
+        ></ElTableColumn
       >
-        <ElTableColumn label="管理员" min-width="220"
-          ><template #default="{ row }"
-            ><div class="member-cell">
-              <span class="member-avatar">{{
-                row.displayName.slice(0, 1)
-              }}</span>
-              <div>
-                <strong>{{ row.displayName }}</strong
-                ><small
-                  >{{ row.username
-                  }}<span v-if="row.id === auth.admin?.id" class="self-label"
-                    >当前账户</span
-                  ></small
-                >
-              </div>
-            </div></template
-          ></ElTableColumn
-        >
-        <ElTableColumn label="角色" min-width="200"
-          ><template #default="{ row }"
-            ><div class="inline-tags">
-              <ElTag
-                v-for="(name, index) in row.roleNames"
-                :key="row.roleIds[index]"
-                type="info"
-                effect="plain"
-                >{{ name }}</ElTag
-              ><span v-if="!row.roleNames.length" class="muted">未分配</span>
-            </div></template
-          ></ElTableColumn
-        >
-        <ElTableColumn label="状态" width="110"
-          ><template #default="{ row }"
-            ><span class="status-dot" :class="{ enabled: row.enabled }"></span
-            >{{ row.enabled ? '启用' : '停用' }}</template
-          ></ElTableColumn
-        >
-        <ElTableColumn label="创建时间" width="150"
-          ><template #default="{ row }">{{
-            date(row.createdAt)
-          }}</template></ElTableColumn
-        >
-        <ElTableColumn
-          v-if="
-            auth.has('system.user.update') ||
-            auth.has('system.user.assign_role')
-          "
-          label="操作"
-          width="180"
-          fixed="right"
-          ><template #default="{ row }"
-            ><ElButton
-              v-if="auth.has('system.user.update')"
-              link
-              type="primary"
-              :disabled="!row.manageable"
-              @click="open('edit', row as Administrator)"
-              >编辑</ElButton
-            ><ElButton
-              v-if="auth.has('system.user.assign_role')"
-              link
-              type="primary"
-              :disabled="
-                !row.manageable ||
-                (row.id === auth.admin?.id && !auth.superAdmin)
-              "
-              @click="open('roles', row as Administrator)"
-              >分配角色</ElButton
-            ></template
-          ></ElTableColumn
-        >
-      </ElTable>
-    </div>
-    <div class="table-pagination">
-      <span>共 {{ total }} 条</span
-      ><ElPagination
-        v-model:current-page="query.page"
-        v-model:page-size="query.pageSize"
-        :page-sizes="[10, 20, 50]"
-        :total="total"
-        layout="sizes, prev, pager, next"
-        @change="load"
+      <ElTableColumn label="角色" min-width="200"
+        ><template #default="{ row }"
+          ><div class="inline-tags">
+            <ElTag
+              v-for="(name, index) in row.roleNames"
+              :key="row.roleIds[index]"
+              type="info"
+              effect="plain"
+              >{{ name }}</ElTag
+            ><span v-if="!row.roleNames.length" class="muted">未分配</span>
+          </div></template
+        ></ElTableColumn
+      >
+      <ElTableColumn label="状态" width="110"
+        ><template #default="{ row }"
+          ><StatusIndicator :enabled="row.enabled" /></template
+      ></ElTableColumn>
+      <ElTableColumn label="创建时间" width="150"
+        ><template #default="{ row }">{{
+          date(row.createdAt)
+        }}</template></ElTableColumn
+      >
+      <ActionColumn
+        v-if="
+          auth.has('system.user.update') || auth.has('system.user.assign_role')
+        "
+        :width="180"
+        :label="(row) => row.displayName"
+        :actions="rowActions"
       />
-    </div>
-  </section>
-  <ElDialog
-    class="admin-dialog"
-    align-center
-    append-to-body
+    </ElTable>
+  </ListPanel>
+  <AdminDialog
     :model-value="!!dialog"
     :title="title"
-    width="520px"
-    :close-on-click-modal="!saving"
-    :close-on-press-escape="!saving"
-    :show-close="!saving"
-    destroy-on-close
+    :busy="saving"
     @update:model-value="dialog = ''"
   >
     <p class="dialog-intro">
@@ -351,7 +323,7 @@ function date(value: string) {
             type="password"
             show-password
             autocomplete="new-password"
-            placeholder="至少 12 位字符"
+            :placeholder="passwordHint"
           />
           <p class="field-help">
             请通过安全渠道交付，首次登录后在账户安全页修改。
@@ -399,5 +371,5 @@ function date(value: string) {
         >保存</ElButton
       ></template
     >
-  </ElDialog>
+  </AdminDialog>
 </template>

@@ -25,7 +25,7 @@ cd goseed
 make up
 ```
 
-打开[管理后台](http://127.0.0.1:8088/admin/)，本地首次登录用 `admin / admin`。MySQL 地址为 `127.0.0.1:13306`，本地管理账号为 `root / root`。两个业务库使用独立账号和随机密码。默认密码仅供本机开发。
+打开[管理后台](http://127.0.0.1:8088/admin/)，本地首次登录用 `admin / admin123`。MySQL 地址为 `127.0.0.1:13306`，本地管理账号为 `root / root`。两个业务库使用独立账号和随机密码。默认密码仅供本机开发。
 
 首次执行 `make up` 会初始化两个空库、管理员和权限，再验证页面、登录和日志。可先执行 `make init`，在 `.env` 中设置 `ADMIN_WEB_PATH`、`ADMIN_BOOTSTRAP_PASSWORD` 和 `MYSQL_ROOT_PASSWORD`。已有账号不会随配置修改而重置。更换[后台路径](docs/framework/deployment.md#后台访问路径)后重新执行 `make up`。
 

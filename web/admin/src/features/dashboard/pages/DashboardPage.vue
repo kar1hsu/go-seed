@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../../../components/PageHeader.vue'
 import { onMounted, computed } from 'vue'
 import { ElButton } from 'element-plus'
 import {
@@ -32,23 +33,19 @@ onMounted(() => {
 })
 </script>
 <template>
-  <div class="page-heading">
-    <div>
-      <h1>工作台</h1>
-      <p>查看服务运行状态与最近检查记录。</p>
-    </div>
-    <ElButton
+  <PageHeader title="工作台" description="查看服务运行状态与最近检查记录。"
+    ><ElButton
       type="primary"
       :icon="RefreshRight"
       :loading="state.loading"
       @click="state.refresh"
       >刷新数据</ElButton
-    >
-  </div>
+    ></PageHeader
+  >
   <div class="metric-grid" aria-live="polite">
     <section class="metric-panel">
       <div class="metric-label">
-        服务连接<Connection class="metric-icon blue" />
+        <Connection class="metric-icon blue" />服务连接
       </div>
       <div class="metric-value" :class="state.error ? 'is-error' : ''">
         {{
@@ -64,15 +61,11 @@ onMounted(() => {
           class="success-dot"
         ></span>
       </div>
-      <div class="metric-foot">
-        管理端 API / System RPC<span v-if="state.result && !state.loading"
-          >连通</span
-        >
-      </div>
+      <div class="metric-foot">管理端 API → System RPC</div>
     </section>
     <section class="metric-panel">
       <div class="metric-label">
-        最近响应时间<Timer class="metric-icon amber" />
+        <Timer class="metric-icon violet" />最近响应时间
       </div>
       <div class="metric-value numeric">
         {{ state.checkedAt ? state.latency : '—' }}<small>ms</small>
@@ -83,7 +76,7 @@ onMounted(() => {
     </section>
     <section class="metric-panel">
       <div class="metric-label">
-        系统服务版本<Box class="metric-icon violet" />
+        <Box class="metric-icon green" />系统服务版本
       </div>
       <div class="metric-value numeric">
         {{ state.result ? `v${state.result.data.version}` : '—' }}
@@ -111,7 +104,7 @@ onMounted(() => {
         />
       </div>
       <div class="panel-foot">
-        真实检查记录，刷新页面后清空<span
+        刷新浏览器后清空检查记录<span
           >最近 {{ Math.min(state.records.length, 5) }} 条</span
         >
       </div>
@@ -140,7 +133,6 @@ onMounted(() => {
   <section class="panel system-panel">
     <div class="panel-heading">
       <h2>系统信息</h2>
-      <span class="panel-caption">系统概况</span>
     </div>
     <dl class="system-info">
       <div>
