@@ -192,13 +192,13 @@ func TestAuditFailureRollsBackMutationAndPolicy(t *testing.T) {
 	if before != after {
 		t.Fatal("policy version advanced on rolled back mutation")
 	}
-	code(t, f.auth.ChangePassword(ctx, userToken, password, "new-atomic-password"), codes.Unavailable)
-	current, err := f.auth.Current(ctx, userToken)
+	code(t, f.auth().ChangePassword(ctx, userToken, password, "new-atomic-password"), codes.Unavailable)
+	current, err := f.auth().Current(ctx, userToken)
 	require(t, err)
 	if current.ID != userID {
 		t.Fatal("old session revoked despite rollback")
 	}
-	_, err = f.auth.Login(ctx, "atomic_user", password)
+	_, err = f.auth().Login(ctx, "atomic_user", password)
 	require(t, err)
 }
 
@@ -206,8 +206,8 @@ func TestAuditPasswordAndCommandRedaction(t *testing.T) {
 	f := setup(t)
 	id, token := f.user(t, "sensitive_user")
 	newPassword := "another-integration-password"
-	require(t, f.auth.ChangePassword(ctx, token, password, newPassword))
-	require(t, f.auth.Disable(ctx, "sensitive_user"))
+	require(t, f.auth().ChangePassword(ctx, token, password, newPassword))
+	require(t, f.auth().Disable(ctx, "sensitive_user"))
 	q := AuditQuery{Page: 1, PageSize: 20, Action: audit.PasswordChange}
 	rows, total, err := f.a.ListAuditLogs(ctx, f.root, q)
 	require(t, err)

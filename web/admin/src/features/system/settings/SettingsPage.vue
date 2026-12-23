@@ -1,4 +1,13 @@
 <script setup lang="ts">
+import ErrorNotice, {
+  showRequestError,
+} from '../../../components/ErrorNotice.vue'
+import {
+  requestFailure,
+  type Notice,
+} from '../../../components/request-failure'
+import ListTable from '../../../components/ListTable.vue'
+import { useTableSettings } from '../../../components/table-settings'
 import ActionColumn, {
   type RowAction,
 } from '../../../components/ActionColumn.vue'
@@ -15,11 +24,8 @@ import {
   ElSwitch,
   ElSelect,
   ElOption,
-  ElTable,
-  ElTableColumn,
   ElTag,
   ElMessage,
-  ElMessageBox,
   type FormInstance,
 } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
@@ -34,10 +40,29 @@ import { formatSettingJson } from './format-json'
 import DictionarySettingFields from './DictionarySettingFields.vue'
 import { useList } from '../../../composables/use-list'
 import ListFilters from '../../../components/ListFilters.vue'
-import { authMessage, useAuthStore } from '../../auth/store'
+import { useAuthStore } from '../../auth/store'
+import { useActionConfirm } from '../../../composables/use-action-confirm'
 const auth = useAuthStore()
-const { query, filters, items, total, loading, error, load, search, reset } =
-  useList(settings.settings)
+const confirmAction = useActionConfirm('system.setting.read')
+const table = useTableSettings('settings', [
+  { key: 'name', label: '配置', minWidth: 220, required: true },
+  { key: 'type', label: '类型', width: 95 },
+  { key: 'value', label: '配置值', minWidth: 210, tooltip: true },
+  { key: 'description', label: '说明', minWidth: 180, tooltip: true },
+  { key: 'enabled', label: '状态', width: 100 },
+])
+const {
+  query,
+  filters,
+  items,
+  total,
+  loading,
+  error,
+  load,
+  onPageChange,
+  search,
+  reset,
+} = useList(settings.settings)
 const dialog = ref(false),
   selected = ref<Setting | null>(null)
 const preview = ref<Setting | null>(null)
@@ -52,7 +77,7 @@ const form = reactive({
 })
 const formRef = ref<FormInstance>()
 const saving = ref(false),
-  formError = ref('')
+  formError = ref<Notice>('')
 const canReadDictionary = computed(() => auth.has('system.dictionary.read'))
 function canEdit(row: Setting) {
   return (
@@ -128,19 +153,17 @@ async function save() {
         : {}),
     }
     if (selected.value && shortensRetention(selected.value, body.value)) {
-      try {
-        await ElMessageBox.confirm(
-          `下次清理任务将删除超过 ${body.value} 天的操作日志，删除后无法恢复。确定缩短保留期吗？`,
-          '缩短操作日志保留期',
-          {
-            type: 'warning',
-            confirmButtonText: '确认保存',
-            cancelButtonText: '取消',
-          },
-        )
-      } catch {
-        return
-      }
+      const target = selected.value
+      const confirmed = await confirmAction({
+        permission: 'system.setting.update',
+        message: `下次清理任务将删除超过 ${body.value} 天的操作日志，删除后无法恢复。确定缩短保留期吗？`,
+        title: '缩短操作日志保留期',
+        type: 'warning',
+        confirmButtonText: '确认保存',
+        valid: () =>
+          dialog.value && editable.value && selected.value === target,
+      })
+      if (!confirmed) return
     }
     if (selected.value)
       await settings.updateSetting(selected.value.id, {
@@ -157,26 +180,25 @@ async function save() {
     ElMessage.success('配置已保存')
     await load()
   } catch (cause) {
-    formError.value = authMessage(cause)
+    formError.value = requestFailure(cause)
   } finally {
     saving.value = false
   }
 }
 async function remove(row: Setting) {
-  try {
-    await ElMessageBox.confirm(
-      `确定删除配置“${row.name}”？此操作无法撤销。`,
-      '删除系统配置',
-      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
-    )
-  } catch {
-    return
-  }
+  const confirmed = await confirmAction({
+    permission: 'system.setting.delete',
+    message: `确定删除配置“${row.name}”？此操作无法撤销。`,
+    title: '删除系统配置',
+    type: 'warning',
+    confirmButtonText: '删除',
+  })
+  if (!confirmed) return
   try {
     await settings.deleteSetting(row.id, row.revision)
     ElMessage.success('配置已删除')
   } catch (cause) {
-    ElMessage.error(authMessage(cause))
+    showRequestError(cause)
   }
   await load()
 }
@@ -215,15 +237,16 @@ function rowActions(row: Setting) {
     @search="search"
     @reset="reset"
   />
-  <div v-if="error" class="error-notice" role="alert">{{ error }}</div>
+  <ErrorNotice v-if="error" :error="error" />
   <ListPanel
+    :table="table"
     title="配置列表"
     :total="total"
     :loading="loading"
     v-model:page="query.page"
     v-model:page-size="query.pageSize"
     @refresh="load"
-    @change="load"
+    @change="onPageChange"
   >
     <template #tools
       ><ElButton
@@ -234,72 +257,61 @@ function rowActions(row: Setting) {
         >新增配置</ElButton
       ></template
     >
-    <ElTable
+    <ListTable
+      :table="table"
       :data="items"
-      row-key="id"
       :empty-text="loading ? '加载中…' : '暂无配置，可新增普通业务参数'"
     >
-      <ElTableColumn label="配置" min-width="220"
-        ><template #default="{ row }"
-          ><div class="role-cell">
-            <strong
-              >{{ row.name }}
-              <ElTag v-if="row.rule" type="info" effect="plain" size="small"
-                >内置</ElTag
-              ></strong
-            >
-            <small>{{ row.code }}</small>
-          </div></template
-        ></ElTableColumn
-      >
-      <ElTableColumn label="类型" width="95"
-        ><template #default="{ row }"
-          ><ElTag type="info" effect="plain" size="small">{{
-            typeName(row.type)
-          }}</ElTag></template
-        ></ElTableColumn
-      >
-      <ElTableColumn label="配置值" min-width="210" show-overflow-tooltip>
-        <template #default="{ row }">
-          <ElButton
-            v-if="row.type === 'json'"
-            link
-            type="primary"
-            @click="preview = row as Setting"
-            >查看 JSON</ElButton
+      <template #name="{ row }"
+        ><div class="role-cell">
+          <strong
+            >{{ row.name }}
+            <ElTag v-if="row.rule" type="info" effect="plain" size="small"
+              >内置</ElTag
+            ></strong
           >
-          <div v-else-if="row.type === 'dictionary'" class="role-cell">
-            <strong>{{ row.valueLabel || row.value }}</strong>
-            <small
-              >{{ row.dictionaryName || row.dictionaryCode
-              }}<template v-if="row.valueLabel">
-                · {{ row.value }}</template
-              ></small
-            >
-          </div>
-          <span v-else-if="row.rule && row.code === auditRetentionCode">{{
-            row.value === '0' ? '永久保留' : `${row.value} 天`
-          }}</span>
-          <span v-else-if="row.rule">{{ row.value }} 次 / 分钟 / IP</span>
-          <span v-else>{{ row.value }}</span>
-        </template>
-      </ElTableColumn>
-      <ElTableColumn
-        prop="description"
-        label="说明"
-        min-width="180"
-        show-overflow-tooltip
-      />
-      <ElTableColumn label="状态" width="100"
-        ><template #default="{ row }"
-          ><StatusIndicator :enabled="row.enabled" /></template
-      ></ElTableColumn>
-      <ActionColumn
-        :width="140"
-        :label="(row) => row.name"
-        :actions="rowActions"
-      />
-    </ElTable>
+          <small>{{ row.code }}</small>
+        </div></template
+      >
+      <template #type="{ row }"
+        ><ElTag type="info" effect="plain" size="small">{{
+          typeName(row.type)
+        }}</ElTag></template
+      >
+      <template #value="{ row }">
+        <ElButton
+          v-if="row.type === 'json'"
+          link
+          type="primary"
+          @click="preview = row as Setting"
+          >查看 JSON</ElButton
+        >
+        <div v-else-if="row.type === 'dictionary'" class="role-cell">
+          <strong>{{ row.valueLabel || row.value }}</strong>
+          <small
+            >{{ row.dictionaryName || row.dictionaryCode
+            }}<template v-if="row.valueLabel">
+              · {{ row.value }}</template
+            ></small
+          >
+        </div>
+        <span v-else-if="row.rule && row.code === auditRetentionCode">{{
+          row.value === '0' ? '永久保留' : `${row.value} 天`
+        }}</span>
+        <span v-else-if="row.rule">{{ row.value }} 次 / 分钟 / IP</span>
+        <span v-else>{{ row.value }}</span>
+      </template>
+      <template #enabled="{ row }"
+        ><StatusIndicator :enabled="row.enabled"
+      /></template>
+      <template #default>
+        <ActionColumn
+          :width="140"
+          :label="(row) => row.name"
+          :actions="rowActions"
+        />
+      </template>
+    </ListTable>
   </ListPanel>
   <AdminDialog
     :model-value="!!preview"
@@ -326,6 +338,7 @@ function rowActions(row: Setting) {
           : '新增配置'
     "
     width="560px"
+    :draft="editable ? form : undefined"
     :busy="saving"
     @update:model-value="dialog = false"
   >
@@ -333,9 +346,7 @@ function rowActions(row: Setting) {
     <p v-else class="dialog-intro">
       配置键和值类型创建后不可修改，变更会记录到操作日志。
     </p>
-    <div v-if="formError" class="error-notice" role="alert">
-      {{ formError }}
-    </div>
+    <ErrorNotice v-if="formError" :error="formError" />
     <ElForm
       ref="formRef"
       :model="form"
@@ -441,8 +452,8 @@ function rowActions(row: Setting) {
           inactive-text="停用"
       /></ElFormItem>
     </ElForm>
-    <template #footer
-      ><ElButton :disabled="saving" @click="dialog = false">{{
+    <template #footer="{ close }"
+      ><ElButton :disabled="saving" @click="close">{{
         editable ? '取消' : '关闭'
       }}</ElButton
       ><ElButton v-if="editable" type="primary" :loading="saving" @click="save"

@@ -36,6 +36,7 @@ type Service struct {
 	store      *repository.RBAC
 	authorizer *authorization.Authorizer
 	components map[string]bool
+	icons      map[string]bool
 }
 type Query struct {
 	Page, PageSize   int64
@@ -61,7 +62,11 @@ func New(store *repository.RBAC, authorizer *authorization.Authorizer, objects s
 	if err != nil {
 		return nil, err
 	}
-	return &Service{components: components, store: store, authorizer: authorizer, objects: objects, location: location}, nil
+	icons, err := resources.Icons()
+	if err != nil {
+		return nil, err
+	}
+	return &Service{components: components, icons: icons, store: store, authorizer: authorizer, objects: objects, location: location}, nil
 }
 func publicError(ctx context.Context, err error) error {
 	if err == nil {

@@ -5,11 +5,19 @@ import ActionColumn, {
 import PageHeader from '../../../components/PageHeader.vue'
 import AdminDialog from '../../../components/AdminDialog.vue'
 import StatusIndicator from '../../../components/StatusIndicator.vue'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 import {
   Plus,
   RefreshRight,
   Search,
+  Rank,
   Pointer,
   Lock,
 } from '@element-plus/icons-vue'
@@ -20,7 +28,6 @@ import {
   ElInput,
   ElInputNumber,
   ElMessage,
-  ElMessageBox,
   ElOption,
   ElSelect,
   ElSwitch,
@@ -28,13 +35,24 @@ import {
   ElTableColumn,
   ElTag,
 } from 'element-plus'
-import { authMessage, useAuthStore } from '../../auth/store'
+import { useAuthStore } from '../../auth/store'
+import { useActionConfirm } from '../../../composables/use-action-confirm'
+import ErrorNotice, {
+  showRequestError,
+} from '../../../components/ErrorNotice.vue'
+import {
+  requestFailure,
+  type Notice,
+} from '../../../components/request-failure'
 import { api, APIError } from '../../../lib/http'
 import { unwrap } from '../../../lib/api-response'
-import { icons, menuIcon } from '../../../router/navigation'
+import { menuIcon } from '../../../router/navigation'
+import IconPicker from '../../../components/IconPicker.vue'
 import { pageComponents } from '../../../router/menu-layout'
 import {
   filterRows,
+  editValues,
+  movedSort,
   flatten,
   kindLabel,
   rowsOf,
@@ -46,15 +64,16 @@ import {
 } from './tree'
 
 const auth = useAuthStore()
+const confirmAction = useActionConfirm('system.menu.read')
 const header = { 'X-CSRF': '1' as const }
 const tree = ref<MenuTree>({ revision: '', groups: [] })
 const loading = ref(false)
 const saving = ref(false)
-const error = ref('')
+const error = ref<Notice>('')
 const keyword = ref('')
 const editing = ref<MenuRow>()
 const form = ref<MenuForm>()
-const formError = ref('')
+const formError = ref<Notice>('')
 const expanded = ref<string[]>([])
 const rows = computed(() => rowsOf(tree.value))
 const directoryTones = computed(
@@ -147,7 +166,7 @@ async function load() {
     const data = await unwrap(api.GET('/admin-api/v1/system/menus'))
     if (request === sequence) received(data)
   } catch (cause) {
-    if (request === sequence) error.value = authMessage(cause)
+    if (request === sequence) error.value = requestFailure(cause)
   } finally {
     if (request === sequence) loading.value = false
   }
@@ -155,7 +174,11 @@ async function load() {
 function open(kind: MenuKind, row?: MenuRow, parent?: MenuRow) {
   editing.value = row
   formError.value = ''
-  const parentId = row?.parentId ?? parent?.id ?? '0'
+  if (row) {
+    form.value = editValues(row, tree.value.revision)
+    return
+  }
+  const parentId = parent?.id ?? '0'
   const siblings = parent
     ? all.value.filter((r) => r.parentId === parent.id)
     : rows.value
@@ -167,20 +190,19 @@ function open(kind: MenuKind, row?: MenuRow, parent?: MenuRow) {
     kind,
     parentId,
     revision: tree.value.revision,
-    title: row?.title ?? '',
-    path: row?.path ?? '',
-    component: row?.component ?? '',
-    permission: row?.permission ?? '',
+    title: '',
+    path: '',
+    component: '',
+    permission: '',
     icon:
-      row?.icon ??
-      (kind === 'button'
+      kind === 'button'
         ? ''
         : kind === 'directory'
           ? 'FolderOpened'
-          : 'Document'),
-    sort: row?.sort ?? sort,
-    enabled: row?.enabled ?? true,
-    hidden: row?.hidden ?? false,
+          : 'Document',
+    sort,
+    enabled: true,
+    hidden: false,
   }
 }
 function deletionBlock(row: MenuRow) {
@@ -212,15 +234,125 @@ function rowActions(row: MenuRow) {
 }
 
 async function saved(data: MenuTree) {
+  error.value = ''
   received(data)
   form.value = undefined
   ElMessage.success('菜单已更新')
   try {
     await auth.permissionsChanged()
-  } catch {
-    error.value = '已保存，侧栏刷新失败，请重新加载页面'
+  } catch (cause) {
+    error.value = requestFailure(cause, '已保存，侧栏刷新失败，请重新加载页面')
   }
 }
+
+function update(row: MenuRow, body: MenuForm) {
+  return unwrap(
+    api.PUT('/admin-api/v1/system/menus/{id}', {
+      params: { header, path: { id: row.id } },
+      body,
+    }),
+  )
+}
+
+const canSort = computed(
+  () =>
+    canEdit.value &&
+    !keyword.value.trim() &&
+    !form.value &&
+    !saving.value &&
+    !loading.value &&
+    !stale.value,
+)
+const dragging = shallowRef<MenuRow>()
+const destination = ref('')
+
+function dragClass({ row }: { row: MenuRow }) {
+  const source = dragging.value
+  if (!source) return ''
+  if (row.id === source.id) return 'dragging'
+  if (row.id !== destination.value) return ''
+  return all.value.findIndex((item) => item.id === row.id) <
+    all.value.indexOf(source)
+    ? 'drop-above'
+    : 'drop-below'
+}
+
+function clearDrag() {
+  dragging.value = undefined
+  destination.value = ''
+}
+
+function findRow(id: string) {
+  return all.value.find((row) => row.id === id)
+}
+
+function editSort(id: string) {
+  const row = findRow(id)
+  if (canSort.value && row) open(row.kind, row)
+}
+
+function beginDrag(event: DragEvent, id: string) {
+  const row = findRow(id)
+  if (!canSort.value || !row || !event.dataTransfer)
+    return event.preventDefault()
+  event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.setData('application/x-menu-row', row.id)
+  dragging.value = row
+}
+
+function dropTarget(event: DragEvent) {
+  const source = dragging.value
+  if (!canSort.value || !source || !(event.target instanceof Element)) return
+  const id = event.target
+    .closest('tr')
+    ?.querySelector<HTMLElement>('[data-sort-id]')?.dataset.sortId
+  const target = id && findRow(id)
+  if (
+    !target ||
+    target.parentId !== source.parentId ||
+    target.id === source.id
+  ) {
+    destination.value = ''
+    return
+  }
+  event.preventDefault()
+  destination.value = target.id
+  if (event.type === 'drop') {
+    clearDrag()
+    void move(source, target)
+  }
+}
+
+function nudge(id: string, step: number) {
+  const row = findRow(id)
+  if (!row) return
+  const siblings = all.value.filter((item) => item.parentId === row.parentId)
+  const target =
+    siblings[siblings.findIndex((item) => item.id === row.id) + step]
+  if (target) void move(row, target)
+}
+
+async function move(row: MenuRow, target: MenuRow) {
+  if (!canSort.value) return
+  const sort = movedSort(all.value, row, target)
+  if (sort === undefined) {
+    ElMessage.warning('相邻排序值过于接近，请先编辑排序留出间隔')
+    return
+  }
+  saving.value = true
+  try {
+    await saved(
+      await update(row, { ...editValues(row, tree.value.revision), sort }),
+    )
+  } catch (cause) {
+    if (cause instanceof APIError && cause.code === 100409) await load()
+    error.value = requestFailure(cause)
+  } finally {
+    saving.value = false
+  }
+}
+
+watch([canSort, tree], clearDrag)
 
 async function save() {
   if (!form.value || saving.value || stale.value) return
@@ -235,12 +367,7 @@ async function save() {
   saving.value = true
   try {
     const data = editing.value
-      ? await unwrap(
-          api.PUT('/admin-api/v1/system/menus/{id}', {
-            params: { header, path: { id: editing.value.id } },
-            body,
-          }),
-        )
+      ? await update(editing.value, body)
       : await unwrap(
           api.POST('/admin-api/v1/system/menus', { params: { header }, body }),
         )
@@ -250,8 +377,11 @@ async function save() {
   } catch (cause) {
     formError.value =
       cause instanceof APIError && cause.code === 100409
-        ? '菜单已变更或该操作会影响现有授权，请刷新后再试。'
-        : authMessage(cause)
+        ? requestFailure(
+            cause,
+            '菜单已变更或该操作会影响现有授权，请刷新后再试。',
+          )
+        : requestFailure(cause)
   } finally {
     saving.value = false
   }
@@ -260,15 +390,15 @@ async function save() {
 async function remove(row: MenuRow) {
   if (saving.value || deletionBlock(row)) return
   const revision = tree.value.revision
-  try {
-    await ElMessageBox.confirm(
-      '确定删除' + kindLabel[row.kind] + '“' + row.title + '”吗？',
-      '删除' + kindLabel[row.kind],
-      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
-    )
-  } catch {
-    return
-  }
+  const confirmed = await confirmAction({
+    permission: 'system.menu.delete',
+    message: '确定删除' + kindLabel[row.kind] + '“' + row.title + '”吗？',
+    title: '删除' + kindLabel[row.kind],
+    type: 'warning',
+    confirmButtonText: '删除',
+    valid: () => !stale.value && revision === tree.value.revision,
+  })
+  if (!confirmed) return
   saving.value = true
   try {
     await saved(
@@ -279,7 +409,7 @@ async function remove(row: MenuRow) {
       ),
     )
   } catch (cause) {
-    ElMessage.error(authMessage(cause))
+    showRequestError(cause)
     await load()
   } finally {
     saving.value = false
@@ -309,7 +439,7 @@ onBeforeUnmount(() => {
     title="菜单管理"
     description="维护侧栏目录、页面路由和操作按钮，在角色管理中分配权限。"
   />
-  <div v-if="error" role="alert" class="error-notice">{{ error }}</div>
+  <ErrorNotice v-if="error" :error="error" />
   <section class="panel">
     <div class="panel-heading menu-toolbar">
       <h2>
@@ -350,9 +480,16 @@ onBeforeUnmount(() => {
         />
       </div>
     </div>
-    <div class="panel-table management-table menu-table" :aria-busy="loading">
+    <div
+      class="panel-table management-table menu-table"
+      :aria-busy="loading"
+      @dragover="dropTarget"
+      @drop="dropTarget"
+      @dragleave.self="destination = ''"
+    >
       <ElTable
         :data="matches"
+        :row-class-name="dragClass"
         row-key="id"
         :expand-row-keys="expandedKeys"
         :indent="20"
@@ -361,13 +498,31 @@ onBeforeUnmount(() => {
         "
         @expand-change="expand"
       >
-        <ElTableColumn label="名称" min-width="246" class-name="node-title">
+        <ElTableColumn label="名称" min-width="226" class-name="node-title">
           <template #default="{ row }">
             <span
               class="node-name"
               :class="row.kind"
               :data-tone="directoryTones.get(row.id)"
             >
+              <button
+                v-if="canEdit"
+                type="button"
+                class="sort-grip"
+                :data-sort-id="row.id"
+                :draggable="canSort"
+                :disabled="!canSort"
+                :aria-label="'调整排序，' + row.title"
+                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                title="拖到同级位置排序，或用 Alt + ↑ / ↓"
+                @dragstart="beginDrag($event, row.id)"
+                @dragend="clearDrag"
+                @keydown.alt.up.prevent="nudge(row.id, -1)"
+                @keydown.alt.down.prevent="nudge(row.id, 1)"
+                @click="editSort(row.id)"
+              >
+                <Rank class="small-icon" />
+              </button>
               <span class="node-icon"
                 ><component
                   :is="row.kind === 'button' ? Pointer : menuIcon(row.icon)"
@@ -382,7 +537,7 @@ onBeforeUnmount(() => {
             </span>
           </template>
         </ElTableColumn>
-        <ElTableColumn label="类型" width="82">
+        <ElTableColumn label="类型" width="72">
           <template #default="{ row }"
             ><ElTag
               effect="light"
@@ -400,7 +555,7 @@ onBeforeUnmount(() => {
         </ElTableColumn>
         <ElTableColumn
           label="页面路径 / 组件"
-          min-width="214"
+          min-width="174"
           show-overflow-tooltip
         >
           <template #default="{ row }">
@@ -417,7 +572,7 @@ onBeforeUnmount(() => {
             <span v-else class="muted">—</span>
           </template>
         </ElTableColumn>
-        <ElTableColumn label="权限标识" min-width="193" show-overflow-tooltip>
+        <ElTableColumn label="权限标识" min-width="163" show-overflow-tooltip>
           <template #default="{ row }"
             ><code v-if="row.permission" class="permission-code">{{
               row.permission
@@ -427,15 +582,15 @@ onBeforeUnmount(() => {
             }}</span></template
           >
         </ElTableColumn>
-        <ElTableColumn label="排序" width="68" prop="sort" align="center" />
-        <ElTableColumn label="侧栏" width="68" align="center">
+        <ElTableColumn label="排序" width="76" prop="sort" align="center" />
+        <ElTableColumn label="侧栏" width="58" align="center">
           <template #default="{ row }"
             ><span :class="{ muted: row.hidden || row.kind === 'button' }">{{
               row.kind === 'button' ? '—' : row.hidden ? '隐藏' : '显示'
             }}</span></template
           >
         </ElTableColumn>
-        <ElTableColumn label="状态" width="94">
+        <ElTableColumn label="状态" width="82">
           <template #default="{ row }"
             ><StatusIndicator :enabled="row.enabled" :active="row.active"
           /></template>
@@ -443,7 +598,7 @@ onBeforeUnmount(() => {
         <ActionColumn
           v-if="canEdit || canCreate || canDelete"
           :busy="saving || loading"
-          :width="182"
+          :width="188"
           :label="(row) => row.title"
           :actions="rowActions"
         />
@@ -454,7 +609,7 @@ onBeforeUnmount(() => {
     :model-value="!!form"
     width="590px"
     :title="(editing ? '编辑' : '新增') + (form ? kindLabel[form.kind] : '')"
-    :close-on-click-modal="false"
+    :draft="form"
     :busy="saving"
     @update:model-value="form = undefined"
   >
@@ -496,7 +651,7 @@ onBeforeUnmount(() => {
             :min="0"
             :max="999999"
             :precision="0"
-            controls-position="right"
+            aria-label="排序"
         /></ElFormItem>
       </div>
       <template v-if="form.kind === 'menu'">
@@ -547,20 +702,7 @@ onBeforeUnmount(() => {
         </p>
       </ElFormItem>
       <ElFormItem v-if="form.kind !== 'button'" label="图标" required>
-        <ElSelect v-model="form.icon" filterable>
-          <template #prefix
-            ><component :is="menuIcon(form.icon)" class="small-icon"
-          /></template>
-          <ElOption
-            v-for="(icon, name) in icons"
-            :key="name"
-            :label="name"
-            :value="name"
-            ><span class="node-name"
-              ><component :is="icon" class="small-icon" />{{ name }}</span
-            ></ElOption
-          >
-        </ElSelect>
+        <IconPicker v-model="form.icon" :disabled="saving" />
       </ElFormItem>
       <div class="node-flags">
         <ElFormItem label="启用"
@@ -579,12 +721,15 @@ onBeforeUnmount(() => {
       <p v-if="editing?.requires.length" class="field-help">
         依赖权限 {{ editing.requires.join('、') }}
       </p>
-      <p v-if="formError || stale" class="error-notice" role="alert">
-        {{ stale ? '菜单已被其他人修改，请关闭弹窗后重新编辑。' : formError }}
-      </p>
+      <ErrorNotice
+        v-if="formError || stale"
+        :error="
+          stale ? '菜单已被其他人修改，请关闭弹窗后重新编辑。' : formError
+        "
+      />
     </ElForm>
-    <template #footer>
-      <ElButton :disabled="saving" @click="form = undefined">取消</ElButton>
+    <template #footer="{ close }">
+      <ElButton :disabled="saving" @click="close">取消</ElButton>
       <ElButton type="primary" :loading="saving" :disabled="stale" @click="save"
         >保存</ElButton
       >
@@ -604,6 +749,38 @@ onBeforeUnmount(() => {
 }
 .menu-table {
   --node-tone: var(--ui-accent);
+}
+.sort-grip {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-quiet);
+  border-radius: var(--ui-small-radius);
+  cursor: grab;
+}
+.sort-grip:disabled {
+  color: var(--ui-disabled);
+  cursor: default;
+}
+.sort-grip:enabled:is(:hover, :focus-visible) {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+}
+.menu-table :deep(.dragging .node-name) {
+  opacity: 0.5;
+}
+.menu-table :deep(.drop-above td.el-table__cell) {
+  background: var(--ui-selected);
+  box-shadow: inset 0 2px var(--ui-accent);
+}
+.menu-table :deep(.drop-below td.el-table__cell) {
+  background: var(--ui-selected);
+  box-shadow: inset 0 -2px var(--ui-accent);
 }
 .menu-table :deep(td.node-title .cell) {
   display: flex;
@@ -689,7 +866,7 @@ onBeforeUnmount(() => {
 }
 .node-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 132px;
+  grid-template-columns: minmax(0, 1fr) 156px;
   gap: 18px;
 }
 .node-grid .el-input-number {
@@ -708,8 +885,11 @@ onBeforeUnmount(() => {
     width: 100%;
   }
   .node-grid {
-    grid-template-columns: minmax(0, 1fr) 104px;
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .node-grid .el-form-item:last-child {
+    margin-bottom: 18px;
   }
 }
 </style>

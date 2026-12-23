@@ -112,7 +112,7 @@ def main(module, root=ROOT):
             raise SystemExit('Some internal imports still refer to the old module. Check the generation templates.')
         changes = {path: data for path, data in before.items() if (stage / path).read_bytes() != data}
         install_changes(root, stage, changes)
-    print(f'Go module {old} -> {module} ({len(changes)} files). Run make up for local Compose.')
+    print(f'Go module {old} -> {module} ({len(changes)} files). Run make up. New installations derive PROJECT_NAME from go.mod. Existing environments stay unchanged.')
 
 
 if __name__ == '__main__':

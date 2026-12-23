@@ -49,7 +49,13 @@ for (const app of ['admin', 'app']) {
   }
   openapi.components.securitySchemes = {
     [bearer]: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
-    [refresh]: { type: 'apiKey', in: 'cookie', name: cookie },
+    [refresh]: {
+      type: 'apiKey',
+      in: 'cookie',
+      name: cookie,
+      description:
+        'Default name shown. Custom projects prefix this name with PROJECT_NAME and an underscore.',
+    },
   }
   for (const [route, item] of Object.entries(openapi.paths)) {
     for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
@@ -95,7 +101,7 @@ for (const app of ['admin', 'app']) {
         operation.responses[success].headers = {
           'Set-Cookie': {
             schema: { type: 'string' },
-            description: `Host-only ${cookie} cookie; HttpOnly; SameSite=Strict; Path=${prefix}/auth; Secure over HTTPS.`,
+            description: `Host-only refresh cookie (default ${cookie}, custom projects use PROJECT_NAME_${cookie}); HttpOnly; SameSite=Strict; Path=${prefix}/auth; Secure over HTTPS.`,
           },
         }
       }

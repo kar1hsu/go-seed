@@ -29,7 +29,7 @@ API 契约为 [auth.api](../../apps/admin/api/desc/auth/auth.api)，RPC 契约�
 
 HTTP 成功响应保持 `{code,message,data,traceId}`。登录与刷新返回 accessToken、expiresAt 和 admin，refresh token 仅通过 `Set-Cookie` 发给浏览器。
 
-Cookie 为 `mini_admin_refresh`，HttpOnly、SameSite=Strict、host-only、Path=`/admin-api/v1/auth`。所有认证 POST 要求 `X-CSRF: 1`。有 Origin 时须匹配 `ADMIN_ALLOWED_ORIGINS`，跨站请求被拒绝。GET `/me` 和 POST `/password` 使用 Bearer token，不信任客户端的用户 ID 或角色头。
+管理员刷新 Cookie 默认为 `mini_admin_refresh`，`PROJECT_NAME=shop` 时为 `shop_mini_admin_refresh`。属性为 HttpOnly、SameSite=Strict、host-only、Path=`/admin-api/v1/auth`。所有认证 POST 要求 `X-CSRF: 1`。有 Origin 时须匹配 `ADMIN_ALLOWED_ORIGINS`，跨站请求被拒绝。GET `/me` 和 POST `/password` 使用 Bearer token，不信任客户端的用户 ID 或角色头。
 
 API 和 RPC 都验证管理员 token 的签名、EdDSA（Ed25519）算法、issuer、audience、有效期和主体类型。RPC 对认证方法额外校验 `admin-api` 服务凭证和方法白名单。未知方法默认拒绝。公开 Ping/CheckReady 只提供非敏感健康信息。
 

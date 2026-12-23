@@ -15,6 +15,7 @@ type Config struct {
 	MemberCredential rpcx.Credential
 	rest.RestConf
 	Tokens         identity.Config
+	ProjectName    string `json:",optional"`
 	CookieSecure   bool
 	AllowedOrigins string
 	SystemRPC      zrpc.RpcClientConf

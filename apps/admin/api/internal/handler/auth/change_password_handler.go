@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/kar1hsu/go-seed/apps/admin/api/internal/authhttp"
 	authlogic "github.com/kar1hsu/go-seed/apps/admin/api/internal/logic/auth"
 	"github.com/kar1hsu/go-seed/apps/admin/api/internal/svc"
 	"github.com/kar1hsu/go-seed/apps/admin/api/internal/types"
@@ -27,7 +26,7 @@ func ChangePasswordHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			httpx.ErrorCtx(r.Context(), w, err)
 			return
 		}
-		authhttp.SetCookie(w, "", time.Time{}, svcCtx.Config.CookieSecure)
+		svcCtx.RefreshCookie.Set(w, "", time.Time{})
 		httpx.OkJsonCtx(r.Context(), w, resp)
 	}
 }

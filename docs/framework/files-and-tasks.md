@@ -71,7 +71,7 @@ worker 每秒扫描到期 outbox。投递成功仅记录时间，业务完成前
 
 部署默认运行一份 scheduler，更新时先停旧实例。调度与业务均有去重保护。短暂队列故障恢复后补当前小时，长时间停机不会回放全部历史小时。任务清理以当前数据为准，无需逐小时补跑。Mini 只提供代码声明的小时清理，后台可以查看任务和重试失败记录。需要可编辑的计划和多副本调度时选择 `main`。
 
-`QUEUE_HOST/PORT/PASSWORD/DB/NAME` 配置 Asynq，默认开发 Redis DB 1、队列 `goseed_mini_dev_system`。其他环境使用不同名称与凭证。生产队列使用独立 Redis、持久化和 `noeviction`。`make dev` 启动六个 Go 进程和 Vite。`make up` 启动包含 worker/scheduler 的完整环境。worker 与 scheduler 的健康端口默认 19301 / 19302，Compose 只发布到回环地址。停止时先退出投递循环、关闭接收与在途任务，再关闭连接。超时工作由持久化租约恢复。
+`QUEUE_HOST/PORT/PASSWORD/DB/NAME` 配置 Asynq，默认开发 Redis DB 1、队列 `goseed_mini_dev_system`。自定义环境的队列名按[项目名](deployment.md#并行运行两版)生成。其他环境使用不同名称与凭证。生产队列使用独立 Redis、持久化和 `noeviction`。`make dev` 启动六个 Go 进程和 Vite。`make up` 启动包含 worker/scheduler 的完整环境。worker 与 scheduler 的健康端口默认 19301 / 19302，Compose 只发布到回环地址。停止时先退出投递循环、关闭接收与在途任务，再关闭连接。超时工作由持久化租约恢复。
 
 ## 扩展与验证
 

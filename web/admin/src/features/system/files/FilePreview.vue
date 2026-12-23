@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import ErrorNotice, {
+  showRequestError,
+} from '../../../components/ErrorNotice.vue'
 import AdminDialog from '../../../components/AdminDialog.vue'
 import { defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
-import { ElButton, ElEmpty, ElImage, ElSkeleton, ElMessage } from 'element-plus'
+import { ElButton, ElEmpty, ElImage, ElSkeleton } from 'element-plus'
 import { Download } from '@element-plus/icons-vue'
 import { files, sizeLabel, timeLabel, type FileRecord } from './api'
 import { createFilePreview } from './preview'
-import { authMessage, useAuthStore } from '../../auth/store'
+import { useAuthStore } from '../../auth/store'
 
 const record = defineModel<FileRecord | null>({ required: true })
 const auth = useAuthStore()
@@ -48,7 +51,7 @@ async function download() {
   try {
     await files.download(record.value.id, record.value.name)
   } catch (cause) {
-    ElMessage.error(authMessage(cause))
+    showRequestError(cause)
   } finally {
     downloading.value = false
   }
@@ -75,10 +78,9 @@ async function download() {
         <p>正在加载预览…</p>
         <ElSkeleton :rows="6" animated />
       </div>
-      <div v-else-if="error" class="preview-error" role="alert">
-        <p>{{ error }}</p>
+      <ErrorNotice v-else-if="error" :error="error">
         <ElButton @click="preview.open(record)">重新加载</ElButton>
-      </div>
+      </ErrorNotice>
       <template v-else-if="kind === 'image' && url">
         <div class="preview-image">
           <ElImage
@@ -144,16 +146,11 @@ async function download() {
   color: var(--el-text-color-secondary);
   font-size: 13px;
 }
-.preview-loading,
-.preview-error {
+.preview-loading {
   padding: 24px 0;
 }
-.preview-loading p,
-.preview-error p {
+.preview-loading p {
   margin-bottom: 16px;
-}
-.preview-error {
-  color: var(--el-color-danger);
 }
 .preview-image {
   display: flex;

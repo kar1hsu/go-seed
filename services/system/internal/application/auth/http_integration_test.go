@@ -17,6 +17,7 @@ import (
 	"github.com/golang-jwt/jwt/v4"
 	"github.com/kar1hsu/go-seed/pkg/dbx"
 	"github.com/kar1hsu/go-seed/pkg/identity"
+	"github.com/kar1hsu/go-seed/pkg/xhttp"
 )
 
 type httpEnvelope struct {
@@ -33,6 +34,7 @@ type httpEnvelope struct {
 }
 
 func TestHTTPAuthLifecycle(t *testing.T) {
+	adminCookieName := xhttp.RefreshCookieName(os.Getenv("PROJECT_NAME"), "mini_admin_refresh")
 	base := os.Getenv("AUTH_SMOKE_URL")
 	if base == "" {
 		t.Skip("set AUTH_SMOKE_URL to run against a live admin API")
@@ -64,7 +66,7 @@ func TestHTTPAuthLifecycle(t *testing.T) {
 			req.Header.Set("X-CSRF", "1")
 		}
 		if cookie != "" {
-			req.AddCookie(&http.Cookie{Name: "mini_admin_refresh", Value: cookie})
+			req.AddCookie(&http.Cookie{Name: adminCookieName, Value: cookie})
 		}
 		if access != "" {
 			req.Header.Set("Authorization", "Bearer "+access)
@@ -99,7 +101,7 @@ func TestHTTPAuthLifecycle(t *testing.T) {
 		}
 		nextCookie := ""
 		for _, item := range resp.Cookies() {
-			if item.Name == "mini_admin_refresh" {
+			if item.Name == adminCookieName {
 				if !item.HttpOnly || item.Path != "/admin-api/v1/auth" || item.SameSite != http.SameSiteStrictMode || item.Domain != "" {
 					t.Fatal("invalid cookie policy")
 				}

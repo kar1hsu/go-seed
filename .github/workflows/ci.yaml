@@ -25,8 +25,8 @@ jobs:
       - run: make test-runtime
   verify:
     runs-on: ubuntu-latest
-    # A cold runner needs about 20 minutes before reaching HTTP smoke tests.
-    timeout-minutes: 30
+    # Include the race-enabled MySQL suites and first-run tool installation.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

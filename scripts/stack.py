@@ -4,14 +4,16 @@ import os
 from pathlib import Path
 import subprocess
 
-from env import COMPOSE, environment, prepare_logs
+from compose import checked, docker_env, project_lock
+from env import environment, prepare_logs
+from project import compose_name
 
 ROOT = Path(__file__).resolve().parents[1]
 OBSERVABILITY = ['alloy', 'grafana', 'loki', 'tempo']
 TRACED = ['system-rpc', 'member-rpc', 'admin-api', 'app-api']
 
 
-def apply(settings, disable=False):
+def apply(settings, base, disable=False):
     flag = settings['GRAFANA_ENABLED'].lower()
     if flag not in ('true', 'false'):
         raise SystemExit('GRAFANA_ENABLED must be true or false')
@@ -22,11 +24,11 @@ def apply(settings, disable=False):
     gid = int(settings['LOG_GID'] or os.getgid() or 65532)
     prepare_logs(ROOT, gid)
     # Compose reads its own env-file. Do not export secrets to the CLI.
-    env = dict(os.environ, COMPOSE_OTEL_ENDPOINT='alloy:4317' if enabled else endpoint,
-               LOG_GID=str(gid), COMPOSE_PROFILES='')
+    env = docker_env(settings, COMPOSE_OTEL_ENDPOINT='alloy:4317' if enabled else endpoint,
+                     LOG_GID=str(gid))
 
     def compose(*args, capture=False):
-        return subprocess.run([*COMPOSE, *args], cwd=ROOT, env=env, check=True,
+        return subprocess.run([*base, *args], cwd=ROOT, env=env, check=True,
                               stdout=subprocess.PIPE if capture else None, text=True).stdout
 
     profile = ['--profile', 'observability']
@@ -45,4 +47,7 @@ def apply(settings, disable=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--disable', action='store_true', required=True)
-    apply(environment(), parser.parse_args().disable)
+    args = parser.parse_args()
+    settings = environment()
+    with project_lock(compose_name(settings['PROJECT_NAME'])):
+        apply(settings, checked(settings, maintenance=True), args.disable)

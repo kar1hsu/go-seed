@@ -28,7 +28,7 @@ API 在创建 span 前丢弃外部的 traceparent、tracestate、baggage，从�
 | `logs/system-rpc/`、`logs/member-rpc/` | 领域 RPC 与存储故障 |
 | `logs/system-worker/<hostname>/`、`logs/system-scheduler/<hostname>/` | 按容器隔离，避免多个任务副本同时写入和轮转同一个文件 |
 
-`make logs` 跟踪当前的 `access.log` 和 `error.log`，重建任务容器后重新执行即可。`make logs-smoke` 对运行中的服务发出测试请求，检查文件写入、链路关联和敏感字段过滤。数据库等基础设施日志、进程启动失败以及 Nginx 原始诊断仍可用 `docker compose --env-file .env.mini -p goseed-mini -f deploy/compose/compose.yaml logs` 查看。
+`make logs` 跟踪当前的 `access.log` 和 `error.log`，重建任务容器后重新执行即可。`make logs-smoke` 对运行中的服务发出测试请求，检查文件写入、链路关联和敏感字段过滤。数据库等基础设施日志、进程启动失败以及 Nginx 原始诊断仍可用 `python3 scripts/compose.py logs` 查看。
 
 Go 日志按 20 MiB 轮转，每类最多保留 4 份备份，轮转时清理 7 天前的备份。网关每分钟检查文件大小，达到 20 MiB 后重新打开日志，保留 4 份备份。已退出副本的目录会保留，需要按部署环境定期归档或清理。`make dev` 默认向终端输出。
 
@@ -72,13 +72,13 @@ make observability-smoke
 Grafana 只在首次创建数据卷里的管理员时读取这两个值。已有数据卷沿用原账号。在旧匿名环境升级或需要将原管理员的密码更新为 `.env.mini` 中的值时，先执行 `make observability-up`，再运行以下命令。默认管理员 ID 为 1。若改过用户名，请将 `GRAFANA_ADMIN_USER` 设为已有用户名。
 
 ```bash
-docker compose --env-file .env.mini -p goseed-mini -f deploy/compose/compose.yaml exec -T grafana \
+python3 scripts/compose.py exec -T grafana \
   sh -ec 'printf "%s\n" "$GF_SECURITY_ADMIN_PASSWORD" | grafana cli admin reset-admin-password --password-from-stdin'
 ```
 
-旧部署可能仍在挂载 `docker-logs.alloy`，升级前保留该路径。当前 Compose 仅加载 `file-logs.alloy` 采集日志。Alloy 只读挂载 `logs/`，采集活动日志文件，跳过轮转备份和早于 168 小时的记录。读取位置保存在 `alloy-data` 卷。日志标有 Compose 项目 `goseed-mini`，包括网关、API、RPC、worker 和 scheduler。查询标签为 `compose_project`、`compose_service`。trace ID 保留在日志行里，高基数 ID 不作为索引标签。Loki 和 Tempo 在本地命名卷保留数据 168 小时。停止时先停止 Alloy 和 Grafana。Tempo 收到退出信号后预留 35 秒让查询队列完成清理，再将内存中的链路写盘。Compose 为整个退出流程预留 90 秒。
+旧部署可能仍在挂载 `docker-logs.alloy`，升级前保留该路径。当前 Compose 仅加载 `file-logs.alloy` 采集日志。Alloy 只读挂载 `logs/`，采集活动日志文件，跳过轮转备份和早于 168 小时的记录。读取位置保存在 `alloy-data` 卷。日志标有实际 Compose 项目名，包括网关、API、RPC、worker 和 scheduler。查询标签为 `compose_project`、`compose_service`。trace ID 保留在日志行里，高基数 ID 不作为索引标签。Loki 和 Tempo 在本地命名卷保留数据 168 小时。停止时先停止 Alloy 和 Grafana。Tempo 收到退出信号后预留 35 秒让查询队列完成清理，再将内存中的链路写盘。Compose 为整个退出流程预留 90 秒。
 
-1. 在 Grafana Explore 选择 Loki，用下列 LogQL 查响应中的 trace ID。展开 API 的日志行，在关联字段 Trace 旁点 **View Trace**。
+1. 在 Grafana Explore 选择 Loki，用下列 LogQL 查响应中的 trace ID。自定义环境将 `compose_project` 替换为启动时显示的完整项目名。展开 API 的日志行，在关联字段 Trace 旁点 **View Trace**。
 2. Tempo 中展开 API 及其 RPC span，比较各段时间与状态。在 span 详情点击 **Related logs**，跳回同一时间窗口和 trace ID 的 Loki 记录。尚在批处理或等待采样决定的链路需要稍后查询。
 
 ```logql
@@ -99,13 +99,13 @@ make smoke
 
 `OTEL_ENDPOINT` 配置宿主机 Go 进程，优先级为 shell、项目 `.env.mini`、`.env.example`。显式传空值可关闭本次上报。启用内置观测时容器使用 `alloy:4317`。关闭时，容器默认不向外发送链路，若使用独立采集器，可显式配置 `COMPOSE_OTEL_ENDPOINT`。
 
-宿主机跑 API / RPC 时，先释放完整 Compose 栈占用的应用端口。完成[本地开发](../../README.md#本地开发)的工具和迁移准备后，以下命令仅在 Docker 中运行基础设施和观测组件。
+宿主机跑 API / RPC 时，先释放完整 Compose 栈占用的应用端口。完成[本地开发](../../README.md#本地开发)的工具和迁移准备后，以下命令仅在 Docker 中运行基础设施和观测组件。自定义端口时把上报地址中的端口换成 `OTLP_GRPC_PORT`。
 
 ```bash
 make compose-down
 make init
 make infra-up
-docker compose --env-file .env.mini -p goseed-mini -f deploy/compose/compose.yaml --profile observability up -d alloy grafana
+python3 scripts/compose.py --profile observability up -d alloy grafana
 OTEL_ENDPOINT=127.0.0.1:15317 make dev
 ```
 

@@ -4,8 +4,6 @@ import re
 import subprocess
 
 root = Path(__file__).resolve().parents[1]
-# Runtime CI need not fetch AI documentation. Gitlinks are checked by doctor locally.
-submodule_paths = [root/'.ai-context/go-zero', root/'.agents/skills/zero-skills']
 paths = [p for area in ('apps', 'services', 'pkg', 'cmd') for p in (root / area).rglob('*.go')]
 formatted = subprocess.check_output(['gofmt', '-l', *map(str, paths)], text=True)
 if formatted:
@@ -31,14 +29,13 @@ for line in modules.splitlines():
 patterns = ('*.md', 'docs/*.md', 'docs/framework/**/*.md', 'apps/**/*.md',
             'services/**/*.md', 'web/admin/*.md', 'templates/**/*.md')
 for doc in (p for pattern in patterns for p in root.glob(pattern)):
+    # Team instructions may link to private or machine-local material.
+    if doc.parent == root and doc.name in ('AGENTS.md', 'AGENTS.override.md'):
+        continue
     for target in re.findall(r'\[[^\]]*\]\(([^)]+)\)', doc.read_text()):
         target = target.split('#')[0]
         if not target or '://' in target or target.startswith('mailto:'):
             continue
-        resolved = (doc.parent / target).resolve()
-        if resolved.exists():
-            continue
-        if any(resolved.is_relative_to(path) and not (path / 'README.md').exists() for path in submodule_paths):
-            continue
-        raise SystemExit(f'Broken relative link: {doc.relative_to(root)} -> {target}')
+        if not (doc.parent / target).exists():
+            raise SystemExit(f'Broken relative link: {doc.relative_to(root)} -> {target}')
 print('Formatting, module boundaries and documentation links passed.')

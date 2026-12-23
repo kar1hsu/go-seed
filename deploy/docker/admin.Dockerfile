@@ -5,6 +5,8 @@ COPY web/admin/package.json web/admin/pnpm-lock.yaml web/admin/pnpm-workspace.ya
 RUN pnpm install --frozen-lockfile
 COPY web/admin/ ./
 ARG ADMIN_WEB_PATH=/admin
+ARG VITE_PROJECT_NAME
+ARG VITE_BUILD_REVISION=local
 RUN pnpm build
 
 FROM scratch AS dist

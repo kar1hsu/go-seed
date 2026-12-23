@@ -1,5 +1,8 @@
+import {
+  requestFailure,
+  type Notice,
+} from '../../../components/request-failure'
 import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
-import { authMessage } from '../../auth/store'
 import { settings, type Dictionary, type DictionaryItem } from './api'
 
 export function useDictionaryOptions(
@@ -10,7 +13,7 @@ export function useDictionaryOptions(
   const dictionaries = ref<Dictionary[]>([])
   const options = ref<DictionaryItem[]>([])
   const loading = ref(false)
-  const error = ref('')
+  const error = ref<Notice>('')
   const more = ref(false)
   const pageSize = 100
   let page = 0
@@ -75,7 +78,7 @@ export function useDictionaryOptions(
       )
       if (!nextPage && code.value) await loadOptions(attempt, code.value)
     } catch (cause) {
-      if (attempt === sequence) error.value = authMessage(cause)
+      if (attempt === sequence) error.value = requestFailure(cause)
     } finally {
       if (attempt === sequence) loading.value = false
     }
@@ -91,7 +94,7 @@ export function useDictionaryOptions(
       // The parent model updates after the select emits its change event.
       await loadOptions(attempt, selectedCode)
     } catch (cause) {
-      if (attempt === sequence) error.value = authMessage(cause)
+      if (attempt === sequence) error.value = requestFailure(cause)
     } finally {
       if (attempt === sequence) loading.value = false
     }

@@ -1,12 +1,16 @@
 # 开发与测试
 
-按[本地开发](../../README.md#本地开发)准备依赖。以下命令从仓库根目录执行。项目以 [go.mod](../../go.mod) 和[工具清单](../../tools/versions.env)锁定版本。
+按[本地开发](../../README.md#本地开发)准备依赖，从仓库根目录执行命令。项目以 [go.mod](../../go.mod) 和[工具清单](../../tools/versions.env)锁定版本。`make tools` 将生成器安装到项目的 `.tools/`，直接调用工具前先核对版本和 `--help`。
+
+开发新功能时，先按[服务边界](architecture.md#服务边界)确定数据归属，再按[依赖约束](directory-structure.md#依赖约束)选择目录。可参照[会员样板](new-module-guide.md)完成一次从契约到页面的开发。
+
+分别校验用户身份、调用方服务身份和资源权限，禁止直接采信客户端提供的用户 ID、角色或追踪头。访问日志不记录凭据、请求或响应正文、原始查询串。详见[身份与数据边界](architecture.md#身份与数据边界)和[访问日志](observability.md)。
 
 ## 开发命令
 
 | 场景 | 命令 |
 | --- | --- |
-| 查看入口和工具版本 | `make help`、`make doctor` |
+| 查看命令和检查本机开发环境 | `make help`、`make doctor`。缺少 [AI 参考资料](ai-development.md)时仅提示 |
 | 修改单个 HTTP 入口 | `make gen-api APP=admin` 或 `make gen-api APP=app`，再执行 `make gen-web` |
 | 修改单个 RPC | `make gen-rpc DOMAIN=system` 或 `make gen-rpc DOMAIN=member` |
 | 新增页面组件或更新接口文档 | `make gen-web` 生成页面组件清单、Swagger 2、OpenAPI 3 和 TypeScript 类型 |
@@ -21,12 +25,14 @@ go list -f '{{.ImportPath}}' ./services/system/rpc/pb
 grep '^option go_package' services/system/rpc/system.proto
 ```
 
-只改业务逻辑无需重新生成。契约变化按[文件所有权](directory-structure.md#生成文件的所有权)处理。生成结果纳入版本控制。`make verify-gen` 在临时副本中检查重复生成，并用新增契约验证手写实现能保留和编译。
+接口变化先修改 `.api` 或 `.proto`，再运行对应的生成命令。按[文件所有权](directory-structure.md#生成文件的所有权)保留手写实现，派生文件由生成器更新并纳入版本控制。只改业务逻辑无需重新生成。
+
+修改工具、契约或模板后执行 `make verify-gen`。它在临时副本中检查重复生成结果是否一致，并用新增契约验证手写实现能保留和编译。
 
 ## HTTP 契约
 
 - [管理端](../../apps/admin/api/README.md)使用 `/admin-api/v1`，[C 端](../../apps/app/api/README.md)使用 `/api/v1`。将子契约导入入口 `.api`，用 `@server` 的 group 划分 handler 和 logic。
-- `.api` 表达完整 JSON 响应 `{code,message,data,traceId}`。错误响应的 `data` 为 `null`，OpenAPI 用 `components.responses.Error` 复用错误定义。文件流和健康探测使用各自的协议。
+- `.api` 定义完整 JSON 响应 `{code,message,data,traceId}`，handler 直接返回该结构，避免重复包裹。错误响应的 `data` 为 `null`，OpenAPI 用 `components.responses.Error` 复用错误定义。文件流和健康探测使用各自的协议。
 - ID 用十进制字符串，时间用 UTC RFC3339，金额用整数最小单位或十进制定点字符串并标明币种。列表返回 `items`、`total`、`page`、`pageSize`，空数组用 `[]`。
 - 查询成功通常返回 200，创建返回 201，异步受理返回 202。更新时按契约传入最新的 `revision`。冲突时重新读取，写请求不自动重放。请求与响应示例见[会员调用](member-module.md#本地调用)。
 
@@ -71,13 +77,18 @@ repository 接口接收 context，分页、排序字段使用白名单。软删�
 
 ## 验证要求
 
-文档变更检查链接、命令、接口示例和目录，代码变更按涉及范围选择以下检查。涉及并发时补充 `go test -race ./pkg/... ./apps/... ./services/...`。外部依赖测试在开发或隔离环境运行，避免在生产数据上执行会创建测试记录或中断进程的用例。
+文档变更核对链接、命令、接口示例和目录。业务开发完成后执行 `make check test build`，核对响应、错误码和接口文档。Go 改动先用 `gofmt` 格式化，依赖变化时执行 `go mod tidy`，涉及并发时补充 `go test -race ./pkg/... ./apps/... ./services/...`。
+
+外部依赖测试在开发或隔离环境运行，避免在生产数据上执行会创建测试记录或中断进程的用例。部署或升级前查看[部署指南](deployment.md)。
 
 | 验证入口 | 所需环境与覆盖范围 |
 | --- | --- |
 | `make check` | 工具链和 Web 依赖。资源声明、格式、模块边界、文档链接、vet、前端类型及格式、重复生成 |
 | `make test` | Python 脚本、Go 单元测试与前端回归。无需运行中的业务服务，完整模块替换测试需要固定生成器 |
 | `make build` | 六个服务和 probe 输出到 `bin/`，管理端输出到 `web/admin/dist/` |
+| `make test-ui` | `make browser-tools` 安装项目内浏览器后，构建管理端并使用模拟接口验证交互 |
+| `make test-deployment` | 本机 Docker，使用独立临时项目验证新装、保留数据、故障回退及备份恢复 |
+| `make acceptance` | 按[发版基线](release.md#发版基线)串行执行检查、测试、构建、浏览器验收和真实部署演练 |
 | `make smoke` | 已运行的 API、RPC、任务进程及其依赖，核对响应和就绪状态 |
 | `make test-auth`、`make test-rbac`、`make test-member` | 先完成本版开发环境初始化和迁移。认证、角色与会员用例分别使用临时库，覆盖会话、权限与任务、会员并发与事务 |
 | `make auth-smoke`、`make rbac-smoke`、`make member-smoke` | 需要运行中的本版 API 和服务，创建测试账号或业务记录。权限检查还会触发上传、导出及重试 |

@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Use isolated temporary databases; HTTP checks create and remove named fixtures."""
-from pathlib import Path
 import subprocess
 import sys
+
 from env import environment
-root = Path(__file__).resolve().parents[1]
+from http_smoke import run_http
+from project import ROOT
+
 env = environment()
-args = ['go','test','-race','-count=1','-tags=integration']
+args = ['go', 'test', '-race', '-count=1', '-tags=integration']
+package = './services/member/internal/application/account'
 if '--http' in sys.argv:
     env['MEMBER_SMOKE'] = '1'
-    args += ['-run','^TestHTTPMember$']
-packages = ['./services/member/internal/application/account']
-if '--http' not in sys.argv:
-    packages.append('./pkg/authlimit')
-subprocess.run(args + packages, cwd=root, env=env, check=True)
+    run_http(args, package, 'TestHTTPMember', env)
+else:
+    subprocess.run([*args, package, './pkg/authlimit'], cwd=ROOT, env=env, check=True)

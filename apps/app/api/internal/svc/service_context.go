@@ -2,6 +2,7 @@ package svc
 
 import (
 	"errors"
+	"github.com/kar1hsu/go-seed/apps/app/api/internal/authhttp"
 	"github.com/kar1hsu/go-seed/apps/app/api/internal/config"
 	"github.com/kar1hsu/go-seed/apps/app/api/internal/middleware"
 	"github.com/kar1hsu/go-seed/pkg/identity"
@@ -14,6 +15,7 @@ import (
 )
 
 type ServiceContext struct {
+	RefreshCookie xhttp.RefreshCookie
 	Member        memberclient.Member
 	memberClient  zrpc.Client
 	Config        config.Config
@@ -60,7 +62,7 @@ func NewServiceContext(c config.Config) (*ServiceContext, error) {
 		client.Conn().Close()
 		return nil, err
 	}
-	return &ServiceContext{Member: memberclient.NewMember(memberClient), memberClient: memberClient, Config: c, System: systemclient.NewSystem(client), client: client, BrowserOrigin: origin.Handle, MemberAccess: middleware.NewMemberAccessMiddleware(tokens).Handle}, nil
+	return &ServiceContext{RefreshCookie: authhttp.Cookie(c.ProjectName, c.CookieSecure), Member: memberclient.NewMember(memberClient), memberClient: memberClient, Config: c, System: systemclient.NewSystem(client), client: client, BrowserOrigin: origin.Handle, MemberAccess: middleware.NewMemberAccessMiddleware(tokens).Handle}, nil
 }
 func (s *ServiceContext) Close() error {
 	return errors.Join(s.client.Conn().Close(), s.memberClient.Conn().Close())

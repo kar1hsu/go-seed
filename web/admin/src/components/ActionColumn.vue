@@ -29,7 +29,12 @@ defineProps<{
 const compact = useMediaQuery('(max-width: 620px)')
 </script>
 <template>
-  <ElTableColumn label="操作" fixed="right" :width="compact ? 64 : width">
+  <ElTableColumn
+    label="操作"
+    fixed="right"
+    :resizable="false"
+    :width="compact ? 64 : width"
+  >
     <template #default="{ row }">
       <ElDropdown
         v-if="compact && actions(row).length"

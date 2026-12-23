@@ -1,5 +1,8 @@
+import {
+  requestFailure,
+  type Notice,
+} from '../../../components/request-failure'
 import { reactive, ref, shallowRef } from 'vue'
-import { authMessage } from '../../auth/store'
 import {
   auditAPI,
   type AuditLog,
@@ -24,10 +27,10 @@ export function createAuditState(request = auditAPI) {
   const actions = shallowRef<AuditAction[]>([])
   const total = ref(0)
   const loading = ref(false)
-  const error = ref('')
+  const error = ref<Notice>('')
   const detail = shallowRef<AuditDetail | null>(null)
   const detailLoading = ref(false)
-  const detailError = ref('')
+  const detailError = ref<Notice>('')
   const selectedId = ref('')
   let listSequence = 0
   let detailSequence = 0
@@ -56,7 +59,8 @@ export function createAuditState(request = auditAPI) {
     } catch (cause) {
       if (attempt !== listSequence) return
       items.value = []
-      error.value = authMessage(cause)
+      total.value = 0
+      error.value = requestFailure(cause)
     } finally {
       if (attempt === listSequence) loading.value = false
     }
@@ -71,7 +75,7 @@ export function createAuditState(request = auditAPI) {
       const data = await request.detail(id)
       if (attempt === detailSequence) detail.value = data
     } catch (cause) {
-      if (attempt === detailSequence) detailError.value = authMessage(cause)
+      if (attempt === detailSequence) detailError.value = requestFailure(cause)
     } finally {
       if (attempt === detailSequence) detailLoading.value = false
     }
@@ -85,6 +89,8 @@ export function createAuditState(request = auditAPI) {
   }
   function clear() {
     listSequence++
+    pending = undefined
+    actions.value = []
     close()
     items.value = []
     total.value = 0
