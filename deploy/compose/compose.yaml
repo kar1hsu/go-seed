@@ -43,7 +43,6 @@ services:
     image: mysql:8.4.6
     environment:
       <<: *timezone-env
-      GOSEED_MODE: ${GOSEED_MODE:-dev}
       MYSQL_DATABASE: ${MYSQL_DATABASE:?run make init}
       MYSQL_USER: ${MYSQL_USER:?}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
@@ -72,6 +71,7 @@ services:
       retries: 10
   system-rpc:
     <<: *app-logs
+    stop_grace_period: 80s
     restart: unless-stopped
     build:
       context: ../..
@@ -81,7 +81,8 @@ services:
     environment:
       LOG_MODE: file
       OTEL_ENDPOINT: ${COMPOSE_OTEL_ENDPOINT:-}
-      GOSEED_MODE: ${GOSEED_MODE:-dev}
+      APP_NAMESPACE: ${APP_NAMESPACE:-app-mini}
+      ENV_MODE: ${ENV_MODE:-dev}
       <<: [*timezone-env, *storage-env, *tls-env]
       ADMIN_TOKEN_PUBLIC_KEY: ${ADMIN_TOKEN_PUBLIC_KEY:?run make init}
       ADMIN_TOKEN_PRIVATE_KEY: ${ADMIN_TOKEN_PRIVATE_KEY:?run make init}
@@ -110,6 +111,7 @@ services:
       retries: 10
   member-rpc:
     <<: *app-logs
+    stop_grace_period: 80s
     restart: unless-stopped
     build:
       context: ../..
@@ -119,8 +121,9 @@ services:
     environment:
       LOG_MODE: file
       OTEL_ENDPOINT: ${COMPOSE_OTEL_ENDPOINT:-}
+      APP_NAMESPACE: ${APP_NAMESPACE:-app-mini}
       <<: [*timezone-env, *tls-env]
-      GOSEED_MODE: ${GOSEED_MODE:-dev}
+      ENV_MODE: ${ENV_MODE:-dev}
       MEMBER_RPC_HOST: 0.0.0.0
       MEMBER_RPC_PORT: 9002
       MEMBER_TOKEN_PUBLIC_KEY: ${MEMBER_TOKEN_PUBLIC_KEY:?run make init}
@@ -129,8 +132,6 @@ services:
       MEMBER_ADMIN_RPC_SECRET: ${MEMBER_ADMIN_RPC_SECRET:?run make init}
       MEMBER_APP_RPC_SECRET: ${MEMBER_APP_RPC_SECRET:?run make init}
       MEMBER_SYSTEM_RPC_SECRET: ${MEMBER_SYSTEM_RPC_SECRET:?run make init}
-      MEMBER_REGISTER_RATE: ${MEMBER_REGISTER_RATE:-10}
-      MEMBER_LOGIN_RATE: ${MEMBER_LOGIN_RATE:-120}
       MEMBER_MYSQL_DATABASE: ${MEMBER_MYSQL_DATABASE:?run make init}
       MEMBER_MYSQL_USER: ${MEMBER_MYSQL_USER:?run make init}
       MEMBER_MYSQL_PASSWORD: ${MEMBER_MYSQL_PASSWORD:?run make init}
@@ -153,6 +154,7 @@ services:
       retries: 10
   admin-api:
     <<: *app-logs
+    stop_grace_period: 80s
     restart: unless-stopped
     networks: [default, ingress]
     build:
@@ -163,7 +165,8 @@ services:
     environment:
       LOG_MODE: file
       OTEL_ENDPOINT: ${COMPOSE_OTEL_ENDPOINT:-}
-      GOSEED_MODE: ${GOSEED_MODE:-dev}
+      APP_NAMESPACE: ${APP_NAMESPACE:-app-mini}
+      ENV_MODE: ${ENV_MODE:-dev}
       <<: [*timezone-env, *storage-env, *tls-env]
       TRUSTED_PROXY_CIDRS: 172.30.87.2/32
       API_HOST: 0.0.0.0
@@ -191,6 +194,7 @@ services:
       retries: 10
   app-api:
     <<: *app-logs
+    stop_grace_period: 80s
     restart: unless-stopped
     networks: [default, ingress]
     build:
@@ -201,8 +205,9 @@ services:
     environment:
       LOG_MODE: file
       OTEL_ENDPOINT: ${COMPOSE_OTEL_ENDPOINT:-}
+      APP_NAMESPACE: ${APP_NAMESPACE:-app-mini}
       <<: [*timezone-env, *tls-env]
-      GOSEED_MODE: ${GOSEED_MODE:-dev}
+      ENV_MODE: ${ENV_MODE:-dev}
       MEMBER_TOKEN_PUBLIC_KEY: ${MEMBER_TOKEN_PUBLIC_KEY:?run make init}
       MEMBER_COOKIE_SECURE: ${MEMBER_COOKIE_SECURE:-false}
       MEMBER_ALLOWED_ORIGINS: ${MEMBER_ALLOWED_ORIGINS:?run make init}
@@ -236,10 +241,9 @@ services:
     command: ["-f", "services/system/worker/etc/system-worker.yaml"]
     environment:
       LOG_MODE: file
-      GOSEED_MODE: ${GOSEED_MODE:-dev}
+      ENV_MODE: ${ENV_MODE:-dev}
       <<: [*timezone-env, *queue-env, *storage-env]
       TASK_HOST: 0.0.0.0
-      AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-0}
       SYSTEM_WORKER_PORT: 19201
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
@@ -269,7 +273,7 @@ services:
     command: ["-f", "services/system/scheduler/etc/system-scheduler.yaml"]
     environment:
       LOG_MODE: file
-      GOSEED_MODE: ${GOSEED_MODE:-dev}
+      ENV_MODE: ${ENV_MODE:-dev}
       <<: [*timezone-env, *queue-env]
       TASK_HOST: 0.0.0.0
       SYSTEM_SCHEDULER_PORT: 19202
@@ -283,24 +287,44 @@ services:
       interval: 5s
       timeout: 4s
       retries: 10
+  admin-web:
+    logging: *default-logging
+    restart: unless-stopped
+    environment:
+      <<: *timezone-env
+      ADMIN_WEB_PATH: ${ADMIN_WEB_PATH:-/admin}
+    networks: [web]
+    build:
+      context: ../..
+      dockerfile: deploy/docker/admin.Dockerfile
+      target: server
+    volumes:
+      - ../../.data/mini/admin-web:/srv/admin:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
   gateway:
+    stop_grace_period: 80s
     logging: *default-logging
     environment:
       <<: *timezone-env
     restart: unless-stopped
     networks:
+      web: {}
       ingress:
         ipv4_address: 172.30.87.2
     build:
       context: ../..
-      dockerfile: deploy/docker/admin.Dockerfile
+      dockerfile: deploy/docker/gateway.Dockerfile
     ports: ["127.0.0.1:${GATEWAY_PORT:-8188}:80"]
     volumes:
       - ../../logs/gateway:/var/log/goseed
     depends_on:
-      # Nginx resolves both upstream names at startup. Refresh it when Compose updates an API.
-      admin-api: { condition: service_healthy, restart: true }
-      app-api: { condition: service_healthy, restart: true }
+      admin-api: { condition: service_healthy }
+      app-api: { condition: service_healthy }
+      admin-web: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/healthz"]
       interval: 5s
@@ -373,6 +397,8 @@ services:
     ports: ["127.0.0.1:${GRAFANA_PORT:-14000}:3000"]
     depends_on: [loki, tempo]
 networks:
+  web:
+    internal: true
   ingress:
     ipam:
       config: [{ subnet: 172.30.87.0/28, ip_range: 172.30.87.8/29 }]

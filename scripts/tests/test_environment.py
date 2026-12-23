@@ -2,6 +2,7 @@ import base64
 import importlib.util
 import json
 import os
+import runpy
 from pathlib import Path
 import stat
 import subprocess
@@ -37,6 +38,83 @@ class EnvironmentTests(unittest.TestCase):
         command = patch.object(init_env, 'key_command', return_value=[self.keygen])
         command.start()
         self.addCleanup(command.stop)
+
+    def test_local_password_defaults_are_development_only(self):
+        init_env.initialize(self.root)
+        path = self.root / ENV_FILE
+        text = path.read_text()
+        values = init_env.entries(text)
+        self.assertEqual(values['ADMIN_BOOTSTRAP_PASSWORD'], 'admin')
+        self.assertEqual(values['MYSQL_ROOT_PASSWORD'], 'root')
+        self.assertEqual(values['ADMIN_WEB_PATH'], '/admin')
+        self.assertNotEqual(values['MYSQL_PASSWORD'], values['MEMBER_MYSQL_PASSWORD'])
+        self.assertGreaterEqual(len(values['MEMBER_MYSQL_PASSWORD']), 20)
+        production = text.replace('ENV_MODE=dev', 'ENV_MODE=pro')
+        for key, config in (('ADMIN_BOOTSTRAP_PASSWORD', production),
+                            ('MYSQL_ROOT_PASSWORD', production.replace('BOOTSTRAP_PASSWORD=admin', 'BOOTSTRAP_PASSWORD=changed-password'))):
+            with self.subTest(key=key), self.assertRaisesRegex(SystemExit, key):
+                path.write_text(config)
+                init_env.initialize(self.root)
+            self.assertEqual(path.read_text(), config)
+
+    def test_env_mode_matches_across_processes_and_compose(self):
+        path = self.root / ENV_FILE
+        path.write_text('ENV_MODE=pro\nMYSQL_ROOT_PASSWORD=nondefault-root\nADMIN_BOOTSTRAP_PASSWORD=nondefault-login\n')
+        init_env.initialize(self.root)
+        source = environment(self.root)
+        clean = {k: v for k, v in os.environ.items() if k not in init_env.entries(path.read_text())}
+        command = ['docker', 'compose', '--env-file', str(path), '-f', str(ROOT / 'deploy/compose/compose.yaml')]
+        services = json.loads(subprocess.check_output(command + ['config', '--format', 'json'], env=clean))['services']
+        for name in (*stack.TRACED, 'system-worker', 'system-scheduler'):
+            with self.subTest(service=name):
+                self.assertEqual(service_environment(source, name)['ENV_MODE'], 'pro')
+                self.assertEqual(services[name]['environment']['ENV_MODE'], 'pro')
+        for name in ('member-command', 'system-command'):
+            self.assertEqual(service_environment(source, name)['ENV_MODE'], 'pro')
+        self.assertNotIn('ENV_MODE', service_environment(source, 'web'))
+        for name in ('admin-web', 'gateway', 'mysql', 'redis'):
+            self.assertNotIn('ENV_MODE', services[name].get('environment', {}))
+
+    def test_namespace_and_web_path_reach_only_their_consumers(self):
+        path = self.root / ENV_FILE
+        path.write_text('APP_NAMESPACE=demo-shop\nADMIN_WEB_PATH=/ops/console/\n')
+        init_env.initialize(self.root)
+        source = environment(self.root)
+        self.assertEqual(service_environment(source, 'web')['ADMIN_WEB_PATH'], '/ops/console')
+        self.assertNotIn('APP_NAMESPACE', service_environment(source, 'web'))
+        clean = {k: v for k, v in os.environ.items() if k not in init_env.entries(path.read_text())}
+        command = ['docker', 'compose', '--env-file', str(path), '-f', str(ROOT / 'deploy/compose/compose.yaml')]
+        services = json.loads(subprocess.check_output(command + ['config', '--format', 'json'], env=clean))['services']
+        for name in stack.TRACED:
+            self.assertEqual(service_environment(source, name)['APP_NAMESPACE'], 'demo-shop')
+            self.assertEqual(services[name]['environment']['APP_NAMESPACE'], 'demo-shop')
+            self.assertNotIn('ADMIN_WEB_PATH', services[name]['environment'])
+        self.assertEqual(services['admin-web']['environment']['ADMIN_WEB_PATH'], '/ops/console/')
+        self.assertNotIn('APP_NAMESPACE', services['admin-web']['environment'])
+        self.assertNotIn('ADMIN_WEB_PATH', services['gateway'].get('environment', {}))
+        for name in ('', '_app', 'a:b', '123demo', 'a' * 49):
+            with self.subTest(name=name), self.assertRaisesRegex(SystemExit, 'APP_NAMESPACE'):
+                path.write_text(f'APP_NAMESPACE={name}\n')
+                init_env.initialize(self.root)
+
+    def test_member_provisioning_accepts_custom_project_and_rejects_unsafe_names(self):
+        base = dict(MYSQL_DATABASE='shop_system', MYSQL_USER='shop', MYSQL_ROOT_PASSWORD='root',
+                    MEMBER_MYSQL_DATABASE='shop_member', MEMBER_MYSQL_USER='shop_member',
+                    MEMBER_MYSQL_PASSWORD='generated-test-only-password')
+        script = str(ROOT / 'scripts/provision-member.py')
+        with patch('env.environment', return_value=base.copy()), patch('builtins.print'), \
+             patch('subprocess.run') as run:
+            run.return_value.returncode = 0
+            runpy.run_path(script)
+            self.assertIn('CREATE DATABASE IF NOT EXISTS `shop_member`', run.call_args.kwargs['input'])
+            self.assertNotIn(base['MEMBER_MYSQL_PASSWORD'], run.call_args.args[0])
+        for key, value in [('MEMBER_MYSQL_DATABASE', 'mysql'), ('MEMBER_MYSQL_USER', 'root'),
+                           ('MEMBER_MYSQL_DATABASE', 'invalid`_member'), ('MEMBER_MYSQL_USER', 'a' * 26 + '_member'),
+                           ('MYSQL_DATABASE', 'shop_member'), ('MYSQL_USER', 'shop_member')]:
+            with self.subTest(key=key, value=value), patch('env.environment', return_value={**base, key: value}), \
+                 patch('subprocess.run') as run, self.assertRaises(SystemExit):
+                runpy.run_path(script)
+            run.assert_not_called()
 
     def test_initialization_preserves_keys_passwords_and_custom_values(self):
         path = self.root / ENV_FILE
@@ -213,6 +291,18 @@ class EnvironmentTests(unittest.TestCase):
             config = json.loads(raw)
             self.assertEqual(config['name'], PROJECT)
             services = config['services']
+            gateway, web = services['gateway'], services['admin-web']
+            self.assertEqual(set(web['networks']), {'web'})
+            self.assertTrue(config['networks']['web']['internal'])
+            self.assertEqual(set(gateway['networks']), {'ingress', 'web'})
+            self.assertFalse(web.get('ports'))
+            self.assertEqual(web['build']['target'], 'server')
+            self.assertEqual(gateway['build']['dockerfile'], 'deploy/docker/gateway.Dockerfile')
+            mount, = web['volumes']
+            self.assertTrue(mount['read_only'])
+            self.assertEqual(mount['target'], '/srv/admin')
+            self.assertEqual(Path(mount['source']), ROOT / '.data' / 'mini' / 'admin-web')
+            self.assertFalse(any(dep.get('restart') for dep in gateway['depends_on'].values()))
             self.assertEqual(set(services).intersection(stack.OBSERVABILITY),
                              set(stack.OBSERVABILITY) if enabled else set())
             for service in (*stack.TRACED,'system-worker','system-scheduler','gateway'):
@@ -265,6 +355,7 @@ class EnvironmentTests(unittest.TestCase):
             self.assertEqual(refresh.kwargs['env']['COMPOSE_OTEL_ENDPOINT'], '')
             self.assertIn('admin-api', refresh.args[0])
             self.assertNotIn('app-api', refresh.args[0])
+            self.assertNotIn('gateway', refresh.args[0])
             self.assertIn('stop',run.call_args.args[0])
         with self.assertRaises(SystemExit):
             stack.apply(dict(values, GRAFANA_ENABLED='typo'))

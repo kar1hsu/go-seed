@@ -28,9 +28,21 @@
 
 列表中的 JSON 配置通过「查看 JSON」打开只读弹窗，按层级缩进显示，保留原始数值精度。
 
-此模块用于普通业务参数，不是密钥存储。数据库密码、JWT 签名私钥、服务凭证等继续通过部署环境/密钥管理传入，不能保存到配置值或说明中。配置值会显示给有读取权限的管理员，并记录到审计历史。
+有读取权限的管理员能看到配置值，审计历史也会记录变更。数据库密码、JWT 签名私钥和服务凭证应由部署环境或密钥管理系统提供。普通自定义参数需要业务代码显式读取，不会自动覆盖进程配置。app-api 不提供通用配置查询。
 
-当前实现管理与持久化，**不会自动覆盖进程 YAML、环境变量或现有页面行为**，也不向 app-api 公开配置。业务实际使用某个键时，应定义专门的读取契约、默认值、停用行为及更新生效规则，再按需求决定缓存。
+## 内置配置
+
+打开「系统管理 → 系统配置」，选择带有「内置」标记的行。保存只修改数值，配置键、类型、名称和说明固定，不能停用或删除。列表响应的 `rule` 给出整数上下限和额外编辑权限。修改需同时持有 `system.setting.read`、`system.setting.update` 和对应的以下权限。
+
+| 配置键 | 初始值 | 范围 | 额外权限 |
+| --- | --- | --- | --- |
+| `member.register_per_minute` | 10 次 / IP / 分钟 | 1–10000 | `system.setting.member_rate` |
+| `member.login_per_minute` | 120 次 / IP / 分钟 | 1–10000 | `system.setting.member_rate` |
+| `audit.retention_days` | 0 天，永久保留 | 0–3650 | `system.setting.audit_retention` |
+
+- **会员限额**。保存成功后，下一次有效注册或登录请求通过受限的 `GetMemberRateLimits` RPC 读取 system 主库的已提交值。所有实例使用同一份配置和原 Redis 计数窗口，调整限额不会清零。配额读不到或非法时拒绝该次请求。仅限制 C 端，其他限流规则见[会员样板](member-module.md)。
+- **操作日志**。缩短保留期需要在后台二次确认。保存不会立即删除数据，下一次实际执行的[系统清理](files-and-tasks.md)按最新值处理。每次最多删除 1000 条过期记录。读取、锁定配置行和清理在同一事务完成，缺失或非法时保留历史并报告任务失败。仅影响 system 数据库操作日志，不改变宿主机日志、Loki 或会员事件。
+- **生效与回退**。无需重启服务。审计写入与设置修改同事务提交，失败时原值继续生效。修改冲突时刷新列表后重新编辑。需要回退时保存原值，已删除的记录需从备份恢复。
 
 ## 用字典限定可选值
 
@@ -66,7 +78,7 @@
 | DELETE /dictionaries/:id?revision=... | system.dictionary.delete | 删除已停用分类及子项 |
 | GET /settings | system.setting.read | 分页查询配置 |
 | POST /settings | system.setting.create | 创建配置，201 |
-| PUT /settings/:id | system.setting.update | 校验原有类型后更新值与状态 |
+| PUT /settings/:id | system.setting.update | 校验原有类型后更新。内置项只改值，另验专项权限 |
 | DELETE /settings/:id?revision=... | system.setting.delete | 删除已停用配置 |
 
 写权限依赖相应的读取权限。RPC 方法在 admin-api 服务身份白名单中。用例校验原始 token 的有效会话与最新权限，不能通过用户 ID、角色请求头伪造身份。写事务与授权变更共享策略行锁，避免撤权和写入之间的竞态，但不会无故增加策略版本。
@@ -92,6 +104,6 @@
 
 ## 启用与验证
 
-按[升级指南](deployment.md#已有环境升级)应用 `00012_setting_dictionary.sql`，再为普通角色分配权限。迁移给 `settings` 增加可空的 `dictionary_code`、索引和分类外键，已有四种配置保留原值。执行 Down 会把字典型配置转成文本，保留选项值并解除关联。
+按[升级指南](deployment.md#已有环境升级)应用 system 迁移并同步权限。版本 12 增加可空的字典引用，版本 13 事务写入三项内置配置。新安装自动完成，已有部署需要显式升级。
 
-`make test-rbac` 使用临时数据库验证引用保护、编辑冲突和审计回滚。`make rbac-smoke` 在运行中的服务验证读写权限、来源校验和真实 HTTP 调用。
+`make test-rbac` 使用临时数据库验证首次导入、专项授权、即时读取、保留策略、引用保护、编辑冲突和审计回滚。`make test-member` 验证跨实例共享的 Redis 计数。`make rbac-smoke` 在运行中的服务验证读写权限、来源校验和真实 HTTP 调用。

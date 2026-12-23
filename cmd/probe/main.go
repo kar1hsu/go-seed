@@ -54,7 +54,7 @@ func check(target, url string, ready bool, domain string) error {
 	if target == "" {
 		return fmt.Errorf("pass -rpc or -http")
 	}
-	tlsOptions, err := (rpcx.ClientTLS{CAFile: os.Getenv("RPC_TLS_CA"), ServerName: os.Getenv(strings.ToUpper(domain) + "_RPC_TLS_NAME")}).Options(os.Getenv("GOSEED_MODE"))
+	tlsOptions, err := (rpcx.ClientTLS{CAFile: os.Getenv("RPC_TLS_CA"), ServerName: os.Getenv(strings.ToUpper(domain) + "_RPC_TLS_NAME")}).Options(os.Getenv("ENV_MODE"))
 	if err != nil {
 		return err
 	}

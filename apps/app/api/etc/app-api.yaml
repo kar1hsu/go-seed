@@ -1,7 +1,10 @@
 Name: app-api
 Host: ${API_HOST}
 Port: ${APP_API_PORT}
-Mode: ${GOSEED_MODE}
+Mode: ${ENV_MODE}
+Shutdown:
+  WrapUpTime: 2s
+  WaitTime: 70s
 Timeout: 3000
 TraceIgnorePaths: [/healthz, /readyz]
 Telemetry:
@@ -34,8 +37,8 @@ MemberCredential:
 Tokens:
   Kind: member
   PublicKey: "${MEMBER_TOKEN_PUBLIC_KEY}"
-  Issuer: go-seed-member
-  Audience: go-seed-app-api
+  Issuer: "${APP_NAMESPACE}-member"
+  Audience: "${APP_NAMESPACE}-app-api"
 CookieSecure: ${MEMBER_COOKIE_SECURE}
 AllowedOrigins: "${MEMBER_ALLOWED_ORIGINS}"
 

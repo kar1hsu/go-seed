@@ -70,6 +70,15 @@ type Commands struct{ store *repository.Auth }
 func NewCommands(store *repository.Auth) *Commands { return &Commands{store: store} }
 
 func (s *Commands) Bootstrap(ctx context.Context, username, password, displayName string) (bool, error) {
+	return s.BootstrapForMode(ctx, username, password, displayName, "")
+}
+
+func validBootstrapPassword(mode, username, password string) bool {
+	return ValidPassword(password) || (mode == "dev" && username == "admin" && password == "admin")
+}
+
+// BootstrapForMode limits the local demo password to the initial development account.
+func (s *Commands) BootstrapForMode(ctx context.Context, username, password, displayName, mode string) (bool, error) {
 	if !ValidUsername(username) || len([]rune(displayName)) > 64 || strings.TrimSpace(displayName) == "" {
 		return false, xerr.New(codes.InvalidArgument)
 	}
@@ -79,7 +88,7 @@ func (s *Commands) Bootstrap(ctx context.Context, username, password, displayNam
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return false, storageError(ctx, err)
 	}
-	if !ValidPassword(password) {
+	if !validBootstrapPassword(mode, username, password) {
 		return false, xerr.New(codes.InvalidArgument)
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), passwordCost)

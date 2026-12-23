@@ -82,9 +82,13 @@ func main() {
 	}
 	callers := []rpcx.Caller{{Name: "admin-api", Secret: c.AdminAPISecret, Methods: methods}}
 	for _, caller := range c.DomainCallers {
-		callers = append(callers, rpcx.Caller{Name: caller.Name, Secret: caller.Secret, Methods: []string{pb.System_CheckAccess_FullMethodName}})
+		allowed := []string{pb.System_CheckAccess_FullMethodName}
+		if caller.Name == "member-rpc" && caller.PermissionPrefix == "member." {
+			allowed = append(allowed, pb.System_GetMemberRateLimits_FullMethodName)
+		}
+		callers = append(callers, rpcx.Caller{Name: caller.Name, Secret: caller.Secret, Methods: allowed})
 	}
-	methods = append(methods, pb.System_CheckAccess_FullMethodName)
+	methods = append(methods, pb.System_CheckAccess_FullMethodName, pb.System_GetMemberRateLimits_FullMethodName)
 	public := []string{
 		pb.System_Ping_FullMethodName,
 		pb.System_CheckReady_FullMethodName,

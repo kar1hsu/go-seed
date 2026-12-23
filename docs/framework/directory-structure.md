@@ -7,7 +7,7 @@
 | 位置 | 用途 |
 | --- | --- |
 | [apps](../../apps/) | `admin/api` 和 `app/api` 两个 HTTP 入口 |
-| [services](../../services/) | system、member 各自的 RPC、用例、资源与 SQL 迁移 |
+| [services](../../services/) | system、member 各自的 RPC、用例、资源与数据库迁移 |
 | [pkg](../../pkg/) | 跨进程技术包，业务实体保留在领域内 |
 | [cmd](../../cmd/) | `keygen` 用于本地密钥生成与校验，`probe` 用于容器探活 |
 | [web/admin](../../web/admin/) | Vue 3 管理端、资源校验和类型生成脚本 |
@@ -70,7 +70,7 @@ services/system/
 ├── worker/                        Asynq / Redis 消费和 outbox 投递
 ├── scheduler/                     向队列发送小时清理触发消息
 ├── cmd/system/                    migrate、bootstrap、sync-resources、disable
-├── migrations/                    goose SQL 和嵌入代码
+├── migrations/                    goose SQL、Go 迁移和嵌入代码
 └── resources/                     领域权限、Casbin 模型、生成的权限和菜单目录
 ```
 

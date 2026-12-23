@@ -7,6 +7,7 @@ import (
 
 	"github.com/kar1hsu/go-seed/pkg/xerr"
 	"github.com/zeromicro/go-zero/core/logx"
+	"github.com/zeromicro/go-zero/core/proc"
 	"github.com/zeromicro/go-zero/core/trace"
 	"github.com/zeromicro/go-zero/rest"
 	"github.com/zeromicro/go-zero/rest/httpx"
@@ -36,14 +37,23 @@ func RegisterHealth(server *rest.Server, ready func(context.Context) error) {
 		{Method: http.MethodGet, Path: "/healthz", Handler: func(w http.ResponseWriter, r *http.Request) {
 			httpx.OkJsonCtx(r.Context(), w, map[string]string{"status": "ok"})
 		}},
-		{Method: http.MethodGet, Path: "/readyz", Handler: func(w http.ResponseWriter, r *http.Request) {
-			ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-			defer cancel()
-			if err := ready(ctx); err != nil {
-				httpx.WriteJsonCtx(ctx, w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
+		{Method: http.MethodGet, Path: "/readyz", Handler: readiness(ready, proc.Done())},
+	})
+}
+
+func readiness(ready func(context.Context) error, stopping <-chan struct{}) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		select {
+		case <-stopping:
+			// Withdraw from load balancers before go-zero drains HTTP connections.
+		default:
+			if ready(ctx) == nil {
+				httpx.OkJsonCtx(ctx, w, map[string]string{"status": "ok"})
 				return
 			}
-			httpx.OkJsonCtx(ctx, w, map[string]string{"status": "ok"})
-		}},
-	})
+		}
+		httpx.WriteJsonCtx(ctx, w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
+	}
 }

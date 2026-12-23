@@ -4,7 +4,7 @@ import { randomKey } from '../../lib/random'
 import { api, APIError } from '../../lib/http'
 import type { components } from '../../api/generated/schema'
 
-const csrf = { header: { 'X-GoSeed-CSRF': '1' as const } }
+const csrf = { header: { 'X-CSRF': '1' as const } }
 
 type Admin = components['schemas']['AdminProfile']
 type AuthData = components['schemas']['AuthData']
@@ -12,7 +12,7 @@ type AuthData = components['schemas']['AuthData']
 // Serializes cookie rotation across tabs without putting tokens in browser storage.
 async function cookieOperation<T>(operation: () => Promise<T>): Promise<T> {
   if (navigator.locks)
-    return navigator.locks.request('goseed-admin-cookie', operation)
+    return navigator.locks.request('admin-api:auth:cookie', operation)
   return operation()
 }
 
@@ -50,13 +50,13 @@ export const useAuthStore = defineStore('auth', () => {
   let accessDeadline = 0
   let retryKey = ''
   try {
-    retryKey = sessionStorage.getItem('goseed.refresh.retry') || ''
+    retryKey = sessionStorage.getItem('admin-api:auth:refresh-retry') || ''
   } catch {}
   function rememberRetry(key: string) {
     retryKey = key
     try {
-      if (key) sessionStorage.setItem('goseed.refresh.retry', key)
-      else sessionStorage.removeItem('goseed.refresh.retry')
+      if (key) sessionStorage.setItem('admin-api:auth:refresh-retry', key)
+      else sessionStorage.removeItem('admin-api:auth:refresh-retry')
     } catch {}
   }
   let refreshPromise: Promise<boolean> | null = null
@@ -90,7 +90,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
   function sync(onLogout: () => void) {
     if (typeof BroadcastChannel !== 'undefined')
-      channel = new BroadcastChannel('goseed-admin-session')
+      channel = new BroadcastChannel('admin-api:auth:session')
     if (channel)
       channel.onmessage = (event) => {
         if (event.data === 'permissions' || event.data === 'menus')
@@ -139,7 +139,7 @@ export const useAuthStore = defineStore('auth', () => {
         '/admin-api/v1/auth/refresh',
         {
           params: {
-            header: { ...csrf.header, 'X-GoSeed-Refresh-Key': retryKey },
+            header: { ...csrf.header, 'X-Refresh-Key': retryKey },
           },
         },
       )

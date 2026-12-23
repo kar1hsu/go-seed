@@ -31,7 +31,7 @@ func (m *BrowserOriginMiddleware) Handle(next http.HandlerFunc) http.HandlerFunc
 		w.Header().Set("Cache-Control", "no-store")
 		origin := r.Header.Get("Origin")
 		// A non-simple header is required even without Origin. No cross-origin CORS is enabled.
-		if r.Header.Get("X-GoSeed-CSRF") != "1" || r.Header.Get("Sec-Fetch-Site") == "cross-site" || (origin != "" && !m.origins[origin]) {
+		if r.Header.Get("X-CSRF") != "1" || r.Header.Get("Sec-Fetch-Site") == "cross-site" || (origin != "" && !m.origins[origin]) {
 			httpx.ErrorCtx(r.Context(), w, xerr.New(codes.PermissionDenied))
 			return
 		}

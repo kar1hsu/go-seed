@@ -44,7 +44,7 @@ async function submit() {
 <template>
   <div class="login-page">
     <header class="login-brand">
-      <img src="/seed.svg" alt="" /><strong>{{ project.name }}</strong
+      <img :src="project.logo" alt="" /><strong>{{ project.name }}</strong
       ><span>Admin</span>
     </header>
     <main class="login-content">

@@ -32,6 +32,7 @@ func TestHTTPMember(t *testing.T) {
 	app := "http://127.0.0.1:" + os.Getenv("APP_API_PORT")
 	admin := "http://127.0.0.1:" + os.Getenv("ADMIN_API_PORT")
 	client := &http.Client{Timeout: 8 * time.Second}
+	retryKey := ""
 	call := func(base, method, path string, body any, token, cookie string, csrf bool, want int) (response, *http.Response) {
 		t.Helper()
 		var reader io.Reader
@@ -52,8 +53,11 @@ func TestHTTPMember(t *testing.T) {
 		if cookie != "" {
 			req.Header.Set("Cookie", cookie)
 		}
+		if retryKey != "" && path == "/api/v1/auth/refresh" {
+			req.Header.Set("X-Refresh-Key", retryKey)
+		}
 		if csrf {
-			req.Header.Set("X-GoSeed-CSRF", "1")
+			req.Header.Set("X-CSRF", "1")
 		}
 		resp, err := client.Do(req)
 		if err != nil {
@@ -123,12 +127,23 @@ func TestHTTPMember(t *testing.T) {
 	auth, headers := call(app, "POST", "/api/v1/auth/login", loginInput, "", "", true, 200)
 	session := decode(auth)
 	token := session["accessToken"].(string)
-	cookie := cookieValue(headers, "goseed_mini_member_refresh")
+	namespace := os.Getenv("APP_NAMESPACE")
+	verifier, err := identity.NewVerifier(identity.Config{
+		Kind: "member", PublicKey: os.Getenv("MEMBER_TOKEN_PUBLIC_KEY"),
+		Issuer: namespace + "-member", Audience: namespace + "-app-api",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = verifier.Parse(token); err != nil || namespace == "" {
+		t.Fatal("unexpected member JWT namespace")
+	}
+	cookie := cookieValue(headers, "mini_member_refresh")
 	if bytes.Contains(auth.Data, []byte("refreshToken")) {
 		t.Fatal("refresh token exposed in JSON")
 	}
 	for _, c := range headers.Cookies() {
-		if c.Name == "goseed_mini_member_refresh" && c.Path != "/api/v1/auth" {
+		if c.Name == "mini_member_refresh" && c.Path != "/api/v1/auth" {
 			t.Fatal("wrong cookie path")
 		}
 	}
@@ -140,17 +155,28 @@ func TestHTTPMember(t *testing.T) {
 		t.Fatal("client supplied ID changed ownership")
 	}
 	call(app, "PATCH", "/api/v1/me", map[string]any{"nickname": "旧版本", "revision": profile["revision"]}, token, "", true, 409)
+	retryKey, err = identity.Random()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, first := call(app, "POST", "/api/v1/auth/refresh", nil, "", cookie, true, 200)
+	_, retry := call(app, "POST", "/api/v1/auth/refresh", nil, "", cookie, true, 200)
+	recovered := cookieValue(retry, "mini_member_refresh")
+	if recovered == cookie || recovered != cookieValue(first, "mini_member_refresh") {
+		t.Fatal("retry did not recover the first rotated member cookie")
+	}
+	cookie, retryKey = recovered, ""
 	rotated, rotatedHeaders := call(app, "POST", "/api/v1/auth/refresh", nil, "", cookie, true, 200)
 	newToken := decode(rotated)["accessToken"].(string)
-	newCookie := cookieValue(rotatedHeaders, "goseed_mini_member_refresh")
+	newCookie := cookieValue(rotatedHeaders, "mini_member_refresh")
 	call(app, "POST", "/api/v1/auth/refresh", nil, "", cookie, true, 401)
 	call(app, "GET", "/api/v1/me", nil, newToken, "", false, 401)
 	auth, headers = call(app, "POST", "/api/v1/auth/login", loginInput, "", "", true, 200)
 	token = decode(auth)["accessToken"].(string)
-	cookie = cookieValue(headers, "goseed_mini_member_refresh")
+	cookie = cookieValue(headers, "mini_member_refresh")
 	rootLogin, rootHeaders := call(admin, "POST", "/admin-api/v1/auth/login", map[string]string{"username": "admin", "password": os.Getenv("ADMIN_BOOTSTRAP_PASSWORD")}, "", "", true, 200)
 	rootToken := decode(rootLogin)["accessToken"].(string)
-	rootCookie := cookieValue(rootHeaders, "goseed_mini_refresh")
+	rootCookie := cookieValue(rootHeaders, "mini_admin_refresh")
 	defer call(admin, "POST", "/admin-api/v1/auth/logout", nil, "", rootCookie, true, 200)
 	call(app, "GET", "/api/v1/me", nil, rootToken, "", false, 401)
 	call(app, "POST", "/api/v1/auth/refresh", nil, "", rootCookie, true, 401)
@@ -173,7 +199,7 @@ func TestHTTPMember(t *testing.T) {
 	call(app, "GET", "/api/v1/me", nil, token, "", false, 401)
 	auth, headers = call(app, "POST", "/api/v1/auth/login", loginInput, "", "", true, 200)
 	token = decode(auth)["accessToken"].(string)
-	cookie = cookieValue(headers, "goseed_mini_member_refresh")
+	cookie = cookieValue(headers, "mini_member_refresh")
 	call(app, "POST", "/api/v1/me/password", map[string]string{"currentPassword": password, "newPassword": "member-http-password-two"}, token, "", true, 200)
 	call(app, "GET", "/api/v1/me", nil, token, "", false, 401)
 	call(app, "POST", "/api/v1/auth/refresh", nil, "", cookie, true, 401)
@@ -181,7 +207,7 @@ func TestHTTPMember(t *testing.T) {
 	loginInput["password"] = "member-http-password-two"
 	auth, headers = call(app, "POST", "/api/v1/auth/login", loginInput, "", "", true, 200)
 	token = decode(auth)["accessToken"].(string)
-	cookie = cookieValue(headers, "goseed_mini_member_refresh")
+	cookie = cookieValue(headers, "mini_member_refresh")
 	call(app, "POST", "/api/v1/auth/logout", nil, "", cookie, true, 200)
 	call(app, "GET", "/api/v1/me", nil, token, "", false, 401)
 	// A live administrator with no member grants must be rejected at the domain boundary.

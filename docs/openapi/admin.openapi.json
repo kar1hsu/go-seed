@@ -38,7 +38,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "Host-only goseed_mini_refresh cookie; HttpOnly; SameSite=Strict; Path=/admin-api/v1/auth; Secure over HTTPS."
+                "description": "Host-only mini_admin_refresh cookie; HttpOnly; SameSite=Strict; Path=/admin-api/v1/auth; Secure over HTTPS."
               }
             }
           },
@@ -76,7 +76,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -146,7 +146,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -282,7 +282,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -304,7 +304,7 @@
         "operationId": "authRefresh",
         "parameters": [
           {
-            "name": "X-GoSeed-Refresh-Key",
+            "name": "X-Refresh-Key",
             "in": "header",
             "schema": {
               "type": "string"
@@ -312,7 +312,7 @@
           },
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -338,7 +338,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "Host-only goseed_mini_refresh cookie; HttpOnly; SameSite=Strict; Path=/admin-api/v1/auth; Secure over HTTPS."
+                "description": "Host-only mini_admin_refresh cookie; HttpOnly; SameSite=Strict; Path=/admin-api/v1/auth; Secure over HTTPS."
               }
             }
           },
@@ -571,7 +571,7 @@
           },
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -814,7 +814,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -845,7 +845,7 @@
           },
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -934,7 +934,7 @@
           },
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -1377,7 +1377,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -1473,7 +1473,7 @@
           },
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -1568,7 +1568,7 @@
           },
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -1788,7 +1788,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -1816,7 +1816,7 @@
           },
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -1955,7 +1955,7 @@
           },
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -2151,7 +2151,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -2444,7 +2444,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -2483,7 +2483,7 @@
           },
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -2560,7 +2560,7 @@
           },
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -2649,7 +2649,7 @@
           },
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -2892,7 +2892,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -2923,7 +2923,7 @@
           },
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -3018,7 +3018,7 @@
           },
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -3240,7 +3240,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -3268,7 +3268,7 @@
           },
           {
             "in": "header",
-            "name": "X-GoSeed-CSRF",
+            "name": "X-CSRF",
             "required": true,
             "schema": {
               "type": "string",
@@ -4913,6 +4913,9 @@
           "revision": {
             "type": "string"
           },
+          "rule": {
+            "$ref": "#/components/schemas/SettingRule"
+          },
           "type": {
             "type": "string"
           },
@@ -4943,6 +4946,25 @@
             "type": "string"
           },
           "traceId": {
+            "type": "string"
+          }
+        }
+      },
+      "SettingRule": {
+        "type": "object",
+        "required": [
+          "min",
+          "max",
+          "permission"
+        ],
+        "properties": {
+          "max": {
+            "type": "integer"
+          },
+          "min": {
+            "type": "integer"
+          },
+          "permission": {
             "type": "string"
           }
         }
@@ -5235,7 +5257,7 @@
       "AdminRefresh": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "goseed_mini_refresh"
+        "name": "mini_admin_refresh"
       }
     }
   }

@@ -3,6 +3,8 @@ package svc
 import (
 	"context"
 	"errors"
+	"strconv"
+
 	"github.com/kar1hsu/go-seed/pkg/authlimit"
 	"github.com/kar1hsu/go-seed/pkg/dbx"
 	"github.com/kar1hsu/go-seed/pkg/identity"
@@ -18,7 +20,6 @@ import (
 	"github.com/zeromicro/go-zero/zrpc"
 	"google.golang.org/grpc/codes"
 	"gorm.io/gorm"
-	"strconv"
 )
 
 type ServiceContext struct {
@@ -80,27 +81,46 @@ func NewServiceContext(c config.Config) (*ServiceContext, error) {
 		cleanup()
 		return nil, err
 	}
-	limiter := authlimit.New(cache, "goseed:"+c.Mode+":member:auth:", c.LoginPerMinute, c.RegisterPerMinute)
+	system := systemclient.NewSystem(client)
+	limiter := authlimit.NewDynamic(cache, c.Tokens.Issuer+":"+c.Mode+":auth:", func(ctx context.Context) (int, int, error) {
+		return memberRates(ctx, system)
+	})
 	auth, err := account.New(repository.NewAuth(db), tokens, c.RefreshTTL, limiter.Allow)
 	if err != nil {
 		cleanup()
 		return nil, err
 	}
-	system := systemclient.NewSystem(client)
 	return &ServiceContext{Config: c, DB: db, Cache: cache, Account: auth, Management: management.New(repository.NewAuth(db), accessChecker{system}), System: system, client: client}, nil
 }
+func memberRates(ctx context.Context, system systemclient.System) (int, int, error) {
+	limits, err := system.GetMemberRateLimits(ctx, &systempb.GetMemberRateLimitsRequest{})
+	if err != nil {
+		return 0, 0, err
+	}
+	login, register := limits.GetLoginPerMinute(), limits.GetRegisterPerMinute()
+	if login < 1 || login > 10000 || register < 1 || register > 10000 {
+		return 0, 0, errors.New("invalid member rate limits")
+	}
+	return int(login), int(register), nil
+}
+
 func (s *ServiceContext) Ready(ctx context.Context) error {
 	pool, err := s.DB.DB()
 	if err != nil {
 		return err
 	}
-	if err = pool.PingContext(ctx); err != nil {
+	// An empty, migrated member database is ready before its first registration.
+	var hasMembers bool
+	if err = pool.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM users)").Scan(&hasMembers); err != nil {
 		return err
 	}
 	if !s.Cache.PingCtx(ctx) {
 		return errors.New("member redis unavailable")
 	}
-	_, err = s.System.CheckReady(ctx, &systempb.CheckReadyRequest{})
+	if _, err = s.System.CheckReady(ctx, &systempb.CheckReadyRequest{}); err != nil {
+		return err
+	}
+	_, _, err = memberRates(ctx, s.System)
 	return err
 }
 func (s *ServiceContext) Close() error {

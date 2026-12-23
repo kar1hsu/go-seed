@@ -52,6 +52,8 @@ type (
 	GetAuditLogRequest              = pb.GetAuditLogRequest
 	GetAuditLogResponse             = pb.GetAuditLogResponse
 	GetDictionaryRequest            = pb.GetDictionaryRequest
+	GetMemberRateLimitsRequest      = pb.GetMemberRateLimitsRequest
+	GetMemberRateLimitsResponse     = pb.GetMemberRateLimitsResponse
 	GetMenuTreeRequest              = pb.GetMenuTreeRequest
 	GrantRoleRequest                = pb.GrantRoleRequest
 	ListAdministratorsResponse      = pb.ListAdministratorsResponse
@@ -74,6 +76,7 @@ type (
 	RoleResponse                    = pb.RoleResponse
 	SettingRecord                   = pb.SettingRecord
 	SettingResponse                 = pb.SettingResponse
+	SettingRule                     = pb.SettingRule
 	TaskRecord                      = pb.TaskRecord
 	TaskResponse                    = pb.TaskResponse
 	TasksResponse                   = pb.TasksResponse
@@ -85,6 +88,8 @@ type (
 	System interface {
 		GetMenuTree(ctx context.Context, in *GetMenuTreeRequest, opts ...grpc.CallOption) (*MenuTree, error)
 		SaveMenuTree(ctx context.Context, in *MenuTree, opts ...grpc.CallOption) (*MenuTree, error)
+		// Restricted to member-rpc. Only IP quotas are exposed, never arbitrary settings.
+		GetMemberRateLimits(ctx context.Context, in *GetMemberRateLimitsRequest, opts ...grpc.CallOption) (*GetMemberRateLimitsResponse, error)
 		CheckAccess(ctx context.Context, in *CheckAccessRequest, opts ...grpc.CallOption) (*CheckAccessResponse, error)
 		ListFiles(ctx context.Context, in *ListFilesTasksRequest, opts ...grpc.CallOption) (*FilesResponse, error)
 		CreateFile(ctx context.Context, in *CreateFileRequest, opts ...grpc.CallOption) (*FileResponse, error)
@@ -146,6 +151,12 @@ func (m *defaultSystem) GetMenuTree(ctx context.Context, in *GetMenuTreeRequest,
 func (m *defaultSystem) SaveMenuTree(ctx context.Context, in *MenuTree, opts ...grpc.CallOption) (*MenuTree, error) {
 	client := pb.NewSystemClient(m.cli.Conn())
 	return client.SaveMenuTree(ctx, in, opts...)
+}
+
+// Restricted to member-rpc. Only IP quotas are exposed, never arbitrary settings.
+func (m *defaultSystem) GetMemberRateLimits(ctx context.Context, in *GetMemberRateLimitsRequest, opts ...grpc.CallOption) (*GetMemberRateLimitsResponse, error) {
+	client := pb.NewSystemClient(m.cli.Conn())
+	return client.GetMemberRateLimits(ctx, in, opts...)
 }
 
 func (m *defaultSystem) CheckAccess(ctx context.Context, in *CheckAccessRequest, opts ...grpc.CallOption) (*CheckAccessResponse, error) {

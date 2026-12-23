@@ -4,7 +4,7 @@
 
 ## 入口与 RPC
 
-生产进程设置 `GOSEED_MODE=pro`。本地 `.env.mini` 和 Compose 默认为 `dev`。pro 使用 go-zero 生产降载配置，system-rpc 不注册 reflection。公开健康接口仍仅暴露存活/就绪状态。业务 RPC 继续逐方法验证服务凭证和用户身份。
+生产进程设置 `ENV_MODE=pro`。本地 `.env.mini` 和 Compose 默认为 `dev`。pro 使用 go-zero 生产降载配置，system-rpc 不注册 reflection。公开健康接口仍仅暴露存活/就绪状态。业务 RPC 继续逐方法验证服务凭证和用户身份。
 
 两个 API 在 pro 启动时强制要求对应 `ADMIN_COOKIE_SECURE=true` / `MEMBER_COOKIE_SECURE=true`，允许来源必须是完整 HTTPS Origin。HTTP 由外层可信 HTTPS 网关终止 TLS。网关到 API 应置于受控网络。禁止把任意私网网段整体当作可信代理。`TRUSTED_PROXY_CIDRS` 只填写真实直接代理的 IP/CIDR。解析从右向左越过已信任跳点，遇到首个不信任地址即停止。
 
@@ -22,7 +22,7 @@ TLS 最低 1.2，客户端验证 CA 与主机名，不提供跳过验证选项�
 示例配置（路径为容器内路径，证书由部署系统提供）：
 
 ```dotenv
-GOSEED_MODE=pro
+ENV_MODE=pro
 ADMIN_COOKIE_SECURE=true
 MEMBER_COOKIE_SECURE=true
 ADMIN_ALLOWED_ORIGINS=https://admin.example.com
@@ -38,15 +38,17 @@ MEMBER_RPC_TLS_KEY=/run/secrets/member.key
 
 Compose 的 gateway 使用独立 ingress 网络 `172.30.87.0/28`、固定地址 `172.30.87.2`（动态地址池限定为 `172.30.87.8/29`，避免 API 抢占 gateway 地址），API 只信任这个地址。部署网段冲突时同时调整网络和 API 信任配置。gateway 不与数据库共享网络。直接暴露 API 端口仍只绑定回环地址。
 
+`admin-web` 仅加入独立的内部网络，只读挂载前端版本目录，不开放宿主机端口。参见[前端发布与回滚](deployment.md#仅发布后台页面)和[生产发版流程](deployment.md#生产发版流程)。
+
 Nginx 参考配置包含 CSP、nosniff、Referrer-Policy 和禁止被嵌入的响应头。Element Plus 运行时样式需要 `style-src 'unsafe-inline'`。脚本仍限定同源。仅在真实 HTTPS 入口添加 `Strict-Transport-Security`，例如 `max-age=31536000`。本地 HTTP 示例不发送 HSTS。多级代理应在边缘覆盖不可信的转发头，并明确每一跳的信任关系。
 
-首次 `make init` 为 MySQL system/root/member 账号、认证与 RPC 生成随机凭证。保留已有 `.env.mini`，不会自动更换正在使用的数据库密码。worker 不需要管理员 JWT 密钥。生产使用独立密码/服务密钥、数据库最小权限、受控 Redis 与私有对象存储。
+生产环境必须替换本地的 `admin / admin`、`root / root` 并设置独立 `APP_NAMESPACE`。先配置 `ADMIN_BOOTSTRAP_PASSWORD` 和 `MYSQL_ROOT_PASSWORD`。首次 `make init` 为两个 MySQL 业务账号、认证与 RPC 生成随机凭证。保留已有 `.env.mini`，不会自动更换正在使用的数据库密码。worker 不需要管理员 JWT 密钥。生产使用独立密码/服务密钥、数据库最小权限、受控 Redis 与私有对象存储。
 
 ## 数据与迁移
 
-部署任务使用本版新镜像依次执行 [system](../../services/system/migrations/) 和 [member](../../services/member/migrations/) 的待应用迁移。字典引用依赖 system `00012`。本版 system 迁移没有 `00010` 与 `00011`，不要从原版补拷。权限声明有变化时同步目录，普通角色另行授权。迁移进程使用独立连接，取消 2 秒读超时，由 10 分钟命令上下文限定 DDL。不自动回滚/截断审计历史。SQL 的 Down 仅用于可容纳原有列宽的数据，生产回滚前须检查 64 字符以上的审计名称。
+部署任务使用本版新镜像依次执行 [system](../../services/system/migrations/) 和 [member](../../services/member/migrations/) 的待应用迁移。字典引用依赖 system `00012`，内置限额与保留期依赖 `00013`。本版 system 迁移没有 `00010` 与 `00011`，不要从原版补拷。权限声明有变化时同步目录，普通角色另行授权。迁移进程使用独立连接，取消 2 秒读超时，由 10 分钟命令上下文限定 DDL。不自动回滚/截断审计历史。SQL 的 Down 仅用于可容纳原有列宽的数据，生产回滚前须检查 64 字符以上的审计名称。
 
-`AUDIT_RETENTION_DAYS=0` 保留所有历史。设置非零值前先制定归档策略。系统不会替运维选择保留期。迁移、部署、备份和证书管理仍由发布流程负责。
+[系统配置](system-settings.md#内置配置)中的 `audit.retention_days` 默认为 0，保留所有历史。设置非零值前先制定归档策略。系统不会替运维选择保留期。迁移、部署、备份和证书管理仍由发布流程负责。
 
 ## 服务时区
 

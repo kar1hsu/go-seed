@@ -1,10 +1,12 @@
 # 管理后台
 
-Vue 3、TypeScript、Vite、Pinia、Vue Router 和 Element Plus。使用 [Compose 网关](http://127.0.0.1:8188) 或 [Vite](http://127.0.0.1:5273) 访问，登录方式见[快速启动](../../README.md#快速启动)。
+Vue 3、TypeScript、Vite、Pinia、Vue Router 和 Element Plus。使用 [Compose 网关](http://127.0.0.1:8188/admin/) 或 [Vite](http://127.0.0.1:5273/admin/) 访问，登录方式见[快速启动](../../README.md#快速启动)。只改页面时执行 `make web-publish`，按[前端发布与回滚](../../docs/framework/deployment.md#仅发布后台页面)检查结果。
 
 [project.ts](src/app/project.ts) 中的 `name` 控制登录页、侧栏、浏览器标题、工作台和关于页的名称，`repository` 控制仓库链接。版本和依赖从 [package.json](package.json) 读取。替换站点图标与 Logo 时更新 [seed.svg](public/seed.svg)。
 
 ## 页面与功能
+
+路由相对于 `ADMIN_WEB_PATH`。默认登录页为 `/admin/login`，接口始终使用 `/admin-api/` 和 `/api/`。`make dev`、`make build` 和容器构建会读取配置。单独运行 pnpm 时可显式传入 `ADMIN_WEB_PATH=/ops/console`。
 
 | 路由 | 页面与行为 |
 | --- | --- |

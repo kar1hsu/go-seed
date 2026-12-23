@@ -29,7 +29,10 @@ func main() {
 	if flag.NArg() != 1 || (flag.Arg(0) != "migrate" && flag.Arg(0) != "bootstrap" && flag.Arg(0) != "disable" && flag.Arg(0) != "sync-resources") {
 		log.Fatal("usage: system [-f config] [-username admin] [-name display] migrate|bootstrap|disable|sync-resources")
 	}
-	var c struct{ MySQL dbx.MySQLConfig }
+	var c struct {
+		Mode  string `json:",optional"`
+		MySQL dbx.MySQLConfig
+	}
 	conf.MustLoad(*configFile, &c, conf.UseEnv())
 	open := dbx.OpenMySQL
 	if flag.Arg(0) == "migrate" {
@@ -72,9 +75,9 @@ func main() {
 		fmt.Printf("Administrator %s disabled; sessions revoked.\n", *username)
 		return
 	}
-	created, err := service.Bootstrap(ctx, *username, os.Getenv("ADMIN_BOOTSTRAP_PASSWORD"), *displayName)
+	created, err := service.BootstrapForMode(ctx, *username, os.Getenv("ADMIN_BOOTSTRAP_PASSWORD"), *displayName, c.Mode)
 	if err != nil {
-		log.Fatal("bootstrap failed: check database and username/password requirements (12–72 password bytes)")
+		log.Fatal("bootstrap failed: check database and username/password requirements (12–72 bytes, admin/admin only for dev)")
 	}
 	if err = manager.SyncResources(ctx); err != nil {
 		log.Fatal(err)

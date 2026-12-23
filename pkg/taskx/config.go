@@ -11,11 +11,11 @@ type Config struct {
 	Addr     string
 	Password string `json:",optional"`
 	DB       int    `json:",default=1"`
-	Name     string `json:",default=goseed_dev_system"`
+	Name     string
 }
 
 func (c Config) Validate() error {
-	if c.Addr == "" || c.DB < 0 || !regexp.MustCompile(`^goseed_[a-z0-9_]+_system$`).MatchString(c.Name) {
+	if c.Addr == "" || c.DB < 0 || !regexp.MustCompile(`^[a-z][a-z0-9_-]{0,106}_system$`).MatchString(c.Name) {
 		return fmt.Errorf("invalid queue configuration")
 	}
 	return nil
