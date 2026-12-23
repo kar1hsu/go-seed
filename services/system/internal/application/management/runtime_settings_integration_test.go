@@ -57,6 +57,57 @@ func TestRuntimeSettingsMigrationOnce(t *testing.T) {
 	}
 }
 
+func TestUnderscoreCodeUpgrade(t *testing.T) {
+	f := setup(t)
+	db, err := f.db.DB()
+	require(t, err)
+	exec := func(query string, args ...any) {
+		t.Helper()
+		require(t, f.db.Exec(query, args...).Error)
+	}
+	// Recreate version 17 in this test's private schema, with a referenced
+	// dictionary, a business key and a customized built-in setting.
+	exec("DELETE FROM goose_db_version WHERE version_id = 18")
+	exec("UPDATE settings SET code='member.login_per_minute', value='37' WHERE code=?", model.MemberLoginRate)
+	exec("INSERT INTO dictionaries(code, name, created_at, updated_at) VALUES ('order.status', '订单状态', NOW(), NOW()), ('order_status', '冲突', NOW(), NOW())")
+	exec("INSERT INTO dictionary_items(dictionary_id, value, label, sort, enabled) SELECT id, 'ok.v1', '已确认', 0, TRUE FROM dictionaries WHERE code='order.status'")
+	exec("INSERT INTO settings(code, name, type, value, dictionary_code, created_at, updated_at) VALUES ('order.default_status', '默认状态', 'dictionary', 'ok.v1', 'order.status', NOW(), NOW())")
+	var before model.Setting
+	require(t, f.db.First(&before, "code = ?", "order.default_status").Error)
+	var dict model.Dictionary
+	require(t, f.db.First(&dict, "code = ?", "order.status").Error)
+	if err := migrations.Up(ctx, db); err == nil {
+		t.Fatal("dictionary collision should roll back the whole migration")
+	}
+	var current model.Setting
+	require(t, f.db.First(&current, before.ID).Error)
+	if current.Code != before.Code || current.DictionaryCode == nil || *current.DictionaryCode != "order.status" {
+		t.Fatal("failed upgrade changed a key or its dictionary reference")
+	}
+	exec("DELETE FROM dictionaries WHERE code='order_status'")
+	exec("INSERT INTO settings(code, name, type, value, created_at, updated_at) VALUES ('order_default_status', '冲突', 'text', 'keep', NOW(), NOW())")
+	if err := migrations.Up(ctx, db); err == nil {
+		t.Fatal("setting collision should stop the migration")
+	}
+	exec("DELETE FROM settings WHERE code='order_default_status' AND value='keep'")
+	require(t, migrations.Up(ctx, db))
+	require(t, migrations.Up(ctx, db))
+	require(t, f.db.First(&current, before.ID).Error)
+	if current.Code != "order_default_status" || current.DictionaryCode == nil || *current.DictionaryCode != "order_status" || current.Value != "ok.v1" || !current.UpdatedAt.Equal(before.UpdatedAt) {
+		t.Fatal("upgrade did not preserve the original setting and its binding")
+	}
+	detail, err := f.a.GetDictionary(ctx, f.root, dict.ID)
+	require(t, err)
+	if detail.Record.Code != "order_status" || len(detail.Items) != 1 || detail.Items[0].Value != current.Value {
+		t.Fatal("dictionary ID or item changed")
+	}
+	login, _, err := f.b.MemberRateLimits(ctx)
+	require(t, err)
+	if login != 37 {
+		t.Fatal("upgrade overwrote a customized rate")
+	}
+}
+
 func TestRuntimeSettingsProtectionAndLiveRead(t *testing.T) {
 	f := setup(t)
 	id, editor := f.user(t, "runtime_editor")

@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import PageHeader from '../../../components/PageHeader.vue'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElButton, ElInput } from 'element-plus'
 import { useAuthStore, authMessage } from '../store'
+import { passwordHint, validPassword } from '../password'
 import { APIError } from '../../../lib/http'
 const auth = useAuthStore()
 const router = useRouter()
@@ -14,13 +16,12 @@ const loading = ref(false)
 async function submit() {
   if (loading.value) return
   error.value = ''
-  const length = new TextEncoder().encode(password.value).length
   if (!current.value) {
     error.value = '请输入当前密码'
     return
   }
-  if (length < 12 || length > 72) {
-    error.value = '新密码至少需要 12 位，且不能超过 72 字节'
+  if (!validPassword(password.value)) {
+    error.value = '新密码' + passwordHint
     return
   }
   if (password.value !== confirm.value) {
@@ -48,12 +49,7 @@ async function submit() {
 }
 </script>
 <template>
-  <div class="page-heading">
-    <div>
-      <h1>账户安全</h1>
-      <p>管理当前账号的登录密码。</p>
-    </div>
-  </div>
+  <PageHeader title="账户安全" description="管理当前账号的登录密码。" />
   <section class="panel">
     <div class="panel-heading"><h2>修改密码</h2></div>
     <div class="panel-body">
@@ -78,7 +74,7 @@ async function submit() {
           type="password"
           show-password
           autocomplete="new-password"
-          placeholder="至少 12 位"
+          :placeholder="passwordHint"
           :disabled="loading"
         />
         <label for="confirm-password">确认新密码</label

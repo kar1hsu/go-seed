@@ -1,9 +1,15 @@
 <script setup lang="ts">
+import ActionColumn, {
+  type RowAction,
+} from '../../../components/ActionColumn.vue'
+import PageHeader from '../../../components/PageHeader.vue'
+import AdminDialog from '../../../components/AdminDialog.vue'
+import ListPanel from '../../../components/ListPanel.vue'
+import StatusIndicator from '../../../components/StatusIndicator.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
   ElButton,
-  ElDialog,
   ElForm,
   ElFormItem,
   ElInput,
@@ -14,17 +20,16 @@ import {
   ElMessageBox,
   ElTable,
   ElTableColumn,
-  ElPagination,
   ElTag,
   ElRadioGroup,
   ElRadio,
 } from 'element-plus'
-import { Plus, RefreshRight } from '@element-plus/icons-vue'
+import { Plus } from '@element-plus/icons-vue'
 import { authMessage, useAuthStore } from '../../auth/store'
 import { APIError } from '../../../lib/http'
 import { createRunRequests, scheduleTime } from './plan'
-import ListFilters from '../components/ListFilters.vue'
-import { useList } from '../use-list'
+import ListFilters from '../../../components/ListFilters.vue'
+import { useList } from '../../../composables/use-list'
 import { stateLabel } from '../files/api'
 import { schedules, type Schedule, type Kind } from './api'
 
@@ -198,14 +203,38 @@ watch(
       dialog.value = false
   },
 )
+
+function rowActions(row: Schedule) {
+  const options: RowAction[] = []
+  if (auth.has('system.schedule.update')) {
+    options.push({ title: '编辑', run: () => open(row) })
+    options.push({
+      title: row.enabled ? '停用' : '启用',
+      run: () => act(row, 'toggle'),
+    })
+  }
+  if (auth.has('system.schedule.run'))
+    options.push({
+      title: '立即执行',
+      disabled: !row.enabled,
+      run: () => act(row, 'run'),
+    })
+  if (!row.builtin && auth.has('system.schedule.delete'))
+    options.push({
+      title: '删除',
+      danger: true,
+      reason: row.enabled ? '请先停用计划' : undefined,
+      run: () => act(row, 'delete'),
+    })
+  return options
+}
 </script>
 <template>
-  <div class="page-heading">
-    <div>
-      <h1>定时任务</h1>
-      <p>管理自动执行计划，按服务时区 {{ timezone }} 调度。</p>
-    </div>
-  </div>
+  <PageHeader title="定时任务"
+    ><template #description
+      >管理自动执行计划，按服务时区 {{ timezone }} 调度。</template
+    ></PageHeader
+  >
   <ListFilters
     :filters="filters"
     placeholder="计划名称 / 任务类型编码"
@@ -214,151 +243,95 @@ watch(
     @reset="reset"
   />
   <div v-if="error" class="error-notice" role="alert">{{ error }}</div>
-  <section class="panel">
-    <div class="panel-heading">
-      <h2>
-        执行计划 <span class="count-label">{{ total }}</span>
-      </h2>
-      <div class="table-tools">
-        <ElButton
-          v-if="auth.has('system.schedule.create')"
-          :disabled="!kinds.length || busy"
-          type="primary"
-          :icon="Plus"
-          @click="open()"
-          >新增计划</ElButton
+  <ListPanel
+    title="执行计划"
+    :total="total"
+    :loading="loading"
+    v-model:page="query.page"
+    v-model:page-size="query.pageSize"
+    @refresh="load"
+    refresh-label="刷新计划列表"
+    @change="load"
+  >
+    <template #tools
+      ><ElButton
+        v-if="auth.has('system.schedule.create')"
+        :disabled="!kinds.length || busy"
+        type="primary"
+        :icon="Plus"
+        @click="open()"
+        >新增计划</ElButton
+      ></template
+    >
+    <ElTable
+      :data="items"
+      row-key="id"
+      :empty-text="loading ? '加载中…' : '暂无计划'"
+    >
+      <ElTableColumn label="计划名称" min-width="212">
+        <template #default="{ row }"
+          ><div class="role-cell">
+            <strong
+              >{{ row.name }}
+              <ElTag v-if="row.builtin" type="info" effect="plain" size="small"
+                >内置</ElTag
+              ></strong
+            ><small>{{ kindName(row.kind) }}</small>
+          </div></template
         >
-        <ElButton
-          :icon="RefreshRight"
-          :loading="loading"
-          aria-label="刷新计划列表"
-          @click="load"
-        />
-      </div>
-    </div>
-    <div class="panel-table management-table" :aria-busy="loading">
-      <ElTable
-        :data="items"
-        row-key="id"
-        :empty-text="loading ? '加载中…' : '暂无计划'"
+      </ElTableColumn>
+      <ElTableColumn label="Cron 表达式" min-width="146">
+        <template #default="{ row }"
+          ><div class="role-cell">
+            <code>{{ row.cron }}</code
+            ><small>{{
+              row.misfire === 'once' ? '错过后补跑一次' : '错过后跳过'
+            }}</small>
+          </div></template
+        >
+      </ElTableColumn>
+      <ElTableColumn label="下次执行" min-width="178">
+        <template #default="{ row }">
+          <div v-if="row.lastError" class="role-cell">
+            <span class="schedule-error">{{ row.lastError }}</span>
+            <small v-if="row.retryAfter">
+              {{ scheduleTime(row.retryAfter, timezone) }} 重试
+            </small>
+          </div>
+          <span v-else>{{ scheduleTime(row.nextRunAt, timezone) }}</span>
+        </template>
+      </ElTableColumn>
+      <ElTableColumn label="最近任务" min-width="132"
+        ><template #default="{ row }">
+          <RouterLink
+            class="action-link"
+            v-if="row.lastTaskId && auth.has('system.task.read')"
+            :to="{ path: '/system/tasks', query: { taskId: row.lastTaskId } }"
+            >#{{ row.lastTaskId }}
+            {{ stateLabel(row.lastStatus, 'task') }}</RouterLink
+          >
+          <span v-else>{{ stateLabel(row.lastStatus, 'task') || '—' }}</span>
+        </template></ElTableColumn
       >
-        <ElTableColumn label="计划名称" min-width="212">
-          <template #default="{ row }"
-            ><div class="role-cell">
-              <strong
-                >{{ row.name }}
-                <ElTag
-                  v-if="row.builtin"
-                  type="info"
-                  effect="plain"
-                  size="small"
-                  >内置</ElTag
-                ></strong
-              ><small>{{ kindName(row.kind) }}</small>
-            </div></template
-          >
-        </ElTableColumn>
-        <ElTableColumn label="Cron 表达式" min-width="146">
-          <template #default="{ row }"
-            ><div class="role-cell">
-              <code>{{ row.cron }}</code
-              ><small>{{
-                row.misfire === 'once' ? '错过后补跑一次' : '错过后跳过'
-              }}</small>
-            </div></template
-          >
-        </ElTableColumn>
-        <ElTableColumn label="下次执行" min-width="178">
-          <template #default="{ row }">
-            <div v-if="row.lastError" class="role-cell">
-              <span class="schedule-error">{{ row.lastError }}</span>
-              <small v-if="row.retryAfter">
-                {{ scheduleTime(row.retryAfter, timezone) }} 重试
-              </small>
-            </div>
-            <span v-else>{{ scheduleTime(row.nextRunAt, timezone) }}</span>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="最近任务" min-width="132"
-          ><template #default="{ row }">
-            <RouterLink
-              class="task-link"
-              v-if="row.lastTaskId && auth.has('system.task.read')"
-              :to="{ path: '/system/tasks', query: { taskId: row.lastTaskId } }"
-              >#{{ row.lastTaskId }}
-              {{ stateLabel(row.lastStatus, 'task') }}</RouterLink
-            >
-            <span v-else>{{ stateLabel(row.lastStatus, 'task') || '—' }}</span>
-          </template></ElTableColumn
-        >
-        <ElTableColumn label="状态" width="88"
-          ><template #default="{ row }"
-            ><span class="status-dot" :class="{ enabled: row.enabled }"></span
-            >{{ row.enabled ? '启用' : '停用' }}</template
-          ></ElTableColumn
-        >
-        <ElTableColumn v-if="actions" label="操作" fixed="right" width="236"
-          ><template #default="{ row }">
-            <ElButton
-              v-if="auth.has('system.schedule.update')"
-              :disabled="busy"
-              type="primary"
-              link
-              @click="open(row as Schedule)"
-              >编辑</ElButton
-            >
-            <ElButton
-              v-if="auth.has('system.schedule.update')"
-              :disabled="busy"
-              type="primary"
-              link
-              @click="act(row as Schedule, 'toggle')"
-              >{{ row.enabled ? '停用' : '启用' }}</ElButton
-            >
-            <ElButton
-              v-if="auth.has('system.schedule.run')"
-              :disabled="busy || !row.enabled"
-              type="primary"
-              link
-              @click="act(row as Schedule, 'run')"
-              >立即执行</ElButton
-            >
-            <ElButton
-              v-if="!row.builtin && auth.has('system.schedule.delete')"
-              :disabled="busy || row.enabled"
-              :title="row.enabled ? '请先停用计划' : '删除计划'"
-              type="danger"
-              link
-              @click="act(row as Schedule, 'delete')"
-              >删除</ElButton
-            >
-          </template></ElTableColumn
-        >
-      </ElTable>
-    </div>
-    <div class="table-pagination">
-      <span>共 {{ total }} 条</span
-      ><ElPagination
-        v-model:current-page="query.page"
-        v-model:page-size="query.pageSize"
-        :page-sizes="[10, 20, 50]"
-        :total="total"
-        layout="sizes, prev, pager, next"
-        @change="load"
+      <ElTableColumn label="状态" width="88"
+        ><template #default="{ row }"
+          ><StatusIndicator :enabled="row.enabled" /></template
+      ></ElTableColumn>
+      <ActionColumn
+        v-if="actions"
+        :busy="busy"
+        :width="236"
+        :label="(row) => row.name"
+        :actions="rowActions"
       />
-    </div>
-  </section>
-  <ElDialog
-    class="admin-dialog"
-    align-center
-    append-to-body
+    </ElTable>
+  </ListPanel>
+  <AdminDialog
     v-model="dialog"
     :title="selected ? '编辑计划' : '新增计划'"
     width="510px"
     :close-on-click-modal="false"
-    :close-on-press-escape="!busy"
-    :show-close="!busy"
-    destroy-on-close
+    :busy="busy"
   >
     <ElForm label-position="top" :disabled="busy" @submit.prevent="save">
       <ElFormItem label="计划名称" required
@@ -414,18 +387,11 @@ watch(
         >保存</ElButton
       ></template
     >
-  </ElDialog>
+  </AdminDialog>
 </template>
 <style scoped>
 .schedule-error {
   color: var(--el-color-danger);
-}
-.task-link {
-  color: var(--el-color-primary);
-  text-decoration: none;
-}
-.task-link:hover {
-  text-decoration: underline;
 }
 .help {
   font-size: 12px;

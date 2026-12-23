@@ -1,15 +1,13 @@
 import type { FormRules } from 'element-plus'
 import type { Setting } from './api'
+
 export const resourceRules: FormRules = {
-  code: [
-    {
-      required: true,
-      max: 64,
-      pattern: /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/,
-      message: '最长 64 位小写标识，支持字母、数字、下划线及点分段',
-      trigger: 'blur',
-    },
-  ],
+  code: {
+    required: true,
+    pattern: /^[a-z][a-z0-9_]{0,63}$/,
+    message: '小写字母开头，仅限小写字母、数字和下划线，最多 64 位',
+    trigger: 'blur',
+  },
   name: [
     {
       required: true,
@@ -21,12 +19,14 @@ export const resourceRules: FormRules = {
   ],
   description: [{ max: 256, message: '说明最多 256 字', trigger: 'blur' }],
 }
+
+export const auditRetentionCode = 'audit_retention_days'
 export function shortensRetention(
   row: Pick<Setting, 'code' | 'value'>,
   next: string,
 ) {
   return (
-    row.code === 'audit.retention_days' &&
+    row.code === auditRetentionCode &&
     Number(next) > 0 &&
     (row.value === '0' || Number(next) < Number(row.value))
   )

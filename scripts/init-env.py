@@ -46,9 +46,12 @@ def initialize(root=ROOT):
     app_namespace(existing.get('APP_NAMESPACE', defaults['APP_NAMESPACE']))
     admin_web_path(existing.get('ADMIN_WEB_PATH', defaults['ADMIN_WEB_PATH']))
     if existing.get('ENV_MODE', defaults['ENV_MODE']) != 'dev':
-        for key, development in (('ADMIN_BOOTSTRAP_PASSWORD', 'admin'), ('MYSQL_ROOT_PASSWORD', 'root')):
-            if not existing.get(key) or existing[key] == development:
+        for key in ('ADMIN_BOOTSTRAP_PASSWORD', 'MYSQL_ROOT_PASSWORD'):
+            if not existing.get(key) or existing[key] == defaults[key]:
                 raise SystemExit(f'Set a private {key} outside development before running make init.')
+    password = existing.get('ADMIN_BOOTSTRAP_PASSWORD') or defaults['ADMIN_BOOTSTRAP_PASSWORD']
+    if len(password) < 8 or len(password.encode('utf-8')) > 72 or '\0' in password:
+        raise SystemExit('ADMIN_BOOTSTRAP_PASSWORD must contain at least 8 characters and at most 72 UTF-8 bytes.')
     settings = {**defaults,
         **{key: secrets.token_urlsafe(32) for key in ('MYSQL_PASSWORD', 'MEMBER_MYSQL_PASSWORD')},
         **{key: secrets.token_urlsafe(48) for key in ('MEMBER_ADMIN_RPC_SECRET', 'MEMBER_APP_RPC_SECRET', 'MEMBER_SYSTEM_RPC_SECRET', 'ADMIN_RPC_SECRET')},

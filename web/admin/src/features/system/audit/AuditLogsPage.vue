@@ -1,21 +1,23 @@
 <script setup lang="ts">
+import DateRangeFilter from '../../../components/DateRangeFilter.vue'
+import { localInterval, type DateRange } from '../../../lib/date-range'
+import PageHeader from '../../../components/PageHeader.vue'
+import AdminDialog from '../../../components/AdminDialog.vue'
+import ListPanel from '../../../components/ListPanel.vue'
 import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   ElButton,
-  ElDatePicker,
   ElDescriptions,
   ElDescriptionsItem,
-  ElDialog,
   ElEmpty,
   ElInput,
   ElOption,
-  ElPagination,
   ElSelect,
   ElTable,
   ElTableColumn,
   ElTag,
 } from 'element-plus'
-import { RefreshRight, Search } from '@element-plus/icons-vue'
+import { Search, RefreshLeft } from '@element-plus/icons-vue'
 import { useAuthStore } from '../../auth/store'
 import { createAuditState } from './state'
 import type { AuditLog } from './api'
@@ -38,17 +40,14 @@ const {
   clear,
 } = createAuditState()
 const filters = reactive({ keyword: '', action: '', traceId: '', actorId: '' })
-const dates = ref<[Date, Date] | null>(null)
+const dates = ref<DateRange | null>(null)
 const actorLabel = ref('')
 function search() {
-  const end = dates.value ? new Date(dates.value[1]) : null
-  end?.setDate(end.getDate() + 1)
   Object.assign(query, filters, {
     keyword: filters.keyword.trim(),
     traceId: filters.traceId.trim(),
     page: 1,
-    from: dates.value?.[0].toISOString() || '',
-    to: end?.toISOString() || '',
+    ...localInterval(dates.value),
   })
   void load()
 }
@@ -91,6 +90,7 @@ function targetName(type: string) {
       {
         administrator: '管理员',
         role: '角色',
+        menu: '菜单',
         file: '文件',
         task: '任务',
         schedule: '定时任务',
@@ -103,16 +103,11 @@ function targetName(type: string) {
 </script>
 
 <template>
-  <div class="page-heading">
-    <div>
-      <h1>操作日志</h1>
-      <p>
-        默认查询最近 90 天；单次日期范围最长一年，超过 10,000 条请缩小筛选范围。
-      </p>
-      <p>查看管理员与角色的变更记录，追溯操作人和修改内容。</p>
-    </div>
-  </div>
-  <form class="panel audit-filters" @submit.prevent="search">
+  <PageHeader
+    title="操作日志"
+    description="默认查询最近 90 天，最长可查一年。超过 10,000 条请缩小筛选范围。"
+  />
+  <form class="audit-filters" @submit.prevent="search">
     <label
       ><span>关键词</span
       ><ElInput
@@ -135,16 +130,17 @@ function targetName(type: string) {
           :label="action.name"
           :value="action.code" /></ElSelect
     ></label>
-    <label class="date-filter"
-      ><span>操作日期</span
-      ><ElDatePicker
+    <div class="date-filter">
+      <span>操作日期</span>
+      <DateRangeFilter
         v-model="dates"
-        type="daterange"
-        start-placeholder="开始日期"
-        end-placeholder="结束日期"
-        range-separator="至"
-        unlink-panels
-    /></label>
+        label="操作日期"
+        placeholder="默认最近 90 天"
+        :max-days="366"
+        past-only
+        @change="search"
+      />
+    </div>
     <label
       ><span>Trace ID</span
       ><ElInput
@@ -161,7 +157,7 @@ function targetName(type: string) {
         :icon="Search"
         :loading="loading"
         >查询</ElButton
-      ><ElButton @click="reset">重置</ElButton>
+      ><ElButton text :icon="RefreshLeft" @click="reset">重置</ElButton>
     </div>
     <div v-if="actorLabel" class="actor-filter">
       <ElTag closable effect="plain" @close="clearActor"
@@ -170,89 +166,71 @@ function targetName(type: string) {
     </div>
   </form>
   <div v-if="error" class="error-notice" role="alert">{{ error }}</div>
-  <section class="panel">
-    <div class="panel-heading">
-      <h2>
-        日志列表 <span class="count-label">{{ total }}</span>
-      </h2>
-      <div class="table-tools">
-        <span class="audit-hint">仅记录已提交的操作</span
-        ><ElButton
-          :icon="RefreshRight"
-          :loading="loading"
-          aria-label="刷新操作日志"
-          @click="load"
-        />
-      </div>
-    </div>
-    <div class="panel-table management-table" :aria-busy="loading">
-      <ElTable
-        :data="items"
-        row-key="id"
-        :empty-text="loading ? '加载中…' : '暂无操作记录'"
+  <ListPanel
+    title="日志列表"
+    :total="total"
+    :loading="loading"
+    v-model:page="query.page"
+    v-model:page-size="query.pageSize"
+    @refresh="load"
+    refresh-label="刷新操作日志"
+    :limit="10000"
+    @change="load"
+  >
+    <template #tools
+      ><span class="audit-hint">仅记录已提交的操作</span></template
+    >
+    <ElTable
+      :data="items"
+      row-key="id"
+      :empty-text="loading ? '加载中…' : '暂无操作记录'"
+    >
+      <ElTableColumn label="操作时间" width="185"
+        ><template #default="{ row }">{{
+          time(row.createdAt)
+        }}</template></ElTableColumn
       >
-        <ElTableColumn label="操作时间" width="185"
-          ><template #default="{ row }">{{
-            time(row.createdAt)
-          }}</template></ElTableColumn
-        >
-        <ElTableColumn label="操作人" min-width="150"
-          ><template #default="{ row }"
-            ><div class="audit-person">
-              <ElButton link type="primary" @click="byActor(row as AuditLog)">{{
-                row.actorName
-              }}</ElButton
-              ><small>{{ row.actorUsername }}</small>
-            </div></template
-          ></ElTableColumn
-        >
-        <ElTableColumn prop="actionName" label="操作类型" min-width="170" />
-        <ElTableColumn label="操作对象" min-width="215"
-          ><template #default="{ row }"
-            ><div class="role-cell">
-              <strong>{{ row.targetName }}</strong
-              ><small
-                >{{ targetName(row.targetType) }} · {{ row.targetKey }}</small
-              >
-            </div></template
-          ></ElTableColumn
-        >
-        <ElTableColumn label="来源" width="110"
-          ><template #default="{ row }"
-            ><ElTag size="small" type="info" effect="plain">{{
-              row.source === 'command' ? '运维命令' : '管理后台'
-            }}</ElTag></template
-          ></ElTableColumn
-        >
-        <ElTableColumn label="操作" width="95" fixed="right"
-          ><template #default="{ row }"
-            ><ElButton link type="primary" @click="open(row.id)"
-              >详情</ElButton
-            ></template
-          ></ElTableColumn
-        >
-      </ElTable>
-    </div>
-    <div class="table-pagination">
-      <span>共 {{ total }} 条</span
-      ><ElPagination
-        v-model:current-page="query.page"
-        v-model:page-size="query.pageSize"
-        :page-sizes="[10, 20, 50]"
-        :total="Math.min(total, 10000)"
-        layout="sizes, prev, pager, next"
-        @change="load"
-      />
-    </div>
-  </section>
-  <ElDialog
-    class="admin-dialog"
-    align-center
-    append-to-body
+      <ElTableColumn label="操作人" min-width="150"
+        ><template #default="{ row }"
+          ><div class="audit-person">
+            <ElButton link type="primary" @click="byActor(row as AuditLog)">{{
+              row.actorName
+            }}</ElButton
+            ><small>{{ row.actorUsername }}</small>
+          </div></template
+        ></ElTableColumn
+      >
+      <ElTableColumn prop="actionName" label="操作类型" min-width="170" />
+      <ElTableColumn label="操作对象" min-width="215"
+        ><template #default="{ row }"
+          ><div class="role-cell">
+            <strong>{{ row.targetName }}</strong
+            ><small
+              >{{ targetName(row.targetType) }} · {{ row.targetKey }}</small
+            >
+          </div></template
+        ></ElTableColumn
+      >
+      <ElTableColumn label="来源" width="110"
+        ><template #default="{ row }"
+          ><ElTag size="small" type="info" effect="plain">{{
+            row.source === 'command' ? '运维命令' : '管理后台'
+          }}</ElTag></template
+        ></ElTableColumn
+      >
+      <ElTableColumn label="操作" width="95" fixed="right"
+        ><template #default="{ row }"
+          ><ElButton link type="primary" @click="open(row.id)"
+            >详情</ElButton
+          ></template
+        ></ElTableColumn
+      >
+    </ElTable>
+  </ListPanel>
+  <AdminDialog
     :model-value="!!selectedId"
     title="操作详情"
     width="780px"
-    destroy-on-close
     @update:model-value="close"
   >
     <p v-if="detailLoading" class="muted" role="status">正在加载操作详情…</p>
@@ -334,7 +312,7 @@ function targetName(type: string) {
       </p>
     </template>
     <template #footer><ElButton @click="close">关闭</ElButton></template>
-  </ElDialog>
+  </AdminDialog>
 </template>
 
 <style scoped>
@@ -342,24 +320,23 @@ function targetName(type: string) {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 18px 22px;
-  padding: 22px;
-  margin-bottom: 18px;
+  gap: 12px;
+  margin-bottom: var(--ui-gap);
 }
-.audit-filters label {
+.audit-filters label,
+.audit-filters .date-filter {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: 210px;
+  flex: 1 1 165px;
+  min-width: 0;
   font-size: 13px;
   color: var(--el-text-color-regular);
 }
 .audit-filters .date-filter {
-  width: 310px;
+  flex-basis: 275px;
 }
-.audit-filters :deep(.el-date-editor) {
-  width: 100%;
-}
+
 .actor-filter {
   width: 100%;
 }
@@ -371,7 +348,7 @@ function targetName(type: string) {
   display: flex;
   align-items: start;
   flex-direction: column;
-  gap: 4px;
+  gap: 1px;
 }
 .audit-person small,
 .audit-meta small {
@@ -410,7 +387,7 @@ function targetName(type: string) {
   white-space: pre-wrap;
 }
 .change-values.after {
-  color: #1b7654;
+  color: var(--ui-success);
 }
 .change-values.before {
   color: var(--el-text-color-regular);
@@ -418,7 +395,7 @@ function targetName(type: string) {
 @media (max-width: 700px) {
   .audit-filters label,
   .audit-filters .date-filter {
-    width: 100%;
+    flex-basis: 100%;
   }
   .audit-hint {
     display: none;

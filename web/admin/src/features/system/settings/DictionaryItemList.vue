@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatusIndicator from '../../../components/StatusIndicator.vue'
 import { ref, watch } from 'vue'
 import { ElButton, ElTable, ElTableColumn } from 'element-plus'
 import { authMessage } from '../../auth/store'
@@ -42,7 +43,7 @@ watch(
       v-else
       :data="items"
       row-key="value"
-      :empty-text="loading ? '正在加载字典项…' : '此分类暂无字典项'"
+      :empty-text="loading ? '正在加载字典项…' : '暂无字典项'"
     >
       <ElTableColumn
         prop="label"
@@ -58,8 +59,7 @@ watch(
       <ElTableColumn prop="sort" label="排序" width="68" />
       <ElTableColumn label="状态" width="82">
         <template #default="{ row }">
-          <span class="status-dot" :class="{ enabled: row.enabled }"></span
-          >{{ row.enabled ? '启用' : '停用' }}
+          <StatusIndicator :enabled="row.enabled" />
         </template>
       </ElTableColumn>
     </ElTable>

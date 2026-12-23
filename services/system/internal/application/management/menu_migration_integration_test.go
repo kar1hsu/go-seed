@@ -52,7 +52,7 @@ func TestMenuUpgradeRetryAndPreserveGrants(t *testing.T) {
 	if count != 1 {
 		t.Fatal("incomplete runtime defaults were committed")
 	}
-	require(t, db.Model(&existing).Update("code", "business.keep").Error)
+	require(t, db.Model(&existing).Update("code", "business_keep").Error)
 	_, err = provider.Up(ctx)
 	require(t, err)
 	exec := func(query string, values ...any) { t.Helper(); require(t, db.Exec(query, values...).Error) }

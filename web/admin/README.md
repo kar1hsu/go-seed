@@ -17,7 +17,7 @@ Vue 3、TypeScript、Vite、Pinia、Vue Router 和 Element Plus。使用 [Compos
 | `/system/roles` | 角色、页面和按钮权限、授权范围 |
 | `/system/menus` | 维护目录、菜单和按钮，配置路径、组件、权限标识及显示顺序 |
 | `/system/audit-logs` | 操作人、日期、类型和 Trace ID 筛选，查询变更历史 |
-| `/system/dictionaries` | 分类和字典项分栏，维护选项值、标签、顺序和状态 |
+| `/system/dictionaries` | 字典列表和字典项分栏，维护选项值、标签、顺序和状态 |
 | `/system/settings` | 五种参数类型，字典单选和 JSON 格式化弹窗 |
 | `/system/files` | 私有上传、图片/PDF/文本预览、下载和删除 |
 | `/system/tasks` | 字典 CSV 导出、执行记录和失败重试 |
@@ -61,4 +61,4 @@ pnpm --dir web/admin build
 | [lib/http.ts](src/lib/http.ts) | openapi-fetch 客户端与错误处理。普通请求超时 5 秒，刷新 15 秒，文件传输 60 秒 |
 | [api/generated](src/api/generated/) | 通过 `make gen-web` 从 HTTP 契约生成的两套类型 |
 | [api/member-client.ts](src/api/member-client.ts) | 独立会员客户端，不读取管理员会话 |
-| [components](src/components/) 与 [composables](src/composables/) | 公共组件、列表请求与分页逻辑 |
+| [components](src/components/)、[composables](src/composables/) 与 [styles](src/styles/) | [管理端界面规范](../../docs/framework/admin-ui.md)、主题变量、共享组件、列表请求与分页逻辑 |

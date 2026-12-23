@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ElMenu,
@@ -8,8 +8,10 @@ import {
   ElIcon,
   ElScrollbar,
   type MenuInstance,
+  type ScrollbarInstance,
 } from 'element-plus'
 import type { PresentationGroup } from '../router/menu-layout'
+import { revealMenuItem } from './sidebar-scroll'
 
 const props = defineProps<{ collapsed: boolean; groups: PresentationGroup[] }>()
 const emit = defineEmits<{ navigate: [] }>()
@@ -20,6 +22,25 @@ function navigate(path: string) {
   void router.push(path)
 }
 const menu = ref<MenuInstance>()
+const scrollbar = ref<ScrollbarInstance>()
+function revealActive() {
+  const wrap = scrollbar.value?.wrapRef
+  if (!wrap) return
+  const active = wrap.querySelector<HTMLElement>(
+    props.collapsed
+      ? '.el-sub-menu.is-active > .el-sub-menu__title'
+      : '[aria-current="page"]',
+  )
+  if (active) revealMenuItem(wrap, active)
+}
+// Watch the viewport, not the menu content. Opening an unrelated group or
+// browsing the list manually should never pull the user back to the active item.
+let observer: ResizeObserver
+onMounted(() => {
+  observer = new ResizeObserver(revealActive)
+  if (scrollbar.value?.wrapRef) observer.observe(scrollbar.value.wrapRef)
+})
+onBeforeUnmount(() => observer?.disconnect())
 const groups = computed(() =>
   props.groups
     .filter((g) => !g.hidden)
@@ -52,18 +73,39 @@ function change(group: string, open: boolean) {
 }
 watch(
   [() => route.path, () => props.collapsed, groups],
-  async () => {
-    if (props.collapsed) return
+  async (_, __, onCleanup) => {
+    let frame = 0
+    let stale = false
+    onCleanup(() => {
+      stale = true
+      cancelAnimationFrame(frame)
+    })
     const group = groups.value.find((group) =>
       group.items.some((item) => item.path === route.path),
     )
     if (group) change(group.id, true)
     await nextTick()
-    if (props.collapsed) return
+    if (stale) return
+    if (props.collapsed) return revealActive()
     // Preferences may contain groups hidden by this account's current permissions.
     for (const visible of groups.value) {
       if (opened.value.includes(visible.id)) menu.value?.open(visible.id)
     }
+    await nextTick()
+    if (stale) return
+    revealActive()
+    // Element Plus starts its height transition in the next animation frame.
+    frame = requestAnimationFrame(async () => {
+      const transitions = scrollbar.value?.wrapRef
+        ?.getAnimations({ subtree: true })
+        .filter(
+          (a) =>
+            'transitionProperty' in a && a.transitionProperty === 'max-height',
+        )
+      if (!transitions?.length) return
+      await Promise.allSettled(transitions.map((a) => a.finished))
+      if (!stale) revealActive()
+    })
   },
   { immediate: true },
 )
@@ -71,7 +113,11 @@ watch(
 
 <template>
   <nav class="side-menu" aria-label="主导航">
-    <ElScrollbar wrap-class="side-menu-scroll" view-class="side-menu-content">
+    <ElScrollbar
+      ref="scrollbar"
+      wrap-class="side-menu-scroll"
+      view-class="side-menu-content"
+    >
       <ElMenu
         ref="menu"
         :default-active="route.path"

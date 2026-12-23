@@ -161,16 +161,17 @@ func TestHTTPAuthLifecycle(t *testing.T) {
 	request("GET", "/me", nil, "", refreshed.Data.AccessToken, "", false, 401)
 	request("POST", "/refresh", nil, next, "", base, true, 401)
 	logged, cookie = request("POST", "/login", credentials, "", "", base, true, 200)
-	request("POST", "/password", map[string]string{"currentPassword": "incorrect-password", "newPassword": "http-test-new-password"}, cookie, logged.Data.AccessToken, base, true, 400)
+	request("POST", "/password", map[string]string{"currentPassword": "incorrect-password", "newPassword": "test1234"}, cookie, logged.Data.AccessToken, base, true, 400)
 	request("GET", "/me", nil, "", logged.Data.AccessToken, "", false, 200)
-	_, cleared := request("POST", "/password", map[string]string{"currentPassword": testPassword, "newPassword": "http-test-new-password"}, cookie, logged.Data.AccessToken, base, true, 200)
+	request("POST", "/password", map[string]string{"currentPassword": testPassword, "newPassword": "七个字还不够用"}, cookie, logged.Data.AccessToken, base, true, 400)
+	_, cleared := request("POST", "/password", map[string]string{"currentPassword": testPassword, "newPassword": "test1234"}, cookie, logged.Data.AccessToken, base, true, 200)
 	if cleared != "" {
 		t.Fatal("cookie not cleared after password change")
 	}
 	request("GET", "/me", nil, "", logged.Data.AccessToken, "", false, 401)
 	request("POST", "/refresh", nil, cookie, "", base, true, 401)
 	request("POST", "/login", credentials, "", "", base, true, 401)
-	credentials["password"] = "http-test-new-password"
+	credentials["password"] = "test1234"
 	logged, cookie = request("POST", "/login", credentials, "", "", base, true, 200)
 	request("POST", "/logout", nil, cookie, "", base, true, 200)
 	request("GET", "/me", nil, "", logged.Data.AccessToken, "", false, 401)

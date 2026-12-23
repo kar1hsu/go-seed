@@ -42,13 +42,13 @@ Compose 的 gateway 使用独立 ingress 网络 `172.30.86.0/28`、固定地址 
 
 Nginx 参考配置包含 CSP、nosniff、Referrer-Policy 和禁止被嵌入的响应头。Element Plus 运行时样式需要 `style-src 'unsafe-inline'`。脚本仍限定同源。仅在真实 HTTPS 入口添加 `Strict-Transport-Security`，例如 `max-age=31536000`。本地 HTTP 示例不发送 HSTS。多级代理应在边缘覆盖不可信的转发头，并明确每一跳的信任关系。
 
-生产环境必须替换本地的 `admin / admin`、`root / root` 并设置独立 `APP_NAMESPACE`。先配置 `ADMIN_BOOTSTRAP_PASSWORD` 和 `MYSQL_ROOT_PASSWORD`。首次 `make init` 为两个 MySQL 业务账号、RabbitMQ、认证与 RPC 生成随机凭证。保留已有 `.env`，不会自动更换正在使用的数据库密码。worker 不需要管理员 JWT 密钥。生产使用独立密码/服务密钥、数据库最小权限、受控 Redis 与私有对象存储。
+生产环境必须替换本地的 `admin / admin123`、`root / root` 并设置独立 `APP_NAMESPACE`。先配置 `ADMIN_BOOTSTRAP_PASSWORD` 和 `MYSQL_ROOT_PASSWORD`。首次 `make init` 为两个 MySQL 业务账号、RabbitMQ、认证与 RPC 生成随机凭证。保留已有 `.env`，不会自动更换正在使用的数据库密码。worker 不需要管理员 JWT 密钥。生产使用独立密码/服务密钥、数据库最小权限、受控 Redis 与私有对象存储。
 
 ## 数据与迁移
 
 部署任务使用本版新镜像依次执行 [system](../../services/system/migrations/) 和 [member](../../services/member/migrations/) 的待应用迁移。字典引用依赖 system `00012`，内置限额与保留期依赖 `00013`。定时任务和恢复机制还依赖 `00010` 与 `00011`。菜单表与授权关系升级依赖 `00014` 至 `00017`，按[已有环境升级](deployment.md#已有环境升级)暂停旧版写入并验证数据。普通角色单独授权。迁移进程使用独立连接，取消 2 秒读超时，由 10 分钟命令上下文限定 DDL。不自动回滚/截断审计历史。SQL 的 Down 仅用于可容纳原有列宽的数据，生产回滚前须检查 64 字符以上的审计名称。
 
-[系统配置](system-settings.md#内置配置)中的 `audit.retention_days` 默认为 0，保留所有历史。设置非零值前先制定归档策略。系统不会替运维选择保留期。迁移、部署、备份和证书管理仍由发布流程负责。
+[系统配置](system-settings.md#内置配置)中的 `audit_retention_days` 默认为 0，保留所有历史。设置非零值前先制定归档策略。系统不会替运维选择保留期。迁移、部署、备份和证书管理仍由发布流程负责。
 
 ## 服务时区
 

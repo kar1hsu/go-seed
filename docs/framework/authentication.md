@@ -4,7 +4,7 @@
 
 按[快速启动](../../README.md#快速启动)或[本地开发](../../README.md#本地开发)完成迁移与首次初始化。`make init` 为 `.env` 补齐缺失的密钥和初始密码，保留已有配置。已有数据先看[升级与备份](deployment.md#已有环境升级)。
 
-仅在 `ENV_MODE=dev` 首次初始化 `admin` 时允许本地默认密码 `admin`。自定义管理员前，将 `ADMIN_BOOTSTRAP_PASSWORD` 设置为 12–72 字节的独立密码。
+仅在 `ENV_MODE=dev` 首次初始化 `admin` 时允许默认密码 `admin123`。其他环境或账号须设置独立的 `ADMIN_BOOTSTRAP_PASSWORD`。至少 8 个字符，按 Unicode 码点计数，UTF-8 编码后不超过 72 字节。
 
 ```bash
 python3 scripts/system.py -username operator -name 运维管理员 bootstrap
@@ -16,7 +16,7 @@ python3 scripts/system.py -username operator disable
 
 ## 数据与会话
 
-- `administrators` 保存规范化小写账号、bcrypt 密码摘要、启用状态和 token version。用户名为 3–32 位小写字母、数字、点、下划线或连字符，以字母开头。新建管理员与改密均要求 12–72 字节。
+- `administrators` 保存规范化小写账号、bcrypt 密码摘要、启用状态和 token version。用户名为 3–32 位小写字母、数字、点、下划线或连字符，以字母开头。新建管理员与改密使用相同的长度规则，不接受空字符。已有账号仍可用原密码登录并改密。
 - `admin_sessions` 保存管理员会话，默认绝对有效期 7 天。access token 默认有效期 15 分钟，issuer 为 `${APP_NAMESPACE}-admin`，audience 为 `${APP_NAMESPACE}-admin-api`。
 - `admin_refresh_tokens` 仅保存 refresh token 的 SHA-256 摘要、所属会话、使用时间，以及重试标识和后继令牌的摘要。原始值不入库。
 - 刷新在数据库事务中串行轮换。刷新可携带 `X-Refresh-Key`（32 字节随机数的无 padding base64url，43 字符）：相同标识在 60 秒内重试，且后继 token 尚未消费时，返回同一后继 refresh token。其他已消费 token 重用仍提交会话撤销并返回 401。伪造的随机值不会撤销其他有效会话。

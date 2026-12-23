@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import PageHeader from '../../../components/PageHeader.vue'
+import AdminDialog from '../../../components/AdminDialog.vue'
+import StatusIndicator from '../../../components/StatusIndicator.vue'
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import {
   ElButton,
-  ElDialog,
   ElForm,
   ElFormItem,
   ElInput,
@@ -18,8 +20,8 @@ import {
 import { Plus, RefreshRight, Delete } from '@element-plus/icons-vue'
 import { settings, type Dictionary, type DictionaryItem } from './api'
 import { resourceRules } from './form'
-import { useList } from '../use-list'
-import ListFilters from '../components/ListFilters.vue'
+import { useList } from '../../../composables/use-list'
+import ListFilters from '../../../components/ListFilters.vue'
 import DictionaryItemList from './DictionaryItemList.vue'
 import { authMessage, useAuthStore } from '../../auth/store'
 import { APIError } from '../../../lib/http'
@@ -194,27 +196,22 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <div class="page-heading">
-    <div>
-      <h1>字典管理</h1>
-      <p>按分类查看和维护业务选项。</p>
-    </div>
-    <div class="table-tools">
-      <ElButton
-        v-if="auth.has('system.dictionary.create')"
-        type="primary"
-        :icon="Plus"
-        @click="open()"
-        >新增字典</ElButton
-      >
-      <ElButton
-        :icon="RefreshRight"
-        :loading="loading"
-        aria-label="刷新字典列表"
-        @click="load"
-      />
-    </div>
-  </div>
+  <PageHeader
+    title="字典管理"
+    description="维护字典及其可选值、显示标签和排序。"
+    ><ElButton
+      v-if="auth.has('system.dictionary.create')"
+      type="primary"
+      :icon="Plus"
+      @click="open()"
+      >新增字典</ElButton
+    >
+    <ElButton
+      :icon="RefreshRight"
+      :loading="loading"
+      aria-label="刷新字典列表"
+      @click="load"
+  /></PageHeader>
   <ListFilters
     :filters="filters"
     placeholder="字典名称 / 标识"
@@ -230,10 +227,10 @@ onBeforeUnmount(() => {
     <section class="panel">
       <div class="panel-heading">
         <h2>
-          字典分类 <span class="count-label">{{ total }}</span>
+          字典列表 <span class="count-label">{{ total }}</span>
         </h2>
       </div>
-      <nav class="dictionary-nav" aria-label="字典分类" :aria-busy="loading">
+      <nav class="dictionary-nav" aria-label="字典列表" :aria-busy="loading">
         <button
           v-for="row in items"
           :key="row.id"
@@ -241,7 +238,7 @@ onBeforeUnmount(() => {
           :aria-pressed="row.id === active.id"
           @click="activeId = row.id"
         >
-          <span class="category-text"
+          <span class="dictionary-text"
             ><strong>{{ row.name }}</strong
             ><small>{{ row.code }}</small></span
           >
@@ -256,7 +253,7 @@ onBeforeUnmount(() => {
         :total="total"
         size="small"
         layout="sizes, prev, slot, next"
-        class="category-pager"
+        class="dictionary-pager"
         @change="load"
         >{{ query.page }} /
         {{ Math.ceil(total / query.pageSize) }}</ElPagination
@@ -287,16 +284,13 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div class="detail-meta">
-        <span
-          ><span class="status-dot" :class="{ enabled: active.enabled }"></span
-          >{{ active.enabled ? '启用' : '停用' }}</span
-        >
+        <StatusIndicator :enabled="active.enabled" />
         <span v-if="active.description">{{ active.description }}</span>
       </div>
       <DictionaryItemList :record="active" />
     </section>
   </div>
-  <div v-else class="panel plain-empty" role="status">
+  <div v-else class="panel plain-empty" role="status" :aria-busy="loading">
     {{
       loading
         ? '正在加载字典…'
@@ -305,17 +299,11 @@ onBeforeUnmount(() => {
           : '暂无字典'
     }}
   </div>
-  <ElDialog
-    class="admin-dialog"
-    align-center
-    append-to-body
+  <AdminDialog
     :model-value="dialog"
     :title="selected ? (editable ? '编辑字典' : '查看字典') : '新增字典'"
     width="840px"
-    :close-on-click-modal="!saving"
-    :close-on-press-escape="!saving"
-    :show-close="!saving"
-    destroy-on-close
+    :busy="saving"
     @update:model-value="dialog = false"
   >
     <p class="dialog-intro">
@@ -339,7 +327,7 @@ onBeforeUnmount(() => {
             v-model="form.code"
             :disabled="!!selected"
             maxlength="64"
-            placeholder="例如 order.status" /></ElFormItem
+            placeholder="例如 order_status" /></ElFormItem
         ><ElFormItem label="字典名称" prop="name"
           ><ElInput v-model="form.name" maxlength="64"
         /></ElFormItem>
@@ -431,7 +419,7 @@ onBeforeUnmount(() => {
         >保存字典</ElButton
       ></template
     >
-  </ElDialog>
+  </AdminDialog>
 </template>
 <style scoped>
 .dictionary-browser {
@@ -453,7 +441,7 @@ onBeforeUnmount(() => {
   gap: 12px;
   padding: 10px 12px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--ui-control-radius);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -467,21 +455,21 @@ onBeforeUnmount(() => {
   background: var(--el-color-primary-light-9);
   color: var(--el-color-primary);
 }
-.category-text,
+.dictionary-text,
 .detail-title {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.category-text strong,
-.category-text small,
+.dictionary-text strong,
+.dictionary-text small,
 .detail-title small {
   display: block;
 }
-.category-text strong {
+.dictionary-text strong {
   font-size: 14px;
   font-weight: 500;
 }
-.category-text small,
+.dictionary-text small,
 .detail-title small,
 .item-count {
   color: var(--el-text-color-secondary);
@@ -490,7 +478,7 @@ onBeforeUnmount(() => {
 .item-count {
   white-space: nowrap;
 }
-.category-pager {
+.dictionary-pager {
   justify-content: center;
   padding: 8px 4px;
   border-top: 1px solid var(--el-border-color-lighter);
@@ -517,7 +505,7 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 .dictionary-detail {
-  padding-bottom: 12px;
+  overflow: hidden;
 }
 @media (max-width: 850px) {
   .dictionary-browser {
