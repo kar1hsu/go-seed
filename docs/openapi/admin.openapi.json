@@ -1,7 +1,8 @@
 {
   "openapi": "3.0.0",
   "info": {
-    "title": "GoSeed admin API",
+    "description": "Administrator authentication, system management and member administration.",
+    "title": "Admin API",
     "version": "v1"
   },
   "paths": {
@@ -42,104 +43,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "parameters": [
@@ -177,104 +108,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -317,104 +178,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -453,104 +244,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -622,104 +343,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -797,104 +448,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -934,104 +515,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -1093,104 +604,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -1269,104 +710,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -1404,104 +775,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -1577,104 +878,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -1736,104 +967,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -1939,104 +1100,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -2076,104 +1167,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -2252,104 +1273,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -2387,104 +1338,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -2538,104 +1419,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -2695,104 +1506,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -2850,104 +1591,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -3016,104 +1687,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -3148,104 +1749,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -3308,104 +1839,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -3443,104 +1904,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -3587,104 +1978,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -3726,104 +2047,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -3861,104 +2112,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -4002,104 +2183,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -4129,104 +2240,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -4299,104 +2340,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -4434,104 +2405,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -4605,104 +2506,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -4762,104 +2593,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -4921,104 +2682,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -5094,104 +2785,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -5226,104 +2847,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -5396,104 +2947,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -5548,104 +3029,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -5704,104 +3115,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -5880,104 +3221,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -6015,104 +3286,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -6188,104 +3389,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -6343,104 +3474,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -6509,104 +3570,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -6643,104 +3634,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -6803,104 +3724,34 @@
             }
           },
           "400": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "401": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "404": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "408": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "429": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "500": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "503": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           },
           "504": {
-            "description": "GoSeed error envelope; code is stable, message is safe for clients.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [
@@ -9010,6 +5861,18 @@
           },
           "traceId": {
             "type": "string"
+          }
+        }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Use code for error handling and traceId for troubleshooting.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
           }
         }
       }

@@ -1,28 +1,51 @@
-# System 领域服务
+# system 领域
 
-system 领域实现独立的 `system-rpc`、GORM MySQL 连接池和 Redis 客户端。`internal/application/health` 持有依赖就绪用例，`internal/application/auth` 持有管理员认证与会话用例，RPC logic 负责协议适配。`internal/application/management` 实现管理员与角色管理，`internal/authorization` 从关系表和主库版本构建 Casbin 快照。认证与权限表使用版本化 SQL 迁移，异步任务按后续阶段接入。
+[system-rpc](rpc/system.go) 管理管理员、权限、菜单、配置、文件、任务和审计。[ServiceContext](rpc/internal/svc/service_context.go) 装配依赖，可复用业务规则放在 [application](internal/application/)。
 
-从仓库根目录按 [README](../../README.md) 启动。单独启动时先注入 `.env` 环境变量：
+## RPC 调用范围
+
+[system.proto](rpc/system.proto) 定义 `goseed.system.v1.System`。除公共探测和跨域授权外，以下方法仅接受 admin-api 的服务凭证。涉及用户操作时，用例复核原始令牌、会话、当前权限与目标范围。
+
+| 场景 | 方法 |
+| --- | --- |
+| 探测 | `Ping` 返回服务名、版本和 UTC 时间。`CheckReady` 验证 MySQL 和 Redis |
+| 跨域授权 | `CheckAccess` 允许 member-rpc 查询 `member.` 范围内的权限并获取可信管理员身份 |
+| [认证](../../docs/framework/authentication.md) | `AdminLogin`、`AdminRefresh`、`AdminLogout`、`AdminCurrent`、`AdminChangePassword` |
+| 管理员 | `ListAdministrators`、`CreateAdministrator`、`UpdateAdministrator`、`AssignAdministratorRoles` |
+| 角色和权限 | `ListRoles`、`CreateRole`、`UpdateRole`、`GrantRole`、`DeleteRole`、`ListPermissions` |
+| 导航布局 | `GetMenuTree`、`SaveMenuTree` |
+| 审计查询 | `ListAuditLogs`、`GetAuditLog`。写入随业务事务完成 |
+| 字典 | `ListDictionaries`、`GetDictionary`、`CreateDictionary`、`UpdateDictionary`、`DeleteDictionary` |
+| 系统配置 | `ListSettings`、`CreateSetting`、`UpdateSetting`、`DeleteSetting` |
+| 私有文件 | `ListFiles`、`CreateFile`、`AuthorizeFileUpload`、`CompleteFileUpload`、`DownloadFile`、`DeleteFile` |
+| 任务 | `ListTasks`、`ExportDictionaries`、`RetryTask` |
+| [定时计划](../../docs/framework/files-and-tasks.md#定时调度与生命周期) | `ListSchedules`、`CreateSchedule`、`UpdateSchedule`、`DeleteSchedule`、`RunSchedule` |
+
+文件传输响应中的对象键仅供 admin-api 访问存储，禁止返回浏览器。错误码见[开发约定](../../docs/framework/development-guide.md#错误处理)。
+
+## 任务进程
+
+[worker](worker/main.go) 将到期 outbox 投递到 RabbitMQ，执行字典导出、文件删除和清理。就绪检查覆盖 MySQL、队列和私有存储。
+
+[scheduler](scheduler/main.go) 启动时及每 5 秒[扫描](scheduler/internal/schedule/schedule.go) MySQL 到期计划，通过 Redis 锁协调副本。可调度类型在 [ScheduleKinds](internal/application/jobs/schedules.go) 注册。调度器登记任务和 outbox，worker 负责投递与执行。
+
+## 运行与检查
+
+按[本地开发](../../README.md#本地开发)启动。RPC 在 Compose 内使用 `system-rpc:9001`。本机配置见 [RPC](rpc/etc/system.yaml)、[worker](worker/etc/system-worker.yaml) 和 [scheduler](scheduler/etc/system-scheduler.yaml)。
 
 ```bash
-go run ./services/system/rpc -f services/system/rpc/etc/system.yaml
-# make build-go 后
-bin/probe -rpc 127.0.0.1:19001          # 标准 gRPC Health 存活检查
-bin/probe -rpc 127.0.0.1:19001 -ready   # 加上 MySQL/Redis 检查
+bin/probe -rpc 127.0.0.1:19001 -ready
+curl -fsS http://127.0.0.1:19201/readyz
+curl -fsS http://127.0.0.1:19202/readyz
 ```
 
-配置见 [rpc/etc/system.yaml](rpc/etc/system.yaml)：`SYSTEM_RPC_HOST/PORT`、`MYSQL_*`、`REDIS_HOST/PORT`。本地端口 19001，容器内部 9001。MySQL 连接池默认最大 20、空闲 5、最大生命周期 30 分钟，UTC 时间和 utf8mb4；应用通过 GORM 使用该连接池，schema 由显式执行的 `make migrate` 修改。
+`make smoke` 验证 Compose 运行中的进程。使用 `go test ./services/system/...` 执行包测试，真实依赖与 HTTP 验证见[测试清单](../../docs/framework/development-guide.md#验证要求)。
 
-依赖延迟连接允许进程在数据库故障时存活；`CheckReady` 会实际检查依赖并返回 Unavailable。就绪检查上限 1.5 秒，保留调用方更短的 deadline。Redis 采用 go-zero 自带客户端与连接管理，禁止新增全局可变连接。
+## 代码与变更入口
 
-协议见 [rpc/RPC.md](rpc/RPC.md)。运行 `go test ./services/system/...` 检查依赖失败与取消；`make smoke` 验证真实 MySQL、Redis、RabbitMQ 依赖和多副本就绪状态。worker 负责 outbox 投递与消费，scheduler 负责登记到期计划。
-
-## 管理员认证与领域命令
-
-system 领域拥有管理员、会话、refresh token 摘要三张表。`make migrate` 显式运行 goose SQL 迁移；`make bootstrap` 幂等创建初始管理员。进程启动不执行 AutoMigrate。生命周期、配置和命令见 [管理员认证](../../docs/authentication.md) 、[角色授权](../../docs/authorization.md)与[操作日志](../../docs/operation-audit.md)。
-
-## 字典、配置与导航
-
-字典管理和普通业务配置已接入，支持独立读写权限、版本冲突与事务审计。使用与接口边界见[字典与系统配置](../../docs/system-settings.md)。后台侧栏按分组展开/收起，标签支持右键菜单、键盘 Shift+F10 和右上角操作入口。
-
-文件上传、任务中心和定时清理见[文件与任务](../../docs/files-and-tasks.md)。
+| 任务 | 位置和说明 |
+| --- | --- |
+| 认证、授权 | [auth](internal/application/auth/) · [Casbin 快照](internal/authorization/) · [角色与菜单](../../docs/framework/authorization.md) |
+| 管理操作 | [management](internal/application/management/) · [字典与配置](../../docs/framework/system-settings.md) · [事务审计](../../docs/framework/operation-audit.md) |
+| 异步处理 | [jobs](internal/application/jobs/) · [任务定义](internal/task/task.go) · [执行与恢复](../../docs/framework/files-and-tasks.md) |
+| 数据结构及命令 | [迁移](migrations/) · [领域命令](cmd/system/main.go) · [管理员初始化](../../docs/framework/authentication.md#初始化) |

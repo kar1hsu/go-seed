@@ -38,6 +38,17 @@ for (const app of ['admin', 'app']) {
       traceId: { type: 'string' },
     },
   }
+  openapi.components.responses = {
+    Error: {
+      description:
+        'Use code for error handling and traceId for troubleshooting.',
+      content: {
+        'application/json': {
+          schema: { $ref: '#/components/schemas/ErrorResponse' },
+        },
+      },
+    },
+  }
   openapi.components.securitySchemes = {
     [bearer]: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
     [refresh]: { type: 'apiKey', in: 'cookie', name: cookie },
@@ -95,15 +106,7 @@ for (const app of ['admin', 'app']) {
         }
       }
       for (const code of [400, 401, 403, 404, 408, 409, 429, 500, 503, 504]) {
-        operation.responses[code] = {
-          description:
-            'GoSeed error envelope; code is stable, message is safe for clients.',
-          content: {
-            'application/json': {
-              schema: { $ref: '#/components/schemas/ErrorResponse' },
-            },
-          },
-        }
+        operation.responses[code] = { $ref: '#/components/responses/Error' }
       }
     }
   }

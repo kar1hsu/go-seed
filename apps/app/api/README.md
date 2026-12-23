@@ -1,20 +1,25 @@
 # app-api
 
-面向业务客户端的 HTTP 入口。提供基础探测与 C 端会员注册、登录、刷新、退出、个人资料和改密；只通过公开 RPC 客户端访问 system/member，不装配数据库和领域 repository。
+面向 C 端应用，提供会员注册、登录、刷新、退出、个人资料与改密。业务操作通过 member RPC 完成，system RPC 用于探测。此进程不直接访问业务表。
 
-从仓库根目录按 [README](../../../README.md) 配置 `.env`、启动依赖并执行 `make dev`。单独运行时先把 `.env` 中的变量注入进程环境，再执行：
+[契约入口](desc/app.api) · [路由声明](resources/endpoints.yaml) · [OpenAPI 3](../../../docs/openapi/app.openapi.json)
+
+## 会员接口
+
+注册、登录、刷新和退出使用 `/api/v1/auth/` 前缀。个人资料和改密使用 `/api/v1/me`。写入请求携带 `X-GoSeed-CSRF: 1`，浏览器来源需匹配 `MEMBER_ALLOWED_ORIGINS`。会员凭据独立于管理员凭据。
+
+[会员接口与示例](../../../docs/framework/member-module.md) · [请求定义](desc/member/auth.api) · [会员 RPC](../../../services/member/README.md#rpc-调用范围) · [TypeScript 客户端](../../../web/admin/src/api/member-client.ts)
+
+## 运行与探测
+
+从仓库根目录按[本地开发](../../../README.md#本地开发)准备 `.env`、迁移和依赖，运行 `make dev`。完整容器模式使用 [8088 网关](http://127.0.0.1:8088) 和相同的 `/api/v1` 路由前缀。下列命令直连本机 API。
 
 ```bash
-go run ./apps/app/api -f apps/app/api/etc/app-api.yaml
-curl http://127.0.0.1:8080/api/v1/system/ping
+curl -fsS http://127.0.0.1:8080/healthz
+curl -fsS http://127.0.0.1:8080/readyz
+curl -fsS http://127.0.0.1:8080/api/v1/system/ping
 ```
 
-配置位于 [etc/app-api.yaml](etc/app-api.yaml)：`API_HOST`、`APP_API_PORT` 指定本地监听，`SYSTEM_RPC_HOST/PORT` 与 `MEMBER_RPC_HOST/PORT` 指定 RPC 地址。system RPC 超时 2 秒、member RPC 3 秒，HTTP 超时 3 秒，入口统一采用 go-zero 环境变量加载。默认配置为 dev 模式。
+`/healthz` 只检查进程。`/readyz` 依次检查 system 与 member RPC 及其依赖，成功返回 HTTP 200，不可用返回 503。业务 Ping 只探测 system RPC。配置见 [etc/app-api.yaml](etc/app-api.yaml)。默认 HTTP 超时 3 秒，system RPC 2 秒，member RPC 3 秒。
 
-- `GET /healthz`：存活，200 与 `{"status":"ok"}`。
-- `GET /readyz`：检查 RPC、MySQL、Redis，200 为就绪，503 为不可用；只返回 status，不泄露内部连接信息。
-- 业务探测详见 [API.md](API.md) 和 [OpenAPI](../../../docs/openapi/app.openapi.json)。
-
-执行 `go test ./apps/app/api/...` 验证生成 handler → gRPC → HTTP 的成功与失败映射；真实依赖使用 `make smoke`。退出由进程监督器统一处理，下游连接在退出时释放。
-
-会员契约及示例见[会员模块](../../../docs/member-module.md)，[生成类型](../../../web/admin/src/api/generated/app-schema.ts) 和 [client 示例](../../../web/admin/src/api/member-client.ts) 可供 C 端使用。每个写接口要求 CSRF 请求头；会员 Cookie 为 `goseed_member_refresh`。真实链路执行 `make member-smoke`。
+接口错误按[统一映射](../../../docs/framework/development-guide.md#错误处理)返回，用响应中的 `traceId` [关联日志](../../../docs/framework/observability.md#从一次失败请求定位原因)。运行 `go test ./apps/app/api/...` 检查当前入口，真实环境用 `make member-smoke` 验证。
