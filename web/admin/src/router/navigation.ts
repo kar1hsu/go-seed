@@ -11,6 +11,7 @@ import {
   Setting,
   FolderOpened,
   Timer,
+  Calendar,
 } from '@element-plus/icons-vue'
 import { menuResources } from './resources.generated'
 export const icons = {
@@ -26,6 +27,7 @@ export const icons = {
   Setting,
   FolderOpened,
   Timer,
+  Calendar,
 }
 export const navigation = menuResources.map((item) => ({
   ...item,

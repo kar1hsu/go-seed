@@ -1,25 +1,42 @@
-// Package taskx contains queue connection configuration, without domain payloads.
+// Package taskx owns the RabbitMQ transport. Business payloads belong to each domain.
 package taskx
 
 import (
-	"fmt"
-	"github.com/hibiken/asynq"
+	"errors"
+	"net"
 	"regexp"
+	"time"
+
+	amqp "github.com/rabbitmq/amqp091-go"
 )
 
 type Config struct {
 	Addr     string
-	Password string `json:",optional"`
-	DB       int    `json:",default=1"`
-	Name     string `json:",default=goseed_dev_system"`
+	User     string
+	Password string
+	Vhost    string
+	TLS      bool
+	Name     string
 }
 
 func (c Config) Validate() error {
-	if c.Addr == "" || c.DB < 0 || !regexp.MustCompile(`^goseed_[a-z0-9_]+_system$`).MatchString(c.Name) {
-		return fmt.Errorf("invalid queue configuration")
+	host, port, err := net.SplitHostPort(c.Addr)
+	if err != nil || host == "" || port == "" || c.User == "" || c.Password == "" || c.Vhost == "" || !regexp.MustCompile(`^goseed_[a-z0-9_]{1,100}_system$`).MatchString(c.Name) {
+		return errors.New("invalid RabbitMQ configuration")
 	}
 	return nil
 }
-func (c Config) Redis() asynq.RedisClientOpt {
-	return asynq.RedisClientOpt{Addr: c.Addr, Password: c.Password, DB: c.DB}
+
+func (c Config) Dial() (*amqp.Connection, error) {
+	if err := c.Validate(); err != nil {
+		return nil, err
+	}
+	scheme := "amqp://"
+	if c.TLS {
+		scheme = "amqps://"
+	}
+	return amqp.DialConfig(scheme+c.Addr, amqp.Config{
+		Vhost: c.Vhost, SASL: []amqp.Authentication{&amqp.PlainAuth{Username: c.User, Password: c.Password}},
+		Heartbeat: 5 * time.Second, Dial: amqp.DefaultDial(4 * time.Second),
+	})
 }

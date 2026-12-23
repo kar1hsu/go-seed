@@ -37,8 +37,10 @@ type (
 	CreateDictionaryRequest         = pb.CreateDictionaryRequest
 	CreateFileRequest               = pb.CreateFileRequest
 	CreateRoleRequest               = pb.CreateRoleRequest
+	CreateScheduleRequest           = pb.CreateScheduleRequest
 	CreateSettingRequest            = pb.CreateSettingRequest
 	DeleteRoleRequest               = pb.DeleteRoleRequest
+	DeleteScheduleRequest           = pb.DeleteScheduleRequest
 	DeleteSettingResourceRequest    = pb.DeleteSettingResourceRequest
 	DictionaryItem                  = pb.DictionaryItem
 	DictionaryRecord                = pb.DictionaryRecord
@@ -63,6 +65,7 @@ type (
 	ListPermissionsRequest          = pb.ListPermissionsRequest
 	ListPermissionsResponse         = pb.ListPermissionsResponse
 	ListRolesResponse               = pb.ListRolesResponse
+	ListSchedulesResponse           = pb.ListSchedulesResponse
 	ListSettingsResponse            = pb.ListSettingsResponse
 	MenuGroup                       = pb.MenuGroup
 	MenuPage                        = pb.MenuPage
@@ -72,6 +75,9 @@ type (
 	PingResponse                    = pb.PingResponse
 	RoleRecord                      = pb.RoleRecord
 	RoleResponse                    = pb.RoleResponse
+	RunScheduleRequest              = pb.RunScheduleRequest
+	ScheduleKind                    = pb.ScheduleKind
+	ScheduleRecord                  = pb.ScheduleRecord
 	SettingRecord                   = pb.SettingRecord
 	SettingResponse                 = pb.SettingResponse
 	TaskRecord                      = pb.TaskRecord
@@ -80,9 +86,15 @@ type (
 	UpdateAdministratorRequest      = pb.UpdateAdministratorRequest
 	UpdateDictionaryRequest         = pb.UpdateDictionaryRequest
 	UpdateRoleRequest               = pb.UpdateRoleRequest
+	UpdateScheduleRequest           = pb.UpdateScheduleRequest
 	UpdateSettingRequest            = pb.UpdateSettingRequest
 
 	System interface {
+		ListSchedules(ctx context.Context, in *ListManagementRequest, opts ...grpc.CallOption) (*ListSchedulesResponse, error)
+		CreateSchedule(ctx context.Context, in *CreateScheduleRequest, opts ...grpc.CallOption) (*AdminActionResponse, error)
+		UpdateSchedule(ctx context.Context, in *UpdateScheduleRequest, opts ...grpc.CallOption) (*AdminActionResponse, error)
+		DeleteSchedule(ctx context.Context, in *DeleteScheduleRequest, opts ...grpc.CallOption) (*AdminActionResponse, error)
+		RunSchedule(ctx context.Context, in *RunScheduleRequest, opts ...grpc.CallOption) (*TaskResponse, error)
 		GetMenuTree(ctx context.Context, in *GetMenuTreeRequest, opts ...grpc.CallOption) (*MenuTree, error)
 		SaveMenuTree(ctx context.Context, in *MenuTree, opts ...grpc.CallOption) (*MenuTree, error)
 		CheckAccess(ctx context.Context, in *CheckAccessRequest, opts ...grpc.CallOption) (*CheckAccessResponse, error)
@@ -136,6 +148,31 @@ func NewSystem(cli zrpc.Client) System {
 	return &defaultSystem{
 		cli: cli,
 	}
+}
+
+func (m *defaultSystem) ListSchedules(ctx context.Context, in *ListManagementRequest, opts ...grpc.CallOption) (*ListSchedulesResponse, error) {
+	client := pb.NewSystemClient(m.cli.Conn())
+	return client.ListSchedules(ctx, in, opts...)
+}
+
+func (m *defaultSystem) CreateSchedule(ctx context.Context, in *CreateScheduleRequest, opts ...grpc.CallOption) (*AdminActionResponse, error) {
+	client := pb.NewSystemClient(m.cli.Conn())
+	return client.CreateSchedule(ctx, in, opts...)
+}
+
+func (m *defaultSystem) UpdateSchedule(ctx context.Context, in *UpdateScheduleRequest, opts ...grpc.CallOption) (*AdminActionResponse, error) {
+	client := pb.NewSystemClient(m.cli.Conn())
+	return client.UpdateSchedule(ctx, in, opts...)
+}
+
+func (m *defaultSystem) DeleteSchedule(ctx context.Context, in *DeleteScheduleRequest, opts ...grpc.CallOption) (*AdminActionResponse, error) {
+	client := pb.NewSystemClient(m.cli.Conn())
+	return client.DeleteSchedule(ctx, in, opts...)
+}
+
+func (m *defaultSystem) RunSchedule(ctx context.Context, in *RunScheduleRequest, opts ...grpc.CallOption) (*TaskResponse, error) {
+	client := pb.NewSystemClient(m.cli.Conn())
+	return client.RunSchedule(ctx, in, opts...)
 }
 
 func (m *defaultSystem) GetMenuTree(ctx context.Context, in *GetMenuTreeRequest, opts ...grpc.CallOption) (*MenuTree, error) {

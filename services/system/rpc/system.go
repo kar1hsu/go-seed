@@ -39,6 +39,11 @@ func main() {
 	defer ctx.Close()
 
 	methods := []string{
+		pb.System_RunSchedule_FullMethodName,
+		pb.System_DeleteSchedule_FullMethodName,
+		pb.System_UpdateSchedule_FullMethodName,
+		pb.System_CreateSchedule_FullMethodName,
+		pb.System_ListSchedules_FullMethodName,
 		pb.System_ListFiles_FullMethodName,
 		pb.System_CreateFile_FullMethodName,
 		pb.System_AuthorizeFileUpload_FullMethodName,

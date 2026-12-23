@@ -2,11 +2,11 @@ package repository
 
 import (
 	"context"
+	"strings"
+
 	"github.com/kar1hsu/go-seed/services/system/internal/model"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
-	"strings"
-	"time"
 )
 
 type FilesTasks struct{ db *gorm.DB }
@@ -61,6 +61,11 @@ func (r *FilesTasks) TaskByKey(ctx context.Context, key string) (*model.Task, er
 	return &t, err
 }
 func (r *FilesTasks) CreateTask(ctx context.Context, t *model.Task) error {
+	now, err := r.Now(ctx)
+	if err != nil {
+		return err
+	}
+	t.CreatedAt, t.UpdatedAt, t.NextRunAt = now, now, now
 	if err := r.db.WithContext(ctx).Create(t).Error; err != nil {
 		return err
 	}
@@ -71,7 +76,7 @@ func (r *FilesTasks) SaveTask(ctx context.Context, t *model.Task) error {
 }
 func (r *FilesTasks) PutOutbox(ctx context.Context, t *model.Task) error {
 	o := model.TaskOutbox{TaskID: t.ID, Generation: t.Generation, AvailableAt: t.NextRunAt}
-	return r.db.WithContext(ctx).Clauses(clause.OnConflict{DoUpdates: clause.AssignmentColumns([]string{"generation", "available_at"})}).Create(&o).Error
+	return r.db.WithContext(ctx).Clauses(clause.OnConflict{DoUpdates: clause.AssignmentColumns([]string{"generation", "available_at", "delivered_at"})}).Create(&o).Error
 }
 func (r *FilesTasks) DropOutbox(ctx context.Context, id uint64) error {
 	return r.db.WithContext(ctx).Where("task_id = ?", id).Delete(&model.TaskOutbox{}).Error
@@ -79,7 +84,9 @@ func (r *FilesTasks) DropOutbox(ctx context.Context, id uint64) error {
 func (r *FilesTasks) ListTasks(ctx context.Context, owner uint64, page, size int64, keyword, status string) ([]model.Task, int64, error) {
 	q := r.db.WithContext(ctx).Model(&model.Task{}).Where("owner_id IN ?", []uint64{owner, 0})
 	if keyword != "" {
-		q = q.Where("kind LIKE ? ESCAPE '!' OR trace_id = ?", likePattern(keyword), keyword)
+		// Avoid binding non-ASCII plan names to ASCII task types and trace IDs.
+		pattern := literalLike(keyword)
+		q = q.Where("CONVERT(kind USING utf8mb4) LIKE ? ESCAPE '!' OR schedule_name LIKE ? ESCAPE '!' OR CONVERT(trace_id USING utf8mb4) = ? OR CAST(id AS CHAR) = ?", pattern, pattern, keyword, keyword)
 	}
 	if status != "" {
 		q = q.Where("status = ?", status)
@@ -91,35 +98,6 @@ func (r *FilesTasks) ListTasks(ctx context.Context, owner uint64, page, size int
 	items := []model.Task{}
 	err := q.Order("id DESC").Offset(int((page - 1) * size)).Limit(int(size)).Find(&items).Error
 	return items, total, err
-}
-func (r *FilesTasks) PendingOutbox(ctx context.Context, now time.Time) ([]model.TaskOutbox, error) {
-	items := []model.TaskOutbox{}
-	err := r.db.WithContext(ctx).Where("available_at <= ?", now).Order("available_at ASC").Limit(50).Find(&items).Error
-	return items, err
-}
-
-// ReserveDelivery allocates a fresh transport ID before enqueueing. A crash or an
-// uncertain Redis result becomes eligible again after the short delivery lease.
-func (r *FilesTasks) ReserveDelivery(ctx context.Context, o model.TaskOutbox, now time.Time) (bool, error) {
-	result := r.db.WithContext(ctx).Model(&model.TaskOutbox{}).Where("task_id = ? AND generation = ? AND delivery = ? AND available_at = ?", o.TaskID, o.Generation, o.Delivery, o.AvailableAt).Updates(map[string]any{"delivery": o.Delivery + 1, "available_at": now.Add(30 * time.Second)})
-	return result.RowsAffected == 1, result.Error
-}
-func (r *FilesTasks) Delivered(ctx context.Context, o model.TaskOutbox, now time.Time) error {
-	return r.db.WithContext(ctx).Model(&model.TaskOutbox{}).Where("task_id = ? AND generation = ? AND delivery = ?", o.TaskID, o.Generation, o.Delivery+1).Update("delivered_at", now).Error
-}
-func (r *FilesTasks) ExpiredUploads(ctx context.Context, cutoff time.Time) ([]model.File, error) {
-	items := []model.File{}
-	err := r.db.WithContext(ctx).Where("((status = 'pending' AND created_at < ? AND (source = 'upload' OR EXISTS (SELECT 1 FROM tasks WHERE tasks.file_id = files.id AND tasks.status = 'failed'))) OR status = 'deleting') AND (cleanup_after IS NULL OR cleanup_after <= ?)", cutoff, time.Now().UTC()).Order("id ASC").Limit(200).Find(&items).Error
-	return items, err
-}
-func (r *FilesTasks) MarkDeleting(ctx context.Context, id uint64, cutoff time.Time) error {
-	return r.db.WithContext(ctx).Model(&model.File{}).Where("id = ? AND status = 'pending' AND created_at < ? AND (source = 'upload' OR EXISTS (SELECT 1 FROM tasks WHERE tasks.file_id = files.id AND tasks.status = 'failed'))", id, cutoff).Updates(map[string]any{"status": "deleting", "updated_at": time.Now().UTC()}).Error
-}
-func (r *FilesTasks) MarkDeleted(ctx context.Context, id uint64) error {
-	return r.db.WithContext(ctx).Model(&model.File{}).Where("id = ? AND status = 'deleting'", id).Updates(map[string]any{"status": "deleted", "updated_at": time.Now().UTC()}).Error
-}
-func (r *FilesTasks) DeferCleanup(ctx context.Context, id uint64, until time.Time) error {
-	return r.db.WithContext(ctx).Model(&model.File{}).Where("id = ? AND status = 'deleting'", id).Update("cleanup_after", until).Error
 }
 
 // A bounded, consistent export snapshot. Oversize exports fail rather than silently truncate.

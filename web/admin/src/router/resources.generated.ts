@@ -108,4 +108,12 @@ export const menuResources = [
     component: 'tasks',
     permission: 'system.task.read',
   },
+  {
+    path: '/system/schedules',
+    title: '定时任务',
+    group: '系统管理',
+    icon: 'Calendar',
+    component: 'schedules',
+    permission: 'system.schedule.read',
+  },
 ] as const

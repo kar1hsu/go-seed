@@ -289,6 +289,9 @@ message TaskRecord {
  string updated_at = 10;
  string next_run_at = 11;
  bool retryable = 12;
+ string schedule_name = 13;
+ string scheduled_at = 14;
+ string trigger = 15;
 }
 message ListFilesTasksRequest {
  int64 page = 1;
@@ -332,7 +335,52 @@ message MenuTree {
 }
 message GetMenuTreeRequest {}
 
+message ScheduleRecord {
+  string id = 1;
+  string name = 2;
+  string kind = 3;
+  string cron = 4;
+  string misfire = 5;
+  bool enabled = 6;
+  bool builtin = 7;
+  string next_run_at = 8;
+  string last_task_id = 9;
+  string last_status = 10;
+  string revision = 11;
+  string retry_after = 12;
+  string last_error = 13;
+}
+message ScheduleKind { string code = 1; string name = 2; }
+message ListSchedulesResponse {
+  repeated ScheduleRecord items = 1;
+  int64 total = 2;
+  repeated ScheduleKind kinds = 3;
+  string timezone = 4;
+}
+message CreateScheduleRequest {
+  string name = 1;
+  string kind = 2;
+  string cron = 3;
+  string misfire = 4;
+  bool enabled = 5;
+}
+message UpdateScheduleRequest {
+  string id = 1;
+  string name = 2;
+  string cron = 3;
+  string misfire = 4;
+  bool enabled = 5;
+  string revision = 6;
+}
+message DeleteScheduleRequest { string id = 1; string revision = 2; }
+message RunScheduleRequest { string id = 1; string request_key = 2; string revision = 3; }
+
 service System {
+  rpc ListSchedules(ListManagementRequest) returns (ListSchedulesResponse);
+  rpc CreateSchedule(CreateScheduleRequest) returns (AdminActionResponse);
+  rpc UpdateSchedule(UpdateScheduleRequest) returns (AdminActionResponse);
+  rpc DeleteSchedule(DeleteScheduleRequest) returns (AdminActionResponse);
+  rpc RunSchedule(RunScheduleRequest) returns (TaskResponse);
   rpc GetMenuTree(GetMenuTreeRequest) returns (MenuTree);
   rpc SaveMenuTree(MenuTree) returns (MenuTree);
  rpc CheckAccess(CheckAccessRequest) returns (CheckAccessResponse);

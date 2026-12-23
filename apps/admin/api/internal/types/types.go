@@ -158,6 +158,14 @@ type CreateRoleRequest struct {
 	Description string `json:"description"`
 }
 
+type CreateScheduleRequest struct {
+	Name    string `json:"name"`
+	Kind    string `json:"kind"`
+	Cron    string `json:"cron"`
+	Misfire string `json:"misfire"`
+	Enabled bool   `json:"enabled"`
+}
+
 type CreateSettingRequest struct {
 	Code        string `json:"code"`
 	Name        string `json:"name"`
@@ -184,6 +192,11 @@ type CurrentResponse struct {
 }
 
 type DeleteRoleRequest struct {
+	Id       string `path:"id"`
+	Revision string `form:"revision"`
+}
+
+type DeleteScheduleRequest struct {
 	Id       string `path:"id"`
 	Revision string `form:"revision"`
 }
@@ -473,6 +486,49 @@ type RoleResponse struct {
 	TraceId string     `json:"traceId"`
 }
 
+type RunScheduleRequest struct {
+	Id         string `path:"id"`
+	Revision   string `json:"revision"`
+	RequestKey string `json:"requestKey"`
+}
+
+type ScheduleKind struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+type ScheduleListData struct {
+	Items    []ScheduleRecord `json:"items"`
+	Kinds    []ScheduleKind   `json:"kinds"`
+	Timezone string           `json:"timezone"`
+	Total    int64            `json:"total"`
+	Page     int64            `json:"page"`
+	PageSize int64            `json:"pageSize"`
+}
+
+type ScheduleListResponse struct {
+	Code    int              `json:"code"`
+	Message string           `json:"message"`
+	Data    ScheduleListData `json:"data"`
+	TraceId string           `json:"traceId"`
+}
+
+type ScheduleRecord struct {
+	Id         string `json:"id"`
+	Name       string `json:"name"`
+	Kind       string `json:"kind"`
+	Cron       string `json:"cron"`
+	Misfire    string `json:"misfire"`
+	Enabled    bool   `json:"enabled"`
+	Builtin    bool   `json:"builtin"`
+	NextRunAt  string `json:"nextRunAt"`
+	LastTaskId string `json:"lastTaskId"`
+	LastStatus string `json:"lastStatus"`
+	Revision   string `json:"revision"`
+	RetryAfter string `json:"retryAfter"`
+	LastError  string `json:"lastError"`
+}
+
 type SetMemberUserStatusRequest struct {
 	Id       string `path:"id"`
 	Enabled  bool   `json:"enabled"`
@@ -517,18 +573,21 @@ type TaskData struct {
 }
 
 type TaskRecord struct {
-	Id          string `json:"id"`
-	Kind        string `json:"kind"`
-	Status      string `json:"status"`
-	Attempts    int64  `json:"attempts"`
-	MaxAttempts int64  `json:"maxAttempts"`
-	Error       string `json:"error"`
-	FileId      string `json:"fileId"`
-	TraceId     string `json:"traceId"`
-	CreatedAt   string `json:"createdAt"`
-	UpdatedAt   string `json:"updatedAt"`
-	NextRunAt   string `json:"nextRunAt"`
-	Retryable   bool   `json:"retryable"`
+	Id           string `json:"id"`
+	Kind         string `json:"kind"`
+	Status       string `json:"status"`
+	Attempts     int64  `json:"attempts"`
+	MaxAttempts  int64  `json:"maxAttempts"`
+	Error        string `json:"error"`
+	FileId       string `json:"fileId"`
+	TraceId      string `json:"traceId"`
+	CreatedAt    string `json:"createdAt"`
+	UpdatedAt    string `json:"updatedAt"`
+	NextRunAt    string `json:"nextRunAt"`
+	Retryable    bool   `json:"retryable"`
+	ScheduleName string `json:"scheduleName"`
+	ScheduledAt  string `json:"scheduledAt"`
+	Trigger      string `json:"trigger"`
 }
 
 type TaskResponse struct {
@@ -574,6 +633,15 @@ type UpdateRoleRequest struct {
 	Description string `json:"description"`
 	Enabled     bool   `json:"enabled"`
 	Revision    string `json:"revision"`
+}
+
+type UpdateScheduleRequest struct {
+	Id       string `path:"id"`
+	Name     string `json:"name"`
+	Cron     string `json:"cron"`
+	Misfire  string `json:"misfire"`
+	Enabled  bool   `json:"enabled"`
+	Revision string `json:"revision"`
 }
 
 type UpdateSettingRequest struct {

@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hibiken/asynq"
 	"github.com/kar1hsu/go-seed/pkg/storage"
 	"github.com/kar1hsu/go-seed/services/system/internal/application/jobs"
 	"github.com/kar1hsu/go-seed/services/system/internal/filemeta"
@@ -47,22 +46,16 @@ func TestOutboxRedeliveryUsesFreshIDWithoutBusinessAttempt(t *testing.T) {
 	job, err := f.a.ExportDictionaries(ctx, f.root, "6fd751c2-44ab-4c6d-8d04-80b2e4e0dc78")
 	require(t, err)
 	seen := map[string]bool{}
-	enqueue := func(_ context.Context, _ *asynq.Task, options ...asynq.Option) (*asynq.TaskInfo, error) {
-		var id string
-		for _, o := range options {
-			if o.Type() == asynq.TaskIDOpt {
-				id = o.Value().(string)
-			}
-		}
+	enqueue := func(_ context.Context, id string, _ task.Payload) error {
 		if id == "" || seen[id] {
 			t.Fatal("redelivery reused an archived transport ID")
 		}
 		seen[id] = true
 		// An uncertain enqueue result can already have created/archived this ID.
-		return nil, errors.New("lost enqueue response")
+		return errors.New("lost enqueue response")
 	}
 	for range 2 {
-		if worker.Dispatch(ctx, enqueue, "test") == nil {
+		if worker.Dispatch(ctx, enqueue) == nil {
 			t.Fatal("enqueue failure lost")
 		}
 		require(t, f.db.Model(&model.TaskOutbox{}).Where("task_id = ?", job.ID).Update("available_at", time.Now().Add(-time.Second)).Error)
@@ -74,14 +67,14 @@ func TestOutboxRedeliveryUsesFreshIDWithoutBusinessAttempt(t *testing.T) {
 	}
 	// Competing dispatchers must not reserve the same delivery snapshot.
 	store := repository.NewFilesTasks(f.db)
-	rows, err := store.PendingOutbox(ctx, time.Now())
+	rows, err := store.PendingOutbox(ctx)
 	require(t, err)
-	ok, err := store.ReserveDelivery(ctx, rows[0], time.Now())
+	ok, err := store.ReserveDelivery(ctx, rows[0])
 	require(t, err)
 	if !ok {
 		t.Fatal("reservation failed")
 	}
-	ok, err = store.ReserveDelivery(ctx, rows[0], time.Now())
+	ok, err = store.ReserveDelivery(ctx, rows[0])
 	require(t, err)
 	if ok {
 		t.Fatal("stale dispatcher reserved twice")
@@ -136,6 +129,30 @@ func TestCleanupContinuesPastBrokenObject(t *testing.T) {
 	require(t, err)
 	if len(rows) != 0 {
 		t.Fatal("deferred file monopolizes next batch")
+	}
+	// A duplicate message and a manual retry must not turn a deferred file
+	// into a fictitious success simply because it is hidden from the scan.
+	require(t, worker.Process(ctx, task.Payload{ID: job.ID, Generation: 1}))
+	for generation := int64(1); generation <= 2; generation++ {
+		if generation > 1 {
+			require(t, f.a.RetryTask(ctx, f.root, job.ID))
+			require(t, worker.Process(ctx, task.Payload{ID: job.ID, Generation: generation}))
+		}
+		current, err := store.Task(ctx, job.ID, false)
+		require(t, err)
+		if current.Status != "failed" || current.Attempts != 1 || !strings.Contains(current.Error, "部分文件") {
+			t.Fatal("lost deferred result", current)
+		}
+	}
+	require(t, f.db.Exec("UPDATE files SET cleanup_after=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE id=?", bad.ID).Error)
+	healthy := jobs.New(store, repository.NewRBAC(f.db), f.a.authorizer, objects)
+	recovery := newTask(ctx, 0, task.Cleanup, "recover-deferred", 0)
+	require(t, store.CreateTask(ctx, recovery))
+	require(t, healthy.Process(ctx, task.Payload{ID: recovery.ID, Generation: 1}))
+	a, err = store.File(ctx, bad.ID)
+	require(t, err)
+	if a.Status != "deleted" || a.CleanupAfter != nil || a.DeferredBy != 0 {
+		t.Fatal("deferred file not recovered")
 	}
 }
 

@@ -15,7 +15,7 @@ GoSeed 面向需要业务 API 和管理后台的 Go 项目，采用单仓库、�
 | 数据访问 | 默认 GORM | 便于关联查询、后台 CRUD 与现有经验复用；需要 sqlx 的服务单独决策 |
 | 数据库 | 第一版以 MySQL 为验收基线 | PostgreSQL 在补齐迁移和集成测试后再宣布支持 |
 | 权限 | system 内集中使用 Casbin | 外部服务通过授权接口查询，避免每个 API 都维护一份策略 |
-| 任务 | Asynq，按业务域划分 worker | 任务业务与同步业务共用所属领域的 application 层 |
+| 任务 | RabbitMQ、robfig/cron、Redis 分布式锁 | 任务业务与同步业务共用所属领域的 application 层 |
 | 前端 | Vue 3、TypeScript、Element Plus | 按 feature 组织页面与逻辑，统一使用 Element Plus 组件库 |
 | 服务发现 | 配置直连 | 开发用 localhost，Compose 用服务名；扩容后再选择动态发现 |
 | 部署 | Compose，前端静态部署 | 先完成小规模交付；单二进制与 Kubernetes 模板后续按需增加 |
@@ -37,9 +37,10 @@ flowchart TB
   System --> SystemDB[(system 数据库)]
   Domain --> DomainDB[(业务域数据库)]
   System --> Cache[(Redis 缓存)]
-  System -. 异步任务 .-> Queue[(Redis 任务队列)]
-  Scheduler[领域 scheduler] -. 投递 .-> Queue
-  Queue -. 消费 .-> Worker[领域 worker]
+  Scheduler[领域 scheduler] -->|调度锁| Cache
+  Scheduler -->|登记任务与 outbox| SystemDB
+  Worker[领域 worker] -->|发布| Queue[(RabbitMQ)]
+  Queue -. 消费 .-> Worker
   Worker --> SystemDB
   System --> Object[文件存储]
 ```
@@ -54,9 +55,9 @@ flowchart TB
 | --- | --- | --- |
 | `admin-api` | 管理端 HTTP 接口、JWT 初步校验、响应映射、后台接口聚合 | system 与业务 RPC 客户端；必要的限流缓存 |
 | `app-api` | 面向终端用户的业务 HTTP 接口 | 对应业务 RPC；独立的认证与限流规则 |
-| `system-rpc` | 管理员认证、会话、角色、权限、菜单、字典、配置、文件元数据、审计 | system 数据库、Redis、存储适配器、任务生产者 |
+| `system-rpc` | 管理员认证、会话、角色、权限、菜单、字典、配置、文件元数据、审计 | system 数据库、Redis、存储适配器、任务与计划表 |
 | `system-worker` | 导出、清理及其他 system 异步任务 | system 数据库、任务队列、存储适配器 |
-| `system-scheduler` | 投递 system 的周期任务 | 调度配置与队列客户端；不初始化整套后台依赖 |
+| `system-scheduler` | 登记到期计划并推进下次时间 | system 数据库、Redis 锁 |
 | `member-rpc` | 会员注册登录、资料、会话、后台查询与启停 | 独立 member 数据库、Redis、system 授权 RPC |
 | `<domain>-rpc` | 后续独立领域的业务用例 | 自己的数据库；必要的基础能力 RPC |
 | `<domain>-worker` | 本领域异步用例 | 本领域内部代码与数据库 |
@@ -135,19 +136,19 @@ refresh token 仅存摘要，刷新采用原子轮换，旧 token 重用触发�
 - **启动配置**：各进程的 `etc/*.yaml`，通过 `conf` 加载，环境变量注入凭证；覆盖优先级由配置模板和装配代码明确实现。
 - **运行时配置**：system 数据库中的命名配置，通过 RPC 获取；敏感项限制读取，不能整体下发给前端。
 - **缓存**：采用 `goseed:<env>:<domain>:<purpose>:<id>` 命名。普通配置允许通知刷新加最长 30 秒 TTL；涉及授权或安全的配置直接读取权威状态。
-- **Redis 隔离**：开发可共用实例；生产队列与可淘汰缓存分别部署。队列开启持久化，使用不随意淘汰任务数据的内存策略。
+- **Redis 隔离**：调度锁有独立命名空间。Redis 暂不可用时保留到期计划，恢复后按补跑策略登记。
 
-优先使用 go-zero 的 Redis、limit 等基础组件；Asynq 使用自身支持的连接方式。包装只用于统一超时、命名和生命周期，不重新定义一整套 Redis SDK。
+优先使用 go-zero 的 Redis、limit 等基础组件。RabbitMQ 使用 amqp091-go。包装只用于统一超时、命名和生命周期，不重新定义一整套 Redis SDK。
 
 ## 异步任务与审计
 
-Asynq 按至少一次执行设计，消费者必须可重入。`Unique` 和调度单实例都不能替代业务幂等。[Asynq 功能说明](https://github.com/hibiken/asynq#features)
+RabbitMQ 按至少一次投递设计。发布确认、手动消费确认与数据库执行租约共同处理消息丢失、重复投递和进程崩溃。详见[文件与任务](files-and-tasks.md)。
 
-任务属于业务域，任务类型带版本，例如 `system.export_users.v1`。队列隔离环境与领域，worker 只消费自己声明的队列。payload 保存业务 ID、任务 ID、发起人标识和 Trace 信息，不保存密码或长期用户 token；敏感的延迟操作执行前重新检查当前授权。
+任务属于业务域，任务类型带版本，例如 `system.export_users.v1`。队列隔离环境与领域，worker 只消费自己声明的队列。消息只传任务 ID 与 generation，发起人和 Trace 信息从数据库获取。敏感的延迟操作执行前重新检查当前授权。
 
 当“业务提交成功就必须执行任务”时，在同一数据库事务写入业务记录和 outbox，由所属领域 worker 的投递循环可靠投递，成功后标记。消费者通过数据库唯一键或状态转换保证重复投递不重复产生副作用。普通可丢失通知可以直接入队，但必须明确其容错语义。
 
-每个领域的 scheduler 初期只运行一份，升级时避免旧新实例重叠；任务仍以“调度项 ID + 计划执行时间”建立业务唯一键。记录失败原因、重试次数、最终状态，提供人工重试入口及权限校验。
+system-scheduler 支持多副本。各实例按相同服务时区解析五段 Cron，以“计划 ID + 计划时间”竞争 Redis 锁，在同一事务内校验游标、写唯一任务与 outbox 并推进下次时间。记录失败原因、重试次数、最终状态，提供人工重试入口及权限校验。
 
 审计分为访问记录与业务审计。当前改权限、禁用账号等 system 关键操作已在本地事务中记录[操作日志](operation-audit.md)；其他领域先可靠保存自己的审计事件，再投递到 system 汇总，按事件 ID 去重。访问日志不替代业务审计，禁止记录密码、完整 token 和未脱敏敏感正文。
 
@@ -170,7 +171,7 @@ Asynq 按至少一次执行设计，消费者必须可重入。`Unique` 和调�
 | member-rpc | `19002`（容器内 `9002`） | 独立会员领域，仅向受信 API 提供业务方法 |
 | 前端开发服务 | `5173` | 开发代理转发 API |
 
-完整开发环境由两个 API、system/member RPC、system worker/scheduler、MySQL、Redis 和前端组成。仅开发系统后台时可以省略 app-api。运行时继续使用 RPC 边界，不维护另一套通过配置切换的进程内调用模式。
+完整开发环境由两个 API、system/member RPC、system worker/scheduler、MySQL、Redis、RabbitMQ 和前端组成。仅开发系统后台时可以省略 app-api。运行时继续使用 RPC 边界，不维护另一套通过配置切换的进程内调用模式。
 
 RPC 初期使用 `Endpoints`；go-zero 也提供 `Target` 与 etcd 配置，后续根据部署平台选择发现机制。单 Go module 不妨碍各进程分别执行 `go build` 和发布镜像。[RPC 配置源码](https://github.com/zeromicro/go-zero/blob/master/zrpc/config.go)
 

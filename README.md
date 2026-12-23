@@ -4,7 +4,7 @@
 
 GoSeed 是基于 **go-zero** 的 Go 项目开发脚手架，提供管理端 API、C 端 API、领域 RPC 和 Vue 3 管理后台。采用单仓库、单 Go module，API、RPC、队列消费者和定时调度独立运行，方便在已有基础能力上开发新业务。
 
-后端使用 **GORM + MySQL、Redis、Casbin、Asynq**，管理后台使用 **Vue 3 + TypeScript + Element Plus**。项目包含可运行的会员业务样板、契约生成脚本、Docker Compose 和 CI。
+后端使用 **GORM + MySQL、Redis、Casbin、RabbitMQ、robfig/cron**，管理后台使用 **Vue 3 + TypeScript + Element Plus**。项目包含可运行的会员业务样板、契约生成脚本、Docker Compose 和 CI。
 
 [快速启动](#快速启动) · [本地开发](#本地开发) · [架构与目录](#架构与目录) · [开发新模块](docs/new-module-guide.md) · [文档导航](#文档导航)
 
@@ -17,7 +17,7 @@ GoSeed 是基于 **go-zero** 的 Go 项目开发脚手架，提供管理端 API�
 | 操作日志 | 管理员、角色、字典、配置等变更的事务审计；按操作人、对象、日期和 Trace ID 查询 |
 | 字典与配置 | 字典分类和子项；文本、整数、布尔、JSON 配置；编辑冲突检测 |
 | 私有文件 | 本地或 S3 兼容存储；上传、下载、图片/PDF/文本预览；按配置时区生成日期目录与随机文件名 |
-| 队列与定时任务 | Asynq worker/scheduler、事务 outbox、字典 CSV 导出、文件删除、定时清理和失败重试 |
+| 队列与定时任务 | RabbitMQ、事务 outbox、Redis 调度锁、多副本消费与调度、后台管理 Cron 计划、执行记录与失败重试 |
 | C 端会员 | 账号密码注册登录、个人资料、改密与会话；后台查询和启停；独立 RPC、数据库账号、密钥与 Cookie |
 | 管理后台 | 可视化菜单树支持分组、排序、改名、换图标与显隐，保存即更新侧栏；按角色授权、多页签与右键操作 |
 | 工程支持 | 显式 SQL 迁移、健康与就绪检查、OpenAPI 和 TypeScript 类型生成、集成测试及容器运行检查 |
@@ -32,7 +32,7 @@ GoSeed 是基于 **go-zero** 的 Go 项目开发脚手架，提供管理端 API�
 git clone --recurse-submodules https://github.com/kar1hsu/go-seed.git
 cd go-seed
 make init                          # 创建 .env，生成独立认证密钥与随机初始密码
-make compose-up                    # 构建并启动全部服务及 MySQL / Redis
+make compose-up                    # 构建并启动全部服务及 MySQL / Redis / RabbitMQ
 make compose-migrate               # 执行 system 和 member 数据库迁移
 make compose-bootstrap             # 初始化管理员与超级管理员角色
 ```
@@ -69,7 +69,7 @@ make init
 make tools                         # 固定生成工具安装到项目 .tools/bin
 pnpm --dir web/admin install --frozen-lockfile
 make doctor
-make infra-up                      # 启动项目独立的 MySQL / Redis，准备 member 数据库账号
+make infra-up                      # 启动项目独立的 MySQL / Redis / RabbitMQ，准备 member 数据库账号
 make migrate                       # 执行 system 和 member 数据库迁移
 make bootstrap                     # 幂等初始化管理员，已有密码保持不变
 make dev                           # 启动六个 Go 进程和 Vite，Ctrl+C 统一退出
@@ -84,8 +84,22 @@ make dev                           # 启动六个 Go 进程和 Vite，Ctrl+C 统
 | system-rpc / member-rpc | `127.0.0.1:19001` / `127.0.0.1:19002` |
 | worker / scheduler 就绪检查 | `http://127.0.0.1:19201/readyz` / `http://127.0.0.1:19202/readyz` |
 | MySQL / Redis | `127.0.0.1:13306` / `127.0.0.1:16379` |
+| RabbitMQ（AMQP） | `127.0.0.1:15673` |
 
-端口和开发凭证在 `.env` 中配置，不要提交该文件。本地服务默认只监听回环地址；`make infra-down` 停止 MySQL 和 Redis，保留数据。
+端口和开发凭证在 `.env` 中配置，不要提交该文件。本地服务默认只监听回环地址；`make infra-down` 停止 MySQL、Redis 和 RabbitMQ，保留数据。
+
+### 定时任务与多副本
+
+在「系统管理 → 定时任务」中调整五段 Cron 表达式、启停、错过后的处理方式或手动执行。点击最近任务可查看执行结果。新计划只可选择已注册的系统任务，当前提供清理任务。文件删除、字典导出由业务操作触发。
+
+已有环境先按[升级步骤](docs/files-and-tasks.md#升级与多副本部署)补齐凭证、迁移和权限。Compose 默认各启动一个副本。需要双副本时，将下面两项写入 `.env` 后运行 `make compose-up`，使用观测组件时运行 `make observability-up`。
+
+```dotenv
+SYSTEM_WORKER_REPLICAS=2
+SYSTEM_SCHEDULER_REPLICAS=2
+```
+
+`make smoke` 检查副本数及每个副本的健康状态。`make test-task-recovery` 在独立的临时 Compose 环境验证重复部署、依赖断线和执行中断后的恢复。
 
 ## 架构与目录
 
@@ -99,8 +113,8 @@ services/
   system/
     rpc/                      系统领域 RPC、契约与客户端
     internal/                 系统用例、仓储与模型，供 RPC / worker / 命令共享
-    worker/                   Asynq 消费、outbox 投递
-    scheduler/                定时清理任务投递
+    worker/                   RabbitMQ 消费、outbox 投递
+    scheduler/                robfig/cron、Redis 锁与到期计划登记
     migrations/               系统数据库迁移
   member/
     rpc/                      会员领域 RPC、契约与客户端
@@ -139,9 +153,10 @@ Go 运行镜像采用固定 digest 的 **Distroless Debian 13 nonroot**，包含
 | `make test-observability` | 在隔离栈验证零基础采样、隐私字段、全栈关闭及数据卷保留 |
 | `make observability-smoke` | 验证日志与链路关联、脱敏、探活过滤 |
 | `make observability-down` | 停止四个观测组件，保留观测数据；`make compose-up` 还原默认应用配置 |
-| `make smoke` | 检查已运行服务的 API、RPC、MySQL、Redis 链路 |
+| `make smoke` | 检查已运行服务的 API、RPC、MySQL、Redis、RabbitMQ 和各任务副本 |
 | `make test-auth` / `make auth-smoke` | MySQL 认证并发测试 / HTTP 会话链路 |
-| `make test-rbac` / `make rbac-smoke` | 权限并发与 worker 退出测试 / HTTP 管理链路 |
+| `make test-rbac` / `make rbac-smoke` | 权限、并发调度、消息重投和优雅退出测试 / HTTP 管理链路 |
+| `make test-task-recovery` | 在隔离的双副本 Compose 项目验证断线、重连、Worker 中断和租约到期接管 |
 | `make test-member` / `make member-smoke` | 会员并发、回滚测试 / 双 API、双 RPC 会话与管理链路 |
 | `make test-storage` | 本地存储与 S3 协议检查，可选独立 S3 实服务测试 |
 | `make test-runtime` | Distroless 用户、CA、时区、文件卷和二进制执行检查；需要 Go 和 Docker |

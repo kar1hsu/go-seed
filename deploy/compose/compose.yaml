@@ -24,10 +24,12 @@ x-storage-env: &storage-env
   S3_SECURE: ${S3_SECURE:-true}
   S3_REGION: ${S3_REGION:-us-east-1}
 x-queue-env: &queue-env
-  QUEUE_HOST: redis
-  QUEUE_PORT: 6379
-  QUEUE_PASSWORD: ${QUEUE_PASSWORD:-}
-  QUEUE_DB: ${QUEUE_DB:-1}
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORT: 5672
+  RABBITMQ_USER: ${RABBITMQ_USER:-goseed}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?run make init}
+  RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+  RABBITMQ_TLS: "false"
   QUEUE_NAME: ${QUEUE_NAME:-goseed_dev_system}
 # Development/reference stack. All host ports are loopback-only.
 services:
@@ -64,6 +66,24 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+  rabbitmq:
+    restart: unless-stopped
+    logging: *default-logging
+    image: rabbitmq:4.3.9-alpine
+    hostname: goseed-rabbitmq
+    environment:
+      <<: *timezone-env
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-goseed}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?run make init}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
+    ports: ["127.0.0.1:${RABBITMQ_PORT:-15673}:5672"]
+    volumes: ["rabbitmq-data:/var/lib/rabbitmq"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+      start_period: 15s
   system-rpc:
     logging: *default-logging
     restart: unless-stopped
@@ -208,6 +228,8 @@ services:
       timeout: 4s
       retries: 10
   system-worker:
+    deploy:
+      replicas: ${SYSTEM_WORKER_REPLICAS:-1}
     logging: *default-logging
     restart: unless-stopped
     stop_grace_period: 30s
@@ -228,9 +250,9 @@ services:
       MYSQL_USER: ${MYSQL_USER:?}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
     volumes: ["files-data:/app/data/files"]
-    ports: ["127.0.0.1:${SYSTEM_WORKER_PORT:-19201}:19201"]
+    ports: ["127.0.0.1::19201"]
     depends_on:
-      redis: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
       mysql: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "/app/probe", "-http", "http://127.0.0.1:19201/readyz"]
@@ -238,6 +260,8 @@ services:
       timeout: 4s
       retries: 10
   system-scheduler:
+    deploy:
+      replicas: ${SYSTEM_SCHEDULER_REPLICAS:-1}
     logging: *default-logging
     restart: unless-stopped
     stop_grace_period: 30s
@@ -248,11 +272,19 @@ services:
     command: ["-f", "services/system/scheduler/etc/system-scheduler.yaml"]
     environment:
       GOSEED_MODE: ${GOSEED_MODE:-dev}
-      <<: [*timezone-env, *queue-env]
+      <<: *timezone-env
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?}
+      MYSQL_USER: ${MYSQL_USER:?}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
       TASK_HOST: 0.0.0.0
       SYSTEM_SCHEDULER_PORT: 19202
-    ports: ["127.0.0.1:${SYSTEM_SCHEDULER_PORT:-19202}:19202"]
+    ports: ["127.0.0.1::19202"]
     depends_on:
+      mysql: { condition: service_healthy }
       redis: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "/app/probe", "-http", "http://127.0.0.1:19202/readyz"]
@@ -350,6 +382,7 @@ networks:
 volumes:
   mysql-data:
   redis-data:
+  rabbitmq-data:
   files-data:
   loki-data:
   tempo-data:

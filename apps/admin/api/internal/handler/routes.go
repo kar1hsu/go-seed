@@ -13,6 +13,7 @@ import (
 	management "github.com/kar1hsu/go-seed/apps/admin/api/internal/handler/management"
 	member "github.com/kar1hsu/go-seed/apps/admin/api/internal/handler/member"
 	menus "github.com/kar1hsu/go-seed/apps/admin/api/internal/handler/menus"
+	schedules "github.com/kar1hsu/go-seed/apps/admin/api/internal/handler/schedules"
 	settings "github.com/kar1hsu/go-seed/apps/admin/api/internal/handler/settings"
 	system "github.com/kar1hsu/go-seed/apps/admin/api/internal/handler/system"
 	"github.com/kar1hsu/go-seed/apps/admin/api/internal/svc"
@@ -146,6 +147,12 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 					Method:  http.MethodDelete,
 					Path:    "/files/:id",
 					Handler: files.DeleteFileHandler(serverCtx),
+				},
+				{
+					// Enqueue one manual run without changing the next scheduled time
+					Method:  http.MethodPost,
+					Path:    "/schedules/:id/run",
+					Handler: files.RunScheduleHandler(serverCtx),
 				},
 				{
 					Method:  http.MethodPost,
@@ -305,6 +312,48 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 					Method:  http.MethodPut,
 					Path:    "/menus",
 					Handler: menus.SaveMenuTreeHandler(serverCtx),
+				},
+			}...,
+		),
+		rest.WithPrefix("/admin-api/v1/system"),
+	)
+
+	server.AddRoutes(
+		rest.WithMiddlewares(
+			[]rest.Middleware{serverCtx.AdminAccess},
+			[]rest.Route{
+				{
+					// List schedules, registered jobs and scheduler timezone
+					Method:  http.MethodGet,
+					Path:    "/schedules",
+					Handler: schedules.ListSchedulesHandler(serverCtx),
+				},
+			}...,
+		),
+		rest.WithPrefix("/admin-api/v1/system"),
+	)
+
+	server.AddRoutes(
+		rest.WithMiddlewares(
+			[]rest.Middleware{serverCtx.BrowserOrigin, serverCtx.AdminAccess},
+			[]rest.Route{
+				{
+					// Create a schedule for a registered job with a five-field cron expression
+					Method:  http.MethodPost,
+					Path:    "/schedules",
+					Handler: schedules.CreateScheduleHandler(serverCtx),
+				},
+				{
+					// Edit or toggle a schedule, checking its revision
+					Method:  http.MethodPut,
+					Path:    "/schedules/:id",
+					Handler: schedules.UpdateScheduleHandler(serverCtx),
+				},
+				{
+					// Delete a disabled custom schedule
+					Method:  http.MethodDelete,
+					Path:    "/schedules/:id",
+					Handler: schedules.DeleteScheduleHandler(serverCtx),
 				},
 			}...,
 		),

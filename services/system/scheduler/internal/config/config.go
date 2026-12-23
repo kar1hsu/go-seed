@@ -1,12 +1,14 @@
 package config
 
 import (
-	"github.com/kar1hsu/go-seed/pkg/taskx"
+	"github.com/kar1hsu/go-seed/pkg/dbx"
 	"github.com/zeromicro/go-zero/core/service"
+	"github.com/zeromicro/go-zero/core/stores/redis"
 )
 
 type Config struct {
 	service.ServiceConf
 	ListenOn string
-	Queue    taskx.Config
+	Cache    redis.RedisConf
+	MySQL    dbx.MySQLConfig
 }

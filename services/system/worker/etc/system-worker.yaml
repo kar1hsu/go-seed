@@ -8,9 +8,11 @@ Log:
   Mode: console
   Encoding: json
 Queue:
-  Addr: ${QUEUE_HOST}:${QUEUE_PORT}
-  Password: "${QUEUE_PASSWORD}"
-  DB: ${QUEUE_DB}
+  Addr: ${RABBITMQ_HOST}:${RABBITMQ_PORT}
+  User: "${RABBITMQ_USER}"
+  Password: "${RABBITMQ_PASSWORD}"
+  Vhost: "${RABBITMQ_VHOST}"
+  TLS: ${RABBITMQ_TLS}
   Name: ${QUEUE_NAME}
 MySQL:
   Host: ${MYSQL_HOST}

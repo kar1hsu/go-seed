@@ -124,14 +124,14 @@ services/system/
 │   ├── etc/system-worker.yaml
 │   └── internal/
 │       ├── config/
-│       ├── handler/                  # Asynq handler 调用 application
+│       ├── handler/                  # RabbitMQ handler 调用 application
 │       └── svc/
 ├── scheduler/
 │   ├── main.go
 │   ├── etc/system-scheduler.yaml
 │   └── internal/
 │       ├── config/
-│       ├── schedule/                 # Cron 定义与投递
+│       ├── schedule/                 # 到期扫描和 Redis 锁
 │       └── svc/
 ├── cmd/
 │   ├── migrate/main.go              # 独立运行迁移
@@ -143,7 +143,7 @@ services/system/
     └── casbin_model.conf             # 权限模型
 ```
 
-`rpc/internal` 仅供 RPC 进程使用，`services/system/internal` 供同一领域的 RPC、worker、迁移程序共享。业务用例放在后者，worker 不通过导入 RPC logic 来复用功能。Go 的 `internal` 规则可以阻止其他领域导入这些实现。[Go 模块组织](https://go.dev/doc/modules/layout)
+`rpc/internal` 仅供 RPC 进程使用，`services/system/internal` 供同一领域的 RPC、worker、scheduler、迁移程序共享。业务用例放在后者，worker 不通过导入 RPC logic 来复用功能。Go 的 `internal` 规则可以阻止其他领域导入这些实现。[Go 模块组织](https://go.dev/doc/modules/layout)
 
 `rpc/system/` 是 `service System` 在当前 goctl 单 service 模式下的客户端输出目录；使用方可用 `systemclient` 作为 import 别名，避免与领域名称混淆。未来一个 proto 内增加多个 service 时，要显式启用 multiple 模式并同步调整生成目录规范，不能混用两种布局。
 
@@ -171,7 +171,7 @@ member 已实现同样的必要结构；其他新领域按实际需要参考[模
 | `pkg/identity` | 主体类型、上下文访问接口；不含用户表查询 |
 | `pkg/rpcx` | 服务身份、metadata 与错误适配的共用逻辑 |
 | `pkg/dbx` | 数据库连接构建、事务辅助；不含共享业务实体 |
-| `pkg/taskx` | 队列连接、生命周期、Trace 传播 |
+| `pkg/taskx` | RabbitMQ 连接、消息确认、重连与健康检查 |
 | `pkg/storage` | 本地及 S3 兼容存储的技术接口 |
 
 go-zero 已提供的日志、配置、熔断等直接使用，不为了统一名字再套一层空包装。依赖边界先通过 `internal` 和代码审查保证，实施阶段增加 import 规则检查。

@@ -15,5 +15,9 @@ func taskRecord(t model.Task) *pb.TaskRecord {
 	if t.FileID != 0 {
 		file = strconv.FormatUint(t.FileID, 10)
 	}
-	return &pb.TaskRecord{Id: strconv.FormatUint(t.ID, 10), Kind: t.Kind, Status: t.Status, Attempts: t.Attempts, MaxAttempts: t.MaxAttempts, Error: t.Error, FileId: file, TraceId: t.TraceID, CreatedAt: management.Revision(t.CreatedAt), UpdatedAt: management.Revision(t.UpdatedAt), NextRunAt: management.Revision(t.NextRunAt), Retryable: t.Retryable}
+	scheduled := ""
+	if t.ScheduledAt != nil {
+		scheduled = management.Revision(*t.ScheduledAt)
+	}
+	return &pb.TaskRecord{ScheduleName: t.ScheduleName, ScheduledAt: scheduled, Trigger: t.TriggerSource, Id: strconv.FormatUint(t.ID, 10), Kind: t.Kind, Status: t.Status, Attempts: t.Attempts, MaxAttempts: t.MaxAttempts, Error: t.Error, FileId: file, TraceId: t.TraceID, CreatedAt: management.Revision(t.CreatedAt), UpdatedAt: management.Revision(t.UpdatedAt), NextRunAt: management.Revision(t.NextRunAt), Retryable: t.Retryable}
 }

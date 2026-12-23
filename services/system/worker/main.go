@@ -9,7 +9,6 @@ import (
 	"github.com/kar1hsu/go-seed/services/system/worker/internal/handler"
 	"github.com/kar1hsu/go-seed/services/system/worker/internal/svc"
 	"github.com/zeromicro/go-zero/core/conf"
-	"github.com/zeromicro/go-zero/core/logx"
 	"log"
 	"net/http"
 	"os/signal"
@@ -41,27 +40,10 @@ func run() error {
 	defer s.Close()
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer cancel()
-	if err = s.Server.Start(handler.New(s.Jobs)); err != nil {
-		return err
-	}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		ticker := time.NewTicker(time.Second)
-		defer ticker.Stop()
-		for {
-			call, stop := context.WithTimeout(ctx, 5*time.Second)
-			err := s.Jobs.Dispatch(call, s.Client.EnqueueContext, c.Queue.Name)
-			stop()
-			if err != nil && ctx.Err() == nil {
-				logx.Errorw("outbox delivery unavailable; records remain pending")
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-			}
-		}
+		s.Broker.Run(ctx, handler.Dispatch(s.Jobs), handler.Consume(s.Jobs))
 	}()
 	health := taskx.HealthServer(c.ListenOn, s.Ready)
 	var listenerError error
@@ -75,7 +57,6 @@ func run() error {
 		}
 	}
 	cancel()
-	s.Server.Shutdown()
 	<-done
 	stopCtx, stop := context.WithTimeout(context.Background(), 3*time.Second)
 	defer stop()

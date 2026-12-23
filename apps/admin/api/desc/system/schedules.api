@@ -1,0 +1,91 @@
+syntax = "v1"
+
+type (
+	ScheduleRecord {
+		Id         string `json:"id"`
+		Name       string `json:"name"`
+		Kind       string `json:"kind"`
+		Cron       string `json:"cron"`
+		Misfire    string `json:"misfire"`
+		Enabled    bool   `json:"enabled"`
+		Builtin    bool   `json:"builtin"`
+		NextRunAt  string `json:"nextRunAt"`
+		LastTaskId string `json:"lastTaskId"`
+		LastStatus string `json:"lastStatus"`
+		Revision   string `json:"revision"`
+		RetryAfter string `json:"retryAfter"`
+		LastError  string `json:"lastError"`
+	}
+	ScheduleKind {
+		Code string `json:"code"`
+		Name string `json:"name"`
+	}
+	ScheduleListData {
+		Items    []ScheduleRecord `json:"items"`
+		Kinds    []ScheduleKind   `json:"kinds"`
+		Timezone string           `json:"timezone"`
+		Total    int64            `json:"total"`
+		Page     int64            `json:"page"`
+		PageSize int64            `json:"pageSize"`
+	}
+	ScheduleListResponse {
+		Code    int              `json:"code"`
+		Message string           `json:"message"`
+		Data    ScheduleListData `json:"data"`
+		TraceId string           `json:"traceId"`
+	}
+	CreateScheduleRequest {
+		Name    string `json:"name"`
+		Kind    string `json:"kind"`
+		Cron    string `json:"cron"`
+		Misfire string `json:"misfire"`
+		Enabled bool   `json:"enabled"`
+	}
+	UpdateScheduleRequest {
+		Id       string `path:"id"`
+		Name     string `json:"name"`
+		Cron     string `json:"cron"`
+		Misfire  string `json:"misfire"`
+		Enabled  bool   `json:"enabled"`
+		Revision string `json:"revision"`
+	}
+	DeleteScheduleRequest {
+		Id       string `path:"id"`
+		Revision string `form:"revision"`
+	}
+	RunScheduleRequest {
+		Id         string `path:"id"`
+		Revision   string `json:"revision"`
+		RequestKey string `json:"requestKey"`
+	}
+)
+
+@server (
+	prefix:     /admin-api/v1/system
+	group:      schedules
+	middleware: AdminAccess
+)
+service admin-api {
+	@doc "List schedules, registered jobs and scheduler timezone"
+	@handler ListSchedules
+	get /schedules (ListManagementRequest) returns (ScheduleListResponse)
+}
+
+@server (
+	prefix:     /admin-api/v1/system
+	group:      schedules
+	middleware: BrowserOrigin,AdminAccess
+)
+service admin-api {
+	@doc "Create a schedule for a registered job with a five-field cron expression"
+	@handler CreateSchedule
+	post /schedules (CreateScheduleRequest) returns (ActionResponse)
+
+	@doc "Edit or toggle a schedule, checking its revision"
+	@handler UpdateSchedule
+	put /schedules/:id (UpdateScheduleRequest) returns (ActionResponse)
+
+	@doc "Delete a disabled custom schedule"
+	@handler DeleteSchedule
+	delete /schedules/:id (DeleteScheduleRequest) returns (ActionResponse)
+}

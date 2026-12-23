@@ -47,6 +47,8 @@ class EnvironmentTests(unittest.TestCase):
         self.assertEqual(values['ADMIN_BOOTSTRAP_PASSWORD'], 'unchanged')
         self.assertEqual(values['GRAFANA_ADMIN_USER'], 'admin')
         self.assertTrue(values['GRAFANA_ADMIN_PASSWORD'])
+        self.assertTrue(values['RABBITMQ_PASSWORD'])
+        self.assertNotIn(values['RABBITMQ_PASSWORD'], [values['GRAFANA_ADMIN_PASSWORD'], values['MYSQL_PASSWORD']])
         self.assertNotEqual(values['GRAFANA_ADMIN_PASSWORD'], values['ADMIN_BOOTSTRAP_PASSWORD'])
         self.assertEqual(values['TZ'], 'UTC')
         self.assertEqual(values['CUSTOM_VALUE'], 'keep')
@@ -111,6 +113,7 @@ class EnvironmentTests(unittest.TestCase):
                 actual = service_environment(source, service)
                 self.assertEqual(set(actual) & credentials, expected)
                 self.assertNotIn('UNRELATED_SECRET', actual)
+                self.assertEqual('RABBITMQ_PASSWORD' in actual, service == 'system-worker')
                 self.assertNotIn('ADMIN_BOOTSTRAP_PASSWORD', actual)
                 self.assertNotIn('MYSQL_ROOT_PASSWORD', actual)
                 self.assertEqual(actual['TZ'], source['TZ'])
@@ -164,8 +167,24 @@ class EnvironmentTests(unittest.TestCase):
             '--profile', 'observability', 'config', '--no-interpolate', '--no-normalize', '--format', 'json',
         ], text=True)
         services = json.loads(raw)['services']
-        for name in ('alloy', 'loki', 'tempo', 'grafana', 'mysql', 'redis'):
+        for name in ('alloy', 'loki', 'tempo', 'grafana', 'mysql', 'redis', 'rabbitmq'):
             self.assertEqual(services[name]['restart'], 'unless-stopped', name)
+
+    def test_replica_counts_survive_regular_and_observability_up(self):
+        init_env.initialize(self.root)
+        dotenv = self.root / '.env'
+        clean = {k: v for k, v in os.environ.items() if k not in init_env.entries(dotenv.read_text())}
+        cmd = ['docker', 'compose', '--env-file', str(dotenv), '-f', str(ROOT / 'deploy/compose/compose.yaml')]
+        for worker, scheduler in [(1, 1), (3, 2)]:
+            if worker != 1:
+                dotenv.write_text(dotenv.read_text().replace('SYSTEM_WORKER_REPLICAS=1', 'SYSTEM_WORKER_REPLICAS=3')
+                                  .replace('SYSTEM_SCHEDULER_REPLICAS=1', 'SYSTEM_SCHEDULER_REPLICAS=2'))
+                init_env.initialize(self.root)
+            for profile in [[], ['--profile', 'observability']]:
+                raw = subprocess.check_output(cmd + profile + ['config', '--format', 'json'], env=clean, text=True)
+                services = json.loads(raw)['services']
+                self.assertEqual(services['system-worker']['deploy']['replicas'], worker)
+                self.assertEqual(services['system-scheduler']['deploy']['replicas'], scheduler)
 
     def test_compose_key_distribution_matches_local_processes(self):
         # Structural check uses Compose's actual YAML merger/interpolator, without
@@ -176,6 +195,17 @@ class EnvironmentTests(unittest.TestCase):
         output = subprocess.check_output(['docker', 'compose', '--env-file', env_file, '-f', str(ROOT / 'deploy/compose/compose.yaml'), 'config', '--format', 'json'], env=clean, text=True)
         services = json.loads(output)['services']
         source = init_env.entries((self.root / '.env').read_text())
+        for name, service in services.items():
+            self.assertEqual(source['RABBITMQ_PASSWORD'] in service.get('environment', {}).values(),
+                             name in ('rabbitmq', 'system-worker'), name)
+        for name in ('system-worker', 'system-scheduler'):
+            ports = services[name]['ports']
+            self.assertEqual(ports[0]['host_ip'], '127.0.0.1')
+            self.assertFalse(ports[0].get('published'))
+            self.assertNotIn('container_name', services[name])
+        self.assertIn('rabbitmq', services['system-worker']['depends_on'])
+        self.assertIn('redis', services['system-scheduler']['depends_on'])
+        self.assertIn('mysql', services['system-scheduler']['depends_on'])
         for service in ('system-rpc', 'member-rpc', 'admin-api', 'app-api', 'system-worker', 'system-scheduler'):
             actual = services[service]['environment']
             expected = service_environment(source, service)

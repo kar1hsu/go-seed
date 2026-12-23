@@ -165,11 +165,13 @@ func (s *Service) DeleteFile(ctx context.Context, raw string, id uint64) error {
 	})
 }
 func newTask(ctx context.Context, owner uint64, kind, key string, file uint64) *model.Task {
-	now := time.Now().UTC()
-	return &model.Task{OwnerID: owner, Kind: kind, DedupKey: key, Status: "pending", Generation: 1, MaxAttempts: 5, FileID: file, TraceID: trace.TraceIDFromContext(ctx), NextRunAt: now, CreatedAt: now, UpdatedAt: now}
+	return &model.Task{OwnerID: owner, Kind: kind, DedupKey: key, Status: "pending", Generation: 1, MaxAttempts: 5, FileID: file, TraceID: trace.TraceIDFromContext(ctx)}
+}
+func validRequestKey(key string) bool {
+	return regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`).MatchString(key)
 }
 func (s *Service) ExportDictionaries(ctx context.Context, raw, key string) (*model.Task, error) {
-	if !regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`).MatchString(key) {
+	if !validRequestKey(key) {
 		return nil, xerr.New(codes.InvalidArgument)
 	}
 	var job *model.Task
@@ -260,7 +262,10 @@ func (s *Service) RetryTask(ctx context.Context, raw string, id uint64) error {
 		job.Status = "pending"
 		job.Error = ""
 		job.LeaseUntil = nil
-		job.NextRunAt = time.Now().UTC()
+		job.NextRunAt, err = tx.FilesTasks().Now(ctx)
+		if err != nil {
+			return err
+		}
 		job.UpdatedAt = job.NextRunAt
 		if err = tx.FilesTasks().SaveTask(ctx, job); err != nil {
 			return err

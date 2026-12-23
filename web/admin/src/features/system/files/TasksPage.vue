@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { randomUUID } from '../../../lib/random'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   ElButton,
   ElTable,
@@ -29,6 +30,27 @@ import { authMessage, useAuthStore } from '../../auth/store'
 const auth = useAuthStore()
 const { query, filters, items, total, loading, error, load, search, reset } =
   useResourceList(tasks.list, true)
+const route = useRoute(),
+  router = useRouter()
+function taskId(value: unknown) {
+  return typeof value === 'string' && /^[1-9]\d{0,19}$/.test(value) ? value : ''
+}
+query.keyword = filters.keyword = taskId(route.query.taskId)
+watch(
+  () => route.query.taskId,
+  (value) => {
+    const id = taskId(value)
+    if (id) {
+      filters.status = ''
+      filters.keyword = id
+      search()
+    }
+  },
+)
+function resetSearch() {
+  if (route.query.taskId) void router.replace({ path: route.path })
+  reset()
+}
 const creating = ref(false),
   requestKey = ref(''),
   selected = ref<TaskRecord | null>(null),
@@ -95,10 +117,10 @@ function details(row: TaskRecord) {
   <ResourceFilters
     :filters="filters"
     :states="taskStates"
-    placeholder="任务类型 / Trace ID"
+    placeholder="任务编号 / 计划名称 / 类型 / Trace ID"
     :loading="loading"
     @search="search"
-    @reset="reset"
+    @reset="resetSearch"
   />
   <div v-if="error" class="error-notice" role="alert">{{ error }}</div>
   <section class="panel">
@@ -132,7 +154,13 @@ function details(row: TaskRecord) {
           ><template #default="{ row }"
             ><div class="role-cell">
               <strong>{{ taskNames[row.kind] || row.kind }}</strong
-              ><small>#{{ row.id }}</small>
+              ><small
+                >#{{ row.id
+                }}<template v-if="row.scheduleName">
+                  · {{ row.scheduleName }} ·
+                  {{ row.trigger === 'manual' ? '手动' : '定时' }}</template
+                ></small
+              >
             </div></template
           ></ElTableColumn
         >
@@ -211,17 +239,22 @@ function details(row: TaskRecord) {
       />
     </div>
   </section>
-  <p class="list-footnote">
-    内置定时任务：每小时清理超过 24
-    小时仍未完成的上传；服务恢复后执行当前小时的清理。
-  </p>
   <ElDrawer v-model="drawer" title="任务详情" size="min(580px, 100vw)"
     ><ElDescriptions v-if="selected" :column="1" border>
       <ElDescriptionsItem label="任务 ID">{{ selected.id }}</ElDescriptionsItem
       ><ElDescriptionsItem label="类型">{{
         taskNames[selected.kind] || selected.kind
       }}</ElDescriptionsItem
-      ><ElDescriptionsItem label="状态">{{
+      ><ElDescriptionsItem v-if="selected.scheduleName" label="来源计划"
+        >{{ selected.scheduleName }} ·
+        {{
+          selected.trigger === 'manual' ? '手动执行' : '定时触发'
+        }}</ElDescriptionsItem
+      >
+      <ElDescriptionsItem v-if="selected.scheduledAt" label="计划时间">{{
+        timeLabel(selected.scheduledAt)
+      }}</ElDescriptionsItem>
+      <ElDescriptionsItem label="状态">{{
         stateLabel(selected.status, 'task')
       }}</ElDescriptionsItem
       ><ElDescriptionsItem label="执行次数"

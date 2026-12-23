@@ -36,7 +36,7 @@ Compose 的 gateway 使用独立 ingress 网络 `172.30.86.0/28`、固定地址 
 
 Nginx 参考配置包含 CSP、nosniff、Referrer-Policy 和禁止被嵌入的响应头。Element Plus 运行时样式需要 `style-src 'unsafe-inline'`；脚本仍限定同源。仅在真实 HTTPS 入口添加 `Strict-Transport-Security`，例如 `max-age=31536000`；本地 HTTP 示例不发送 HSTS。多级代理应在边缘覆盖不可信的转发头，并明确每一跳的信任关系。
 
-首次 `make init` 为 MySQL system/root/member 账号、认证与 RPC 生成随机凭证；保留已有 `.env`，不会自动更换正在使用的数据库密码。worker 不需要管理员 JWT 密钥。生产使用独立密码/服务密钥、数据库最小权限、受控 Redis 与私有对象存储。
+首次 `make init` 为 MySQL system/root/member 账号、RabbitMQ、认证与 RPC 生成随机凭证；保留已有 `.env`，不会自动更换正在使用的数据库密码。worker 不需要管理员 JWT 密钥。生产使用独立密码/服务密钥、数据库最小权限、受控 Redis 与私有对象存储。
 
 升级本次可靠性变更需先应用 system `00006`、`00007` 和 member `00002` 迁移，再更新服务。迁移进程使用独立连接，取消 2 秒读超时，由 10 分钟命令上下文限定 DDL；不自动回滚/截断审计历史。SQL 的 Down 仅用于可容纳原有列宽的数据，生产回滚前须检查 64 字符以上的审计名称。
 
@@ -46,7 +46,7 @@ Nginx 参考配置包含 CSP、nosniff、Referrer-Policy 和禁止被嵌入的�
 
 所有容器和 Go 进程统一读取 `TZ`（默认 `Asia/Shanghai`），使用 IANA 名称并随环境配置发布。Go 服务、worker、scheduler、probe 和领域命令均在启动时校验，空值和无效时区直接报错；不运行中修改 `time.Local`。Distroless 服务镜像包含 tzdata，Go 二进制也内嵌 IANA 数据，避免精简系统缺少时区。Compose 同时向 Nginx、MySQL 和 Redis 传递该值；固定版本的 MySQL/Redis 镜像自带所需时区数据。
 
-业务按日分组（文件目录、导出文件名）使用配置的日历时区。MySQL 系统时区跟随容器，应用及迁移连接显式设置 `time_zone=+00:00`，保持数据库的 NOW()、时间默认值、驱动读写和 UTC 接口契约一致。小时清理任务继续以 UTC 时间桶作为幂等标识。变更 TZ 后统一重建容器/重启进程；已有文件对象键和存储时间不重写。
+业务按日分组（文件目录、导出文件名）使用配置的日历时区。MySQL 系统时区跟随容器，应用及迁移连接显式设置 `time_zone=+00:00`，保持数据库的 NOW()、时间默认值、驱动读写和 UTC 接口契约一致。Cron 依据统一时区计算，计划时刻以 UTC 保存。切换时区后停用再启用受影响的计划，重新计算下次时间。变更 TZ 后统一重建容器/重启进程；已有文件对象键和存储时间不重写。
 
 ## 身份密钥
 
@@ -79,3 +79,9 @@ CA 证书与 tzdata 由 static 镜像提供，`TZ` 及 Go 内嵌时区数据继�
 ## 可观测性部署
 
 Grafana 查询权限、Docker socket 权限、OTLP 传输和尾部采样的部署边界见[可观测性生产配置](observability.md#生产配置)。
+
+## 消息与调度
+
+worker 用独立凭证连接 RabbitMQ，生产部署启用 `RABBITMQ_TLS=true` 并配置可信证书与对应端口。随仓库提供的 Compose 固定连接开发网络内的明文 RabbitMQ。各环境隔离虚拟主机、用户与队列名。监控最旧待投递 outbox、发布确认后超过 10 分钟仍未领取的任务、过期执行租约、未确认消息、死信积压、调度失败和最终失败任务。发布与消费连接各自重连，任一连接不可用都会影响就绪探针。调度器使用 MySQL 与 Redis，所有副本需使用相同环境、时区和数据库。多主机文件操作需共享存储。
+
+应用副本数与基础设施可用性分别规划。生产部署需要独立安排 RabbitMQ 集群、Redis 故障转移与数据库备份。迁移和扩容见[文件与任务](files-and-tasks.md#升级与多副本部署)。

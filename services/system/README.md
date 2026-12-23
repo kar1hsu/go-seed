@@ -15,7 +15,7 @@ bin/probe -rpc 127.0.0.1:19001 -ready   # 加上 MySQL/Redis 检查
 
 依赖延迟连接允许进程在数据库故障时存活；`CheckReady` 会实际检查依赖并返回 Unavailable。就绪检查上限 1.5 秒，保留调用方更短的 deadline。Redis 采用 go-zero 自带客户端与连接管理，禁止新增全局可变连接。
 
-协议见 [rpc/RPC.md](rpc/RPC.md)。运行 `go test ./services/system/...` 检查依赖失败与取消；`make smoke` 验证真实 MySQL/Redis。队列与定时任务使用 Asynq 的方向不变，worker/scheduler 留到第三阶段实现。
+协议见 [rpc/RPC.md](rpc/RPC.md)。运行 `go test ./services/system/...` 检查依赖失败与取消；`make smoke` 验证真实 MySQL、Redis、RabbitMQ 依赖和多副本就绪状态。worker 负责 outbox 投递与消费，scheduler 负责登记到期计划。
 
 ## 管理员认证与领域命令
 

@@ -103,6 +103,8 @@ API 按 `.api` 的 `@server` group 分目录。自定义模板先解决统一响
 
 repository 接口接收 context，分页、排序字段使用白名单。软删除按业务决定，不给所有表强制增加软删除。事务由 application 持有，外部 RPC 和慢任务不在长时间数据库事务中执行。
 
+可调度的任务类型在 `jobs.ScheduleKinds` 注册，任务处理逻辑在 `jobs.Service.Process` 中显式分发。后台只管理执行计划，增加新类型需要同步发布 worker、RPC 与 scheduler。参见[任务部署和测试](files-and-tasks.md)。
+
 任务消费者必须验证 payload 版本和必要字段，对可重试和永久失败分类；任务成功的依据是业务状态已经完成，而不只是 handler 返回 nil。重试耗尽的任务保留状态与原因，并提供带权限与审计的重试途径。创建外部副作用时，使用稳定幂等键或业务状态机。
 
 ## 前端约定
@@ -120,7 +122,7 @@ API client 统一处理基础 URL、超时、错误码、request ID 和 refresh 
 | 命令 | 行为 |
 | --- | --- |
 | `make doctor` | 检查 Go、goctl、protoc、插件、Node、pnpm 及固定版本 |
-| `make infra-up` | 启动本地 MySQL 与 Redis |
+| `make infra-up` | 启动本地 MySQL、Redis 和 RabbitMQ |
 | `make migrate` | 运行 system 和 member 领域 SQL 迁移 |
 | `make bootstrap` | 幂等创建初始管理员，不覆盖已有账号 |
 | `make dev` | 启动 API、RPC、管理端开发服务并统一处理退出 |
@@ -129,7 +131,9 @@ API client 统一处理基础 URL、超时、错误码、request ID 和 refresh 
 | `make gen-web` | 从契约生成 OpenAPI 与 TypeScript client |
 | `make sync-resources` | 显式同步 system 权限目录，保留普通角色授权；菜单由 gen-web 校验和编译 |
 | `make check` | 格式、静态检查、类型检查及契约一致性 |
-| `make test` | 不依赖外部服务的测试，包含内存 gRPC；真实依赖单独用 `make smoke` |
+| `make test` | 不依赖外部服务的测试，包含内存 gRPC。真实依赖单独用 `make smoke` |
+| `make test-rbac` | 在真实 MySQL、Redis、RabbitMQ 上验证权限、并发调度、任务租约、消息重投和死信 |
+| `make test-task-recovery` | 在独立的临时 Compose 项目内验证双副本和故障恢复，等待实际租约到期 |
 | `make build` | 构建各进程与前端 |
 | `make new-module DOMAIN=<domain> RESOURCE=<resource>` | 样板稳定后增加；默认不覆盖已有文件 |
 
