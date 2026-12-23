@@ -3,7 +3,12 @@ import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { ArrowDown, Search } from '@element-plus/icons-vue'
 import { ElButton, ElInput } from 'element-plus'
 import AdminDialog from './AdminDialog.vue'
-import { filterIcons } from './icon-search'
+import {
+  commonIcons,
+  filterIcons,
+  iconKeywords,
+  searchSelection,
+} from './icon-search'
 import { loadIcons, menuIcon, type IconCatalog } from '../router/navigation'
 
 const props = defineProps<{ disabled?: boolean }>()
@@ -15,15 +20,44 @@ const search = ref('')
 const input = ref<InstanceType<typeof ElInput>>()
 const grid = ref<HTMLElement>()
 const preview = ref('')
+const filters = ['全部', '常用', '最近使用'] as const
+const category = ref<(typeof filters)[number]>('全部')
+const recent = ref<string[]>([])
+const recentKey = 'admin:recent-menu-icons'
 const names = computed(() => Object.keys(icons.value ?? {}).sort())
-const results = computed(() => filterIcons(names.value, search.value))
-const active = computed(() => preview.value || results.value[0] || '')
+const results = computed(() => {
+  if (category.value === '全部') return filterIcons(names.value, search.value)
+  const group = category.value === '常用' ? commonIcons : recent.value
+  return group.filter((name) => names.value.includes(name))
+})
+const selection = computed(() =>
+  searchSelection(results.value, search.value, value.value),
+)
+const active = computed(
+  () => preview.value || selection.value || results.value[0] || '',
+)
+
+function changeGroup(group: typeof category.value) {
+  search.value = ''
+  category.value = group
+  preview.value = ''
+  grid.value?.scrollTo(0, 0)
+}
 
 async function open() {
   if (props.disabled) return
   visible.value = true
   failed.value = false
-  search.value = ''
+  changeGroup('全部')
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(recentKey) || '[]')
+    if (Array.isArray(stored))
+      recent.value = [
+        ...new Set(stored.filter((n): n is string => typeof n === 'string')),
+      ].slice(0, 20)
+  } catch {
+    /* Storage may be disabled. */
+  }
   preview.value = value.value
   try {
     icons.value ??= await loadIcons()
@@ -48,18 +82,29 @@ function choose(name: string) {
   if (props.disabled || !icons.value || !Object.hasOwn(icons.value, name))
     return
   value.value = name
+  recent.value = [name, ...recent.value.filter((n) => n !== name)].slice(0, 20)
+  try {
+    localStorage.setItem(recentKey, JSON.stringify(recent.value))
+  } catch {
+    /* A storage error must not block selection. */
+  }
   visible.value = false
 }
 
 function navigate(event: KeyboardEvent) {
-  if (event.isComposing || !grid.value || !results.value.length) return
+  if (event.isComposing || event.keyCode === 229) return
+  if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+    event.preventDefault()
+    if (selection.value) choose(selection.value)
+    return
+  }
+  if (!grid.value || !results.value.length) return
   const buttons = grid.value.querySelectorAll('button')
   const index = Array.from(buttons).findIndex(
     (button) => button === event.target,
   )
   if (index < 0 && !(event.target instanceof HTMLInputElement)) return
-  if (index < 0 && !['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key))
-    return
+  if (index < 0 && !['ArrowDown', 'ArrowUp'].includes(event.key)) return
   const columns = getComputedStyle(grid.value).gridTemplateColumns.split(
     ' ',
   ).length
@@ -69,10 +114,7 @@ function navigate(event: KeyboardEvent) {
     ArrowLeft: -1,
     ArrowRight: 1,
   }
-  if (index < 0 && event.key === 'Enter') {
-    event.preventDefault()
-    choose(results.value[0])
-  } else if (Object.hasOwn(steps, event.key)) {
+  if (Object.hasOwn(steps, event.key)) {
     event.preventDefault()
     const target =
       index < 0
@@ -84,7 +126,8 @@ function navigate(event: KeyboardEvent) {
   }
 }
 
-watch(search, () => {
+watch(search, (query) => {
+  if (query.trim()) category.value = '全部'
   preview.value = ''
   grid.value?.scrollTo(0, 0)
 })
@@ -119,6 +162,17 @@ watch(search, () => {
         aria-label="搜索图标"
         placeholder="搜索图标名称或中文关键词，如 User、用户"
       />
+      <div class="icon-categories" role="group" aria-label="图标分组">
+        <button
+          v-for="group in filters"
+          :key="group"
+          type="button"
+          :aria-pressed="category === group"
+          @click="changeGroup(group)"
+        >
+          {{ group }}
+        </button>
+      </div>
       <div v-if="failed" class="icon-message" role="alert">
         加载图标失败
         <ElButton link type="primary" @click="open">重试</ElButton>
@@ -127,8 +181,10 @@ watch(search, () => {
         正在加载图标…
       </div>
       <div v-else-if="!results.length" class="icon-message" role="status">
-        未找到匹配图标
-        <ElButton link type="primary" @click="search = ''">清空搜索</ElButton>
+        {{ category === '最近使用' ? '暂无最近使用的图标' : '未找到匹配图标' }}
+        <ElButton link type="primary" @click="changeGroup('全部')">{{
+          search ? '清空搜索' : '查看全部'
+        }}</ElButton>
       </div>
       <div
         v-else
@@ -142,7 +198,7 @@ watch(search, () => {
           v-for="name in results"
           :key="name"
           type="button"
-          :title="name"
+          :title="name + ' · ' + iconKeywords(name).split(' ')[0]"
           :aria-label="name"
           :aria-pressed="name === value"
           :tabindex="name === active ? 0 : -1"
@@ -197,6 +253,28 @@ watch(search, () => {
   margin-left: auto;
   color: var(--ui-muted);
   flex-shrink: 0;
+}
+.icon-categories {
+  display: flex;
+  gap: 4px;
+  margin-top: 12px;
+}
+.icon-categories button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--ui-small-radius);
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: var(--ui-control-size);
+}
+.icon-categories button:hover {
+  background: var(--ui-hover);
+  color: var(--ui-accent-hover);
+}
+.icon-categories button[aria-pressed='true'] {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+  font-weight: 600;
 }
 .icon-grid,
 .icon-message {

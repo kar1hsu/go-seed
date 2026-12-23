@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { ElButton, ElPagination } from 'element-plus'
 import { RefreshRight } from '@element-plus/icons-vue'
+import TableOptions from './TableOptions.vue'
+import type { TableSettings } from './table-settings'
 
 defineProps<{
   title: string
+  table?: TableSettings
   total: number
   loading: boolean
   refreshLabel?: string
@@ -23,6 +26,7 @@ const pageSize = defineModel<number>('pageSize', { required: true })
       </h2>
       <div class="table-tools">
         <slot name="tools" />
+        <TableOptions v-if="table" :table="table" />
         <ElButton
           :icon="RefreshRight"
           :loading="loading"
@@ -51,3 +55,9 @@ const pageSize = defineModel<number>('pageSize', { required: true })
     </div>
   </section>
 </template>
+
+<style scoped>
+.table-tools {
+  flex-wrap: wrap;
+}
+</style>

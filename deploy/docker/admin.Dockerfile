@@ -6,6 +6,7 @@ RUN pnpm install --frozen-lockfile
 COPY web/admin/ ./
 ARG ADMIN_WEB_PATH=/admin
 ARG VITE_PROJECT_NAME
+ARG VITE_BUILD_REVISION=local
 RUN pnpm build
 
 FROM scratch AS dist

@@ -1,4 +1,13 @@
 <script setup lang="ts">
+import ErrorNotice, {
+  showRequestError,
+} from '../../../components/ErrorNotice.vue'
+import {
+  requestFailure,
+  type Notice,
+} from '../../../components/request-failure'
+import TableOptions from '../../../components/TableOptions.vue'
+import { useTableSettings } from '../../../components/table-settings'
 import PageHeader from '../../../components/PageHeader.vue'
 import AdminDialog from '../../../components/AdminDialog.vue'
 import StatusIndicator from '../../../components/StatusIndicator.vue'
@@ -14,7 +23,6 @@ import {
   ElTableColumn,
   ElPagination,
   ElMessage,
-  ElMessageBox,
   type FormInstance,
 } from 'element-plus'
 import { Plus, RefreshRight, Delete } from '@element-plus/icons-vue'
@@ -23,11 +31,35 @@ import { resourceRules } from './form'
 import { useList } from '../../../composables/use-list'
 import ListFilters from '../../../components/ListFilters.vue'
 import DictionaryItemList from './DictionaryItemList.vue'
-import { authMessage, useAuthStore } from '../../auth/store'
+import { useAuthStore } from '../../auth/store'
+import { useActionConfirm } from '../../../composables/use-action-confirm'
 import { APIError } from '../../../lib/http'
 const auth = useAuthStore()
-const { query, filters, items, total, loading, error, load, search, reset } =
-  useList(settings.dictionaries)
+const confirmAction = useActionConfirm('system.dictionary.read')
+const table = useTableSettings('dictionary-items', [
+  {
+    key: 'label',
+    label: '显示标签',
+    minWidth: 120,
+    required: true,
+    tooltip: true,
+  },
+  { key: 'value', label: '字典值', minWidth: 120, tooltip: true },
+  { key: 'sort', label: '排序', width: 68 },
+  { key: 'enabled', label: '状态', width: 82 },
+])
+const {
+  query,
+  filters,
+  items,
+  total,
+  loading,
+  error,
+  load,
+  onPageChange,
+  search,
+  reset,
+} = useList(settings.dictionaries)
 const activeId = ref('')
 const active = computed(
   () =>
@@ -46,7 +78,7 @@ const formRef = ref<FormInstance>()
 const detailReady = ref(false)
 const saving = ref(false),
   detailLoading = ref(false),
-  formError = ref('')
+  formError = ref<Notice>('')
 const editable = computed(() =>
   auth.has(
     selected.value ? 'system.dictionary.update' : 'system.dictionary.create',
@@ -80,7 +112,7 @@ async function open(row?: Dictionary) {
       items: data.items.map((item) => ({ ...item, rowKey: ++rowKey })),
     })
   } catch (cause) {
-    if (attempt === sequence) formError.value = authMessage(cause)
+    if (attempt === sequence) formError.value = requestFailure(cause)
   } finally {
     if (attempt === sequence) detailLoading.value = false
   }
@@ -153,27 +185,33 @@ async function save() {
   } catch (cause) {
     formError.value =
       selected.value && cause instanceof APIError && cause.code === 100409
-        ? '字典已被修改，或系统配置仍在引用该字典或选项。请刷新后重试，或先调整关联配置。'
-        : authMessage(cause)
+        ? requestFailure(
+            cause,
+            '字典已被修改，或系统配置仍在引用该字典或选项。请刷新后重试，或先调整关联配置。',
+          )
+        : requestFailure(cause)
   } finally {
     saving.value = false
   }
 }
 async function remove(row: Dictionary) {
-  try {
-    await ElMessageBox.confirm(
-      `删除“${row.name}”及其全部字典项？此操作无法撤销。`,
-      '删除字典',
-      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
-    )
-  } catch {
-    return
-  }
+  const confirmed = await confirmAction({
+    permission: 'system.dictionary.delete',
+    message: `删除“${row.name}”及其全部字典项？此操作无法撤销。`,
+    title: '删除字典',
+    type: 'warning',
+    confirmButtonText: '删除',
+    valid: () =>
+      active.value?.id === row.id &&
+      active.value.revision === row.revision &&
+      !active.value.enabled,
+  })
+  if (!confirmed) return
   try {
     await settings.deleteDictionary(row.id, row.revision)
     ElMessage.success('字典已删除')
   } catch (cause) {
-    ElMessage.error(authMessage(cause))
+    showRequestError(cause)
   }
   await load()
 }
@@ -219,7 +257,7 @@ onBeforeUnmount(() => {
     @search="search"
     @reset="reset"
   />
-  <div v-if="error" class="error-notice" role="alert">{{ error }}</div>
+  <ErrorNotice v-if="error" :error="error" />
   <div
     v-else-if="active && auth.has('system.dictionary.read')"
     class="dictionary-browser"
@@ -254,7 +292,7 @@ onBeforeUnmount(() => {
         size="small"
         layout="sizes, prev, slot, next"
         class="dictionary-pager"
-        @change="load"
+        @change="onPageChange"
         >{{ query.page }} /
         {{ Math.ceil(total / query.pageSize) }}</ElPagination
       >
@@ -280,14 +318,14 @@ onBeforeUnmount(() => {
             :title="active.enabled ? '请先停用字典' : '删除字典'"
             @click="remove(active)"
             >删除</ElButton
-          >
+          ><TableOptions :table="table" />
         </div>
       </div>
       <div class="detail-meta">
         <StatusIndicator :enabled="active.enabled" />
         <span v-if="active.description">{{ active.description }}</span>
       </div>
-      <DictionaryItemList :record="active" />
+      <DictionaryItemList :table="table" :record="active" />
     </section>
   </div>
   <div v-else class="panel plain-empty" role="status" :aria-busy="loading">
@@ -303,15 +341,15 @@ onBeforeUnmount(() => {
     :model-value="dialog"
     :title="selected ? (editable ? '编辑字典' : '查看字典') : '新增字典'"
     width="840px"
+    :draft="editable ? form : undefined"
+    :draft-loading="detailLoading"
     :busy="saving"
     @update:model-value="dialog = false"
   >
     <p class="dialog-intro">
       字典标识创建后不可修改。系统配置引用的字典项可以改标签和排序，不能停用、移除或改值。
     </p>
-    <div v-if="formError" class="error-notice" role="alert">
-      {{ formError }}
-    </div>
+    <ErrorNotice v-if="formError" :error="formError" />
     <p v-if="detailLoading" role="status">正在加载字典…</p>
     <ElForm
       ref="formRef"
@@ -405,8 +443,8 @@ onBeforeUnmount(() => {
         ></ElTableColumn>
       </ElTable>
     </ElForm>
-    <template #footer
-      ><ElButton :disabled="saving" @click="dialog = false">{{
+    <template #footer="{ close }"
+      ><ElButton :disabled="saving" @click="close">{{
         editable ? '取消' : '关闭'
       }}</ElButton
       ><ElButton

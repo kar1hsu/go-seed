@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 from project import compose_name, project_name
@@ -31,6 +32,20 @@ def deployment_lock():
         os.close(fd)
 
 
+def revision(root=ROOT):
+    if not (root / '.git').exists():
+        return 'local'
+    def git(*args):
+        return subprocess.check_output(['git', *args], cwd=root, text=True, stderr=subprocess.DEVNULL).strip()
+    try:
+        value = git('rev-parse', '--short=12', 'HEAD')
+        if re.fullmatch(r'[0-9a-f]{12,64}', value):
+            return value + ('-dirty' if git('status', '--porcelain', '--', 'web/admin', 'deploy/docker/admin.Dockerfile') else '')
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return 'local'
+
+
 def local_build_environment(root=ROOT):
     if (root / ENV_FILE).is_file():
         source = environment(root)
@@ -38,7 +53,7 @@ def local_build_environment(root=ROOT):
         # A CI build may follow make new without creating local credentials.
         name = project_name(root, {}, os.getenv('PROJECT_NAME', ''))
         source = dict(os.environ, PROJECT_NAME=name)
-    return service_environment(source, 'web')
+    return dict(service_environment(source, 'web'), VITE_BUILD_REVISION=revision(root))
 
 
 def web_base(settings):
@@ -136,6 +151,7 @@ def build(base, project):
         subprocess.run(['docker', 'build', '-f', str(ROOT / 'deploy/docker/admin.Dockerfile'), '--target', 'dist',
                         '--build-arg', 'ADMIN_WEB_PATH=' + base,
                         '--build-arg', 'VITE_PROJECT_NAME=' + project,
+                        '--build-arg', 'VITE_BUILD_REVISION=' + revision(),
                         '--output', 'type=local,dest=dist', str(ROOT)], cwd=tmp, check=True)
         dist = Path(tmp) / 'dist'
         digest, _ = inspect_dist(dist)
@@ -153,7 +169,9 @@ def build(base, project):
         return target
 
 
-def publish(settings, *, rollback=False, check=True):
+@contextmanager
+def switching(settings, *, rollback=False, check=True):
+    """Retain both original releases until the caller's health checks succeed."""
     if any(p.is_symlink() for p in (ROOT / '.data', WEB.parent, WEB)):
         raise SystemExit('Refusing a symlinked admin-web directory.')
     current, previous = release('current'), release('previous')
@@ -170,9 +188,8 @@ def publish(settings, *, rollback=False, check=True):
     if rollback and target.name != 'release-' + inspect_dist(target)[0]:
         raise SystemExit('Previous admin-web release failed integrity check.')
     if target == current:
-        if check:
-            verify(settings, target)
-        return target
+        yield target
+        return
     old = live_directory()
     pair = Path(tempfile.mkdtemp(dir=WEB, prefix='pair-'))
     try:
@@ -181,8 +198,7 @@ def publish(settings, *, rollback=False, check=True):
             (pair / 'previous').symlink_to('../' + current.name)
         pair.chmod(0o755)
         switch(pair)
-        if check:
-            verify(settings, target)
+        yield target
     except BaseException:
         if old is not None:
             switch(old)
@@ -190,12 +206,20 @@ def publish(settings, *, rollback=False, check=True):
             (WEB / 'live').unlink(missing_ok=True)
         shutil.rmtree(pair)
         raise
-    if old is not None:
-        shutil.rmtree(old)
-    if previous and previous not in (target, current):
-        shutil.rmtree(previous)
+    for stale in (old, previous):
+        if stale and stale not in (target, current):
+            try:
+                shutil.rmtree(stale)
+            except OSError as exc:
+                print(f'Published. Could not remove stale {stale.name}: {exc}', file=sys.stderr)
     print(f'admin-web: {target.name[:20]}')
-    return target
+
+
+def publish(settings, *, rollback=False, check=True):
+    with switching(settings, rollback=rollback, check=check) as target:
+        if check:
+            verify(settings, target)
+        return target
 
 
 if __name__ == '__main__':

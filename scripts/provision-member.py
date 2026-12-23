@@ -15,7 +15,7 @@ if database == env['MYSQL_DATABASE'].lower() or user == env['MYSQL_USER'].lower(
 def quote(value):
     return "'" + value.replace('\\', '\\\\').replace("'", "''") + "'"
 sql = f"CREATE DATABASE IF NOT EXISTS `{database}` CHARACTER SET utf8mb4;\nCREATE USER IF NOT EXISTS {quote(user)}@'%' IDENTIFIED BY {quote(password)};\nGRANT ALL PRIVILEGES ON `{database}`.* TO {quote(user)}@'%';\n"
-command = [*checked(env), 'exec','-T','-e','MYSQL_PWD','mysql','mysql','-uroot']
+command = [*checked(env, maintenance=True), 'exec','-T','-e','MYSQL_PWD','mysql','mysql','-uroot']
 result = subprocess.run(command, input=sql, text=True, cwd=root, env=docker_env(env, MYSQL_PWD=env['MYSQL_ROOT_PASSWORD']), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 if result.returncode:
     raise SystemExit('Member database provisioning failed; check the GoSeed MySQL instance and credentials')

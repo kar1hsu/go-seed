@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import ErrorNotice from '../../../components/ErrorNotice.vue'
+import ListTable from '../../../components/ListTable.vue'
+import { useTableSettings } from '../../../components/table-settings'
 import DateRangeFilter from '../../../components/DateRangeFilter.vue'
 import { localInterval, type DateRange } from '../../../lib/date-range'
 import PageHeader from '../../../components/PageHeader.vue'
@@ -17,12 +20,19 @@ import {
   ElTableColumn,
   ElTag,
 } from 'element-plus'
-import { Search, RefreshLeft } from '@element-plus/icons-vue'
+import FilterForm from '../../../components/FilterForm.vue'
 import { useAuthStore } from '../../auth/store'
 import { createAuditState } from './state'
 import type { AuditLog } from './api'
 
 const auth = useAuthStore()
+const table = useTableSettings('audit', [
+  { key: 'createdAt', label: '操作时间', width: 185 },
+  { key: 'actorName', label: '操作人', minWidth: 150 },
+  { key: 'actionName', label: '操作类型', minWidth: 170, required: true },
+  { key: 'targetName', label: '操作对象', minWidth: 215 },
+  { key: 'source', label: '来源', width: 110 },
+])
 const {
   query,
   items,
@@ -67,6 +77,10 @@ function clearActor() {
   actorLabel.value = ''
   search()
 }
+function clearTrace() {
+  filters.traceId = ''
+  search()
+}
 function byTrace(traceId: string) {
   filters.traceId = traceId
   close()
@@ -106,13 +120,20 @@ function targetName(type: string) {
     title="操作日志"
     description="默认查询最近 90 天，最长可查一年。超过 10,000 条请缩小筛选范围。"
   />
-  <form class="audit-filters" @submit.prevent="search">
+  <FilterForm
+    class="audit-filters"
+    :loading="loading"
+    @search="search"
+    @reset="reset"
+    @collapse="filters.traceId = query.traceId"
+  >
     <label
       ><span>关键词</span
       ><ElInput
         v-model="filters.keyword"
         placeholder="操作人 / 操作对象"
         aria-label="日志关键词"
+        @clear="search"
         maxlength="64"
         clearable
     /></label>
@@ -122,6 +143,7 @@ function targetName(type: string) {
         v-model="filters.action"
         placeholder="全部操作"
         aria-label="操作类型"
+        @change="search"
         clearable
         ><ElOption
           v-for="action in actions"
@@ -140,32 +162,34 @@ function targetName(type: string) {
         @change="search"
       />
     </div>
-    <label
-      ><span>Trace ID</span
-      ><ElInput
-        v-model="filters.traceId"
-        placeholder="输入完整 Trace ID"
-        aria-label="Trace ID"
-        maxlength="32"
-        clearable
-    /></label>
-    <div class="filter-actions">
-      <ElButton
-        type="primary"
-        native-type="submit"
-        :icon="Search"
-        :loading="loading"
-        >查询</ElButton
-      ><ElButton text :icon="RefreshLeft" @click="reset">重置</ElButton>
-    </div>
-    <div v-if="actorLabel" class="actor-filter">
-      <ElTag closable effect="plain" @close="clearActor"
-        >操作人：{{ actorLabel }}</ElTag
-      >
-    </div>
-  </form>
-  <div v-if="error" class="error-notice" role="alert">{{ error }}</div>
+
+    <template #advanced>
+      <label class="trace-filter">
+        <span>Trace ID</span>
+        <ElInput
+          v-model="filters.traceId"
+          placeholder="输入完整 Trace ID"
+          aria-label="Trace ID"
+          maxlength="32"
+          clearable
+          @clear="search"
+        />
+      </label>
+    </template>
+    <template #active>
+      <div v-if="actorLabel || query.traceId" class="applied-filters">
+        <ElTag v-if="actorLabel" closable effect="plain" @close="clearActor"
+          >操作人：{{ actorLabel }}</ElTag
+        >
+        <ElTag v-if="query.traceId" closable effect="plain" @close="clearTrace"
+          >Trace ID：{{ query.traceId }}</ElTag
+        >
+      </div>
+    </template>
+  </FilterForm>
+  <ErrorNotice v-if="error" :error="error" />
   <ListPanel
+    :table="table"
     title="日志列表"
     :total="total"
     :loading="loading"
@@ -179,52 +203,41 @@ function targetName(type: string) {
     <template #tools
       ><span class="audit-hint">仅记录已提交的操作</span></template
     >
-    <ElTable
+    <ListTable
+      :table="table"
       :data="items"
-      row-key="id"
       :empty-text="loading ? '加载中…' : '暂无操作记录'"
     >
-      <ElTableColumn label="操作时间" width="185"
-        ><template #default="{ row }">{{
-          time(row.createdAt)
-        }}</template></ElTableColumn
+      <template #createdAt="{ row }">{{ time(row.createdAt) }}</template>
+      <template #actorName="{ row }"
+        ><div class="audit-person">
+          <ElButton link type="primary" @click="byActor(row as AuditLog)">{{
+            row.actorName
+          }}</ElButton
+          ><small>{{ row.actorUsername }}</small>
+        </div></template
       >
-      <ElTableColumn label="操作人" min-width="150"
-        ><template #default="{ row }"
-          ><div class="audit-person">
-            <ElButton link type="primary" @click="byActor(row as AuditLog)">{{
-              row.actorName
-            }}</ElButton
-            ><small>{{ row.actorUsername }}</small>
-          </div></template
-        ></ElTableColumn
+      <template #targetName="{ row }"
+        ><div class="role-cell">
+          <strong>{{ row.targetName }}</strong
+          ><small>{{ targetName(row.targetType) }} · {{ row.targetKey }}</small>
+        </div></template
       >
-      <ElTableColumn prop="actionName" label="操作类型" min-width="170" />
-      <ElTableColumn label="操作对象" min-width="215"
-        ><template #default="{ row }"
-          ><div class="role-cell">
-            <strong>{{ row.targetName }}</strong
-            ><small
-              >{{ targetName(row.targetType) }} · {{ row.targetKey }}</small
-            >
-          </div></template
-        ></ElTableColumn
+      <template #source="{ row }"
+        ><ElTag size="small" type="info" effect="plain">{{
+          row.source === 'command' ? '运维命令' : '管理后台'
+        }}</ElTag></template
       >
-      <ElTableColumn label="来源" width="110"
-        ><template #default="{ row }"
-          ><ElTag size="small" type="info" effect="plain">{{
-            row.source === 'command' ? '运维命令' : '管理后台'
-          }}</ElTag></template
-        ></ElTableColumn
-      >
-      <ElTableColumn label="操作" width="95" fixed="right"
-        ><template #default="{ row }"
-          ><ElButton link type="primary" @click="open(row.id)"
-            >详情</ElButton
-          ></template
-        ></ElTableColumn
-      >
-    </ElTable>
+      <template #default>
+        <ElTableColumn label="操作" :resizable="false" width="95" fixed="right"
+          ><template #default="{ row }"
+            ><ElButton link type="primary" @click="open(row.id)"
+              >详情</ElButton
+            ></template
+          ></ElTableColumn
+        >
+      </template>
+    </ListTable>
   </ListPanel>
   <AdminDialog
     :model-value="!!selectedId"
@@ -233,10 +246,9 @@ function targetName(type: string) {
     @update:model-value="close"
   >
     <p v-if="detailLoading" class="muted" role="status">正在加载操作详情…</p>
-    <div v-if="detailError" class="error-notice" role="alert">
-      {{ detailError }}
+    <ErrorNotice v-if="detailError" :error="detailError">
       <ElButton link type="primary" @click="open(selectedId)">重试</ElButton>
-    </div>
+    </ErrorNotice>
     <template v-if="detail">
       <div class="audit-detail-heading">
         <h3>{{ detail.record.actionName }}</h3>
@@ -336,8 +348,25 @@ function targetName(type: string) {
   flex-basis: 275px;
 }
 
-.actor-filter {
+.trace-filter {
+  max-width: min(400px, 100%);
+}
+.applied-filters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
   width: 100%;
+}
+.applied-filters .el-tag {
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  padding-block: 4px;
+}
+.applied-filters :deep(.el-tag__content) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.4;
 }
 .audit-hint {
   font-size: 12px;

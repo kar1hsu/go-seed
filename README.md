@@ -32,7 +32,9 @@ make up
 | 操作 | 命令 |
 | --- | --- |
 | [仅发布 Vue，保留上版](docs/framework/deployment.md#仅发布后台页面) | `make web-publish`，回滚用 `make web-rollback` |
-| 重建本地服务镜像 | `make compose-up`，可能中断请求 |
+| 检查环境、状态与版本 | `make preflight`、`make status`、`make version` |
+| 重建服务镜像 / 同时发布 Vue | `make compose-up` / `make rebuild`，可能中断请求 |
+| [备份与恢复](docs/framework/release.md#停机备份) | 停写后执行 `make compose-down`、`make backup` |
 | 查看宿主机日志 | `make logs`，[Grafana](docs/framework/observability.md#本地集中查询) 默认关闭 |
 | 停止并保留数据 | `make compose-down` |
 
@@ -61,7 +63,7 @@ make infra-up migrate bootstrap
 make dev
 ```
 
-访问 [Vite 管理端](http://127.0.0.1:5273/admin/)。另开终端运行 `make smoke` 检查服务，按 Ctrl+C 结束联调后可用 `make infra-down` 停止基础设施。提交前执行 `make check test build`，其他验证见[开发约定](docs/framework/development-guide.md#验证要求)。
+访问 [Vite 管理端](http://127.0.0.1:5273/admin/)。另开终端运行 `make smoke` 检查服务，按 Ctrl+C 结束联调后可用 `make infra-down` 停止基础设施。提交前执行 `make check test build`。发版前运行[完整验收](docs/framework/release.md#发版基线)，其他验证见[开发约定](docs/framework/development-guide.md#验证要求)。
 
 使用 AI 助手时可按需加载 [go-zero 参考资料](docs/framework/ai-development.md)，在项目根目录自行编写 `AGENTS.md`。常规开发、构建和测试均可跳过这一步。
 

@@ -43,14 +43,22 @@ class ProjectTests(unittest.TestCase):
 
     def test_local_web_build_requires_no_generated_environment(self):
         (self.root / 'go.mod').write_text('module example.org/apps/store/v2\n')
-        with patch.dict(os.environ, PROJECT_NAME='', VITE_UNSAFE_TOKEN='secret'):
+        with patch.dict(os.environ, PROJECT_NAME='', VITE_UNSAFE_TOKEN='secret', VITE_BUILD_REVISION='forged'):
             scoped = web.local_build_environment(self.root)
             self.assertEqual(scoped['VITE_PROJECT_NAME'], self.name)
             self.assertNotIn('VITE_UNSAFE_TOKEN', scoped)
+            self.assertEqual(scoped['VITE_BUILD_REVISION'], 'local')
         with patch.dict(os.environ, PROJECT_NAME='store-dev'):
             scoped = web.local_build_environment(self.root)
             self.assertEqual(scoped['VITE_PROJECT_NAME'], project.compose_name('store-dev'))
         self.assertFalse((self.root / project.ENV_FILE).exists())
+
+    def test_version_only_exposes_commit_and_dirty_marker(self):
+        (self.root / '.git').mkdir()
+        with patch('web.subprocess.check_output', side_effect=['ab123456cdef', '?? private-filename']):
+            self.assertEqual(web.revision(self.root), 'ab123456cdef-dirty')
+        with patch('web.subprocess.check_output', return_value='not-a-revision'):
+            self.assertEqual(web.revision(self.root), 'local')
 
     def test_first_install_skips_busy_port_without_crossing_editions(self):
         with patch('project.available', return_value=True):
@@ -121,7 +129,7 @@ class ProjectTests(unittest.TestCase):
 
     def test_shutdown_checks_owner_then_targets_only_this_project(self):
         with patch('compose.environment', return_value={'PROJECT_NAME': 'store'}), \
-             patch('compose.check_owner') as guard, patch('compose.subprocess.run') as run:
+             patch('compose.check_owner') as guard, patch('compose.deployment', return_value=None), patch('compose.subprocess.run') as run:
             guard.side_effect = SystemExit('foreign')
             with self.assertRaisesRegex(SystemExit, 'foreign'):
                 compose.main(['--profile', '*', 'down'])
@@ -155,6 +163,22 @@ class ProjectTests(unittest.TestCase):
         for row in ('other 10.240.0.0/16', self.name + '_ingress 10.240.81.0/28'):
             with patch('compose.output', side_effect=[['net'], [row]]), self.assertRaisesRegex(SystemExit, 'INGRESS_PREFIX'):
                 compose.check_network(settings)
+
+    def test_only_explicit_up_accepts_a_data_change(self):
+        (self.root / 'Makefile').write_bytes((ROOT / 'Makefile').read_bytes())
+        (self.root / 'scripts').mkdir()
+        (self.root / 'scripts/up.py').write_text('import os\nprint("confirm=" + os.getenv("CONFIRM_DATA_CHANGE", ""))\n')
+        def invoke(*args):
+            # Nested GNU Make prints directory messages on Linux. Inspect
+            # only the probe output, including when invoked from make test.
+            return subprocess.check_output(
+                ['make', '-s', '--no-print-directory', *args], cwd=self.root, text=True,
+                env=dict(os.environ, CONFIRM_DATA_CHANGE='inherited', MAKEFLAGS='', MAKELEVEL='1')).strip()
+        self.assertEqual(invoke('up'), 'confirm=')
+        self.assertEqual(invoke('up', 'CONFIRM_DATA_CHANGE=store'), 'confirm=store')
+        self.assertEqual(invoke('rebuild', 'CONFIRM_DATA_CHANGE=store'), 'confirm=')
+        self.assertEqual(invoke('up', 'CONFIRM_DATA_CHANGE=$(shell touch PWN)'), 'confirm=$(shell touch PWN)')
+        self.assertFalse((self.root / 'PWN').exists())
 
     def test_make_treats_project_name_as_data(self):
         (self.root / 'Makefile').write_bytes((ROOT / 'Makefile').read_bytes())

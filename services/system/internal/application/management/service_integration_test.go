@@ -31,7 +31,7 @@ var ctx = context.Background()
 type fixture struct {
 	db              *gorm.DB
 	a, b            *Service
-	auth            *auth.Service
+	auth            func() *auth.Service
 	root            string
 	rootID, superID uint64
 }
@@ -50,51 +50,85 @@ func code(t *testing.T, err error, want codes.Code) {
 }
 func setup(t *testing.T) *fixture {
 	t.Helper()
-	config := testdb.MySQL(t)
-	ddl, stop := context.WithTimeout(ctx, 90*time.Second)
+	return setupDatabase(t, testdb.MySQL(t))
+}
+
+func setupDatabase(t *testing.T, config dbx.MySQLConfig) *fixture {
+	// Migration, provisioning and the initial login share one bounded setup
+	// pool. A slow CI disk can stall even a session INSERT or COMMIT for >2s.
+	provision, stop := context.WithTimeout(t.Context(), 90*time.Second)
 	defer stop()
-	// Use the same DDL timeouts as the deployment command. Keep short
-	// socket timeouts for the actual application calls under test.
-	migrator, err := dbx.OpenMigrationMySQL(config)
+	seed, err := dbx.OpenMigrationMySQL(config)
 	require(t, err)
-	schema, err := migrator.DB()
+	schema, err := seed.DB()
 	require(t, err)
 	defer schema.Close()
-	require(t, migrations.Up(ddl, schema))
-	require(t, migrations.Up(ddl, schema))
+	require(t, migrations.Up(provision, schema))
+	require(t, migrations.Up(provision, schema))
+	tokens, err := identity.NewSigner(testidentity.Config(2, "admin", "test-rbac", "test-api", time.Hour))
+	require(t, err)
+	makeAuth := func(db *gorm.DB) *auth.Service {
+		t.Helper()
+		s, err := auth.New(repository.NewAuth(db), tokens, 24*time.Hour, func(context.Context, string) error { return nil })
+		require(t, err)
+		return s
+	}
+	makeService := func(db *gorm.DB) *Service {
+		t.Helper()
+		s, err := New(repository.NewRBAC(db), authorization.New(tokens.Verifier), nil, time.UTC)
+		require(t, err)
+		return s
+	}
+	as := makeAuth(seed)
+	_, err = as.Bootstrap(provision, "test_root", password, "Test root")
+	require(t, err)
+	created, err := makeService(seed).BootstrapRoot(provision, "test_root")
+	require(t, err)
+	if !created {
+		t.Fatal("root not bootstrapped")
+	}
+	session, err := as.Login(provision, "test_root", password)
+	require(t, err)
+	var super model.Role
+	require(t, seed.WithContext(provision).Where("code = ?", resources.SuperRole).First(&super).Error)
+
+	// Never hand the setup pool to a test. Exercise production timeouts and
+	// independent authorization caches. Only build an extra password verifier
+	// in tests that exercise authentication after setup.
 	db, err := dbx.OpenMySQL(config)
 	require(t, err)
 	pool, err := db.DB()
 	require(t, err)
 	t.Cleanup(func() { pool.Close() })
-	tokens, err := identity.NewSigner(testidentity.Config(2, "admin", "test-rbac", "test-api", time.Hour))
-	require(t, err)
-	as, err := auth.New(repository.NewAuth(db), tokens, 24*time.Hour, func(context.Context, string) error { return nil })
-	require(t, err)
-	makeService := func() *Service {
-		s, err := New(repository.NewRBAC(db), authorization.New(tokens.Verifier), nil, time.UTC)
-		require(t, err)
-		return s
+	return &fixture{
+		db: db, a: makeService(db), b: makeService(db),
+		auth: sync.OnceValue(func() *auth.Service { return makeAuth(db) }),
+		root: session.AccessToken, rootID: session.Admin.ID, superID: super.ID,
 	}
-	f := &fixture{db: db, a: makeService(), b: makeService(), auth: as}
-	_, err = as.Bootstrap(ctx, "test_root", password, "Test root")
-	require(t, err)
-	created, err := f.a.BootstrapRoot(ctx, "test_root")
-	require(t, err)
-	if !created {
-		t.Fatal("root not bootstrapped")
-	}
-	session, err := as.Login(ctx, "test_root", password)
-	require(t, err)
-	f.root = session.AccessToken
-	root, err := repository.NewAuth(db).ByUsername(ctx, "test_root")
-	require(t, err)
-	f.rootID = root.ID
-	var super model.Role
-	require(t, db.Where("code = ?", resources.SuperRole).First(&super).Error)
-	f.superID = super.ID
-	return f
 }
+
+// Exercise the same slow storage response on both sides of the fixture
+// boundary. The trigger is confined to this test's disposable schema.
+func TestSlowSessionInsertOnlyAllowedDuringSetup(t *testing.T) {
+	config := testdb.MySQL(t)
+	db, err := dbx.OpenMigrationMySQL(config)
+	require(t, err)
+	pool, err := db.DB()
+	require(t, err)
+	defer pool.Close()
+	prepare, cancel := context.WithTimeout(t.Context(), 90*time.Second)
+	defer cancel()
+	require(t, migrations.Up(prepare, pool))
+	require(t, db.WithContext(prepare).Exec(
+		"CREATE TRIGGER slow_session BEFORE INSERT ON admin_sessions FOR EACH ROW DO SLEEP(2.3)").Error)
+
+	f := setupDatabase(t, config)
+	_, err = f.a.Current(ctx, f.root)
+	require(t, err)
+	_, err = f.auth().Login(ctx, "test_root", password)
+	code(t, err, codes.Unavailable)
+}
+
 func TestAdministratorPasswordLength(t *testing.T) {
 	f := setup(t)
 	_, err := f.a.CreateAdministrator(ctx, f.root, "short_code", "测试账号", "七个字还不够用")
@@ -107,7 +141,7 @@ func (f *fixture) user(t *testing.T, name string) (uint64, string) {
 	t.Helper()
 	a, err := f.a.CreateAdministrator(ctx, f.root, name, name, password)
 	require(t, err)
-	s, err := f.auth.Login(ctx, name, password)
+	s, err := f.auth().Login(ctx, name, password)
 	require(t, err)
 	return a.ID, s.AccessToken
 }
@@ -219,7 +253,7 @@ func TestLastSuperAdministratorAndBootstrap(t *testing.T) {
 		code(t, err, codes.PermissionDenied)
 	}
 	code(t, f.a.AssignRoles(ctx, f.root, f.rootID, nil, f.adminRevision(t, f.rootID)), codes.FailedPrecondition)
-	code(t, f.auth.Disable(ctx, "test_root"), codes.FailedPrecondition)
+	code(t, f.auth().Disable(ctx, "test_root"), codes.FailedPrecondition)
 	secondID, second := f.user(t, "second_root")
 	f.assign(t, secondID, f.superID)
 	firstRevision, secondRevision := f.adminRevision(t, f.rootID), f.adminRevision(t, secondID)
@@ -264,7 +298,7 @@ func TestLastSuperAdministratorAndBootstrap(t *testing.T) {
 	if a.SuperAdmin {
 		t.Fatal("bootstrap escalated account")
 	}
-	code(t, f.auth.Disable(ctx, "second_root"), codes.FailedPrecondition)
+	code(t, f.auth().Disable(ctx, "second_root"), codes.FailedPrecondition)
 }
 func (f *fixture) menuRevision(t *testing.T) string {
 	t.Helper()

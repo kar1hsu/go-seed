@@ -25,6 +25,15 @@ const stack = Object.entries(project.dependencies).map(([name, version]) => ({
           ><ElDescriptionsItem label="管理端版本">{{
             project.version
           }}</ElDescriptionsItem
+          ><ElDescriptionsItem label="源码版本"
+            ><code>{{ project.revision }}</code></ElDescriptionsItem
+          ><ElDescriptionsItem v-if="project.builtAt" label="构建时间">
+            <time :datetime="project.builtAt">{{
+              new Date(project.builtAt).toLocaleString('zh-CN', {
+                hour12: false,
+                timeZoneName: 'short',
+              })
+            }}</time> </ElDescriptionsItem
           ><ElDescriptionsItem v-if="project.repository" label="项目仓库"
             ><a
               class="text-link"

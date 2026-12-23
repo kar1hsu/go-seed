@@ -39,6 +39,29 @@ try {
     await first
     assert.equal(state.items.value[0].id, 'new')
   })
+  test('a permission refresh invalidates pending reads even when filters stay the same', async () => {
+    const old = deferred()
+    const fresh = deferred()
+    let calls = 0
+    const state = createAuditState({
+      list: () => (++calls === 1 ? old.promise : fresh.promise),
+    })
+    const first = state.load()
+    assert.equal(state.load(), first)
+    state.clear()
+    const next = state.load()
+    assert.equal(calls, 2)
+    old.resolve(response('stale'))
+    await first
+    assert.equal(state.loading.value, true)
+    assert.equal(state.load(), next)
+    fresh.resolve({ ...response('current'), actions: [{ code: 'menu' }] })
+    await next
+    assert.equal(state.items.value[0].id, 'current')
+    assert.equal(state.total.value, 1)
+    state.clear()
+    assert.deepEqual(state.actions.value, [])
+  })
   test('closing or switching the dialog discards late sensitive detail', async () => {
     const a = deferred(),
       b = deferred()
@@ -87,6 +110,7 @@ try {
     await state.load()
     await state.load()
     assert.deepEqual(state.items.value, [])
+    assert.equal(state.total.value, 0)
     assert.ok(state.error.value)
     assert.equal(state.loading.value, false)
   })

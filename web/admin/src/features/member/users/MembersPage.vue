@@ -1,4 +1,13 @@
 <script setup lang="ts">
+import ErrorNotice, {
+  showRequestError,
+} from '../../../components/ErrorNotice.vue'
+import {
+  requestFailure,
+  type Notice,
+} from '../../../components/request-failure'
+import ListTable from '../../../components/ListTable.vue'
+import { useTableSettings } from '../../../components/table-settings'
 import ActionColumn, {
   type RowAction,
 } from '../../../components/ActionColumn.vue'
@@ -11,22 +20,46 @@ import {
   ElButton,
   ElDescriptions,
   ElDescriptionsItem,
-  ElTable,
   ElTableColumn,
   ElMessage,
-  ElMessageBox,
   ElEmpty,
 } from 'element-plus'
 import { members, type MemberUser, type MemberDetail } from './api'
 import { useList } from '../../../composables/use-list'
 import ListFilters from '../../../components/ListFilters.vue'
-import { authMessage, useAuthStore } from '../../auth/store'
+import { useAuthStore } from '../../auth/store'
+import { useActionConfirm } from '../../../composables/use-action-confirm'
 const auth = useAuthStore()
-const { query, filters, items, total, loading, error, load, search, reset } =
-  useList(members.list)
+const confirmAction = useActionConfirm('member.user.read')
+const table = useTableSettings('members', [
+  { key: 'id', label: 'ID', width: 90 },
+  {
+    key: 'username',
+    label: '账号',
+    minWidth: 160,
+    required: true,
+    tooltip: true,
+  },
+  { key: 'nickname', label: '昵称', minWidth: 160, tooltip: true },
+  { key: 'enabled', label: '状态', width: 100 },
+  { key: 'lastLoginAt', label: '最近登录', minWidth: 180 },
+  { key: 'createdAt', label: '注册时间', minWidth: 180 },
+])
+const {
+  query,
+  filters,
+  items,
+  total,
+  loading,
+  error,
+  load,
+  onPageChange,
+  search,
+  reset,
+} = useList(members.list)
 const dialog = ref(false),
   detail = ref<MemberDetail | null>(null),
-  detailError = ref(''),
+  detailError = ref<Notice>(''),
   detailLoading = ref(false),
   saving = ref(false)
 let sequence = 0
@@ -52,28 +85,23 @@ async function open(user: MemberUser) {
     const result = await members.detail(user.id)
     if (attempt === sequence) detail.value = result
   } catch (error) {
-    if (attempt === sequence) detailError.value = authMessage(error)
+    if (attempt === sequence) detailError.value = requestFailure(error)
   } finally {
     if (attempt === sequence) detailLoading.value = false
   }
 }
 async function toggle(user: MemberUser) {
   if (saving.value) return
-  try {
-    await ElMessageBox.confirm(
-      user.enabled
-        ? `停用「${user.nickname}」后，全部登录会话会立即失效。`
-        : `启用「${user.nickname}」后，用户可重新登录。`,
-      user.enabled ? '停用会员' : '启用会员',
-      {
-        type: 'warning',
-        confirmButtonText: user.enabled ? '确认停用' : '确认启用',
-        cancelButtonText: '取消',
-      },
-    )
-  } catch {
-    return
-  }
+  const confirmed = await confirmAction({
+    permission: 'member.user.update_status',
+    message: user.enabled
+      ? `停用「${user.nickname}」后，全部登录会话会立即失效。`
+      : `启用「${user.nickname}」后，用户可重新登录。`,
+    title: user.enabled ? '停用会员' : '启用会员',
+    type: 'warning',
+    confirmButtonText: user.enabled ? '确认停用' : '确认启用',
+  })
+  if (!confirmed || saving.value) return
   saving.value = true
   try {
     await members.status(user, !user.enabled)
@@ -81,7 +109,7 @@ async function toggle(user: MemberUser) {
     await load()
     if (dialog.value && detail.value?.user.id === user.id) await open(user)
   } catch (error) {
-    ElMessage.error(authMessage(error))
+    showRequestError(error)
     await load()
   } finally {
     saving.value = false
@@ -132,6 +160,7 @@ function rowActions(row: MemberUser) {
     @reset="reset"
   />
   <ListPanel
+    :table="table"
     title="会员列表"
     :total="total"
     :loading="loading"
@@ -139,56 +168,30 @@ function rowActions(row: MemberUser) {
     v-model:page-size="query.pageSize"
     @refresh="load"
     refresh-label="刷新"
-    @change="load"
+    @change="onPageChange"
   >
-    <template #notice
-      ><div v-if="error" class="error-notice" role="alert">
-        {{ error }}
-      </div></template
-    >
-    <ElTable
+    <template #notice><ErrorNotice v-if="error" :error="error" /></template>
+    <ListTable
+      :table="table"
       :data="items"
-      row-key="id"
       :empty-text="loading ? '加载中…' : '暂无会员，用户注册后将显示在这里'"
     >
-      <ElTableColumn prop="id" label="ID" width="90" />
-      <ElTableColumn
-        prop="username"
-        label="账号"
-        min-width="160"
-        show-overflow-tooltip
-      />
-      <ElTableColumn
-        prop="nickname"
-        label="昵称"
-        min-width="160"
-        show-overflow-tooltip
-      />
-      <ElTableColumn label="状态" width="100"
-        ><template #default="{ row }"
-          ><StatusIndicator :enabled="row.enabled" /></template
-      ></ElTableColumn>
-      <ElTableColumn label="最近登录" min-width="180"
-        ><template #default="{ row }">{{
-          date(row.lastLoginAt)
-        }}</template></ElTableColumn
-      >
-      <ElTableColumn label="注册时间" min-width="180"
-        ><template #default="{ row }">{{
-          date(row.createdAt)
-        }}</template></ElTableColumn
-      >
-      <ActionColumn
-        :width="150"
-        :label="(row) => row.username"
-        :actions="rowActions"
-      />
-    </ElTable>
+      <template #enabled="{ row }"
+        ><StatusIndicator :enabled="row.enabled"
+      /></template>
+      <template #lastLoginAt="{ row }">{{ date(row.lastLoginAt) }}</template>
+      <template #createdAt="{ row }">{{ date(row.createdAt) }}</template>
+      <template #default>
+        <ActionColumn
+          :width="150"
+          :label="(row) => row.username"
+          :actions="rowActions"
+        />
+      </template>
+    </ListTable>
   </ListPanel>
   <AdminDialog v-model="dialog" title="会员详情" width="680px">
-    <div v-if="detailError" class="error-notice" role="alert">
-      {{ detailError }}
-    </div>
+    <ErrorNotice v-if="detailError" :error="detailError" />
     <div class="member-detail" :aria-busy="detailLoading">
       <p v-if="detailLoading" class="dialog-intro">加载会员资料…</p>
       <template v-if="detail">
