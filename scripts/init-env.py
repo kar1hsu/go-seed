@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 
 from project import ENV_FILE, compose_name, entries, local_defaults
-from env import admin_web_path, app_namespace, prepare_logs
+from env import admin_web_path, app_namespace, prepare_logs, validate_local
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -36,9 +36,8 @@ def initialize(root=ROOT):
         for key in ('ADMIN_BOOTSTRAP_PASSWORD', 'MYSQL_ROOT_PASSWORD'):
             if not existing.get(key) or existing[key] == defaults[key]:
                 raise SystemExit(f'Set a private {key} outside development before running make init.')
-    password = existing.get('ADMIN_BOOTSTRAP_PASSWORD') or defaults['ADMIN_BOOTSTRAP_PASSWORD']
-    if len(password) < 8 or len(password.encode('utf-8')) > 72 or '\0' in password:
-        raise SystemExit('ADMIN_BOOTSTRAP_PASSWORD must contain at least 8 characters and at most 72 UTF-8 bytes.')
+    validate_local(dict(ADMIN_BOOTSTRAP_PASSWORD=existing.get('ADMIN_BOOTSTRAP_PASSWORD') or defaults['ADMIN_BOOTSTRAP_PASSWORD'],
+                        LOG_GID=existing.get('LOG_GID')))
     settings = {**defaults,
         **{key: secrets.token_urlsafe(32) for key in ('MYSQL_PASSWORD', 'MEMBER_MYSQL_PASSWORD')},
         **{key: secrets.token_urlsafe(48) for key in ('MEMBER_ADMIN_RPC_SECRET', 'MEMBER_APP_RPC_SECRET', 'MEMBER_SYSTEM_RPC_SECRET', 'ADMIN_RPC_SECRET')},

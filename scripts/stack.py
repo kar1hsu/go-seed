@@ -50,4 +50,4 @@ if __name__ == '__main__':
     args = parser.parse_args()
     settings = environment()
     with project_lock(compose_name(settings['PROJECT_NAME'])):
-        apply(settings, checked(settings), args.disable)
+        apply(settings, checked(settings, maintenance=True), args.disable)

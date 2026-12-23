@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ElInput, ElSelect, ElOption, ElButton } from 'element-plus'
-import { RefreshLeft, Search } from '@element-plus/icons-vue'
+import { ElInput, ElSelect, ElOption } from 'element-plus'
+import { Search } from '@element-plus/icons-vue'
+import FilterForm from './FilterForm.vue'
 import type { Query } from '../lib/list-query'
 
 defineProps<{
@@ -20,9 +21,11 @@ const enabledOptions = [
 </script>
 
 <template>
-  <form
+  <FilterForm
     class="filter-panel management-filters"
-    @submit.prevent="$emit('search')"
+    :loading="loading"
+    @search="$emit('search')"
+    @reset="$emit('reset')"
   >
     <div
       v-if="'enabled' in filters"
@@ -47,6 +50,7 @@ const enabledOptions = [
       v-model="filters.status"
       :empty-values="[null, undefined]"
       aria-label="状态"
+      @change="$emit('search')"
     >
       <ElOption label="全部状态" value="" />
       <ElOption
@@ -64,12 +68,11 @@ const enabledOptions = [
       aria-label="关键词"
       maxlength="64"
       clearable
+      @clear="$emit('search')"
     />
-    <div class="filter-actions">
-      <ElButton type="primary" native-type="submit" :loading="loading"
-        >查询</ElButton
-      >
-      <ElButton text :icon="RefreshLeft" @click="$emit('reset')">重置</ElButton>
-    </div>
-  </form>
+    <template v-if="$slots.advanced" #advanced
+      ><slot name="advanced"
+    /></template>
+    <template v-if="$slots.active" #active><slot name="active" /></template>
+  </FilterForm>
 </template>

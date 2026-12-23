@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import ErrorNotice, {
+  showRequestError,
+} from '../../../components/ErrorNotice.vue'
+import ListTable from '../../../components/ListTable.vue'
+import { useTableSettings } from '../../../components/table-settings'
 import ActionColumn, {
   type RowAction,
 } from '../../../components/ActionColumn.vue'
@@ -10,11 +15,8 @@ import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ElButton,
-  ElTable,
-  ElTableColumn,
   ElTag,
   ElMessage,
-  ElMessageBox,
   ElDescriptions,
   ElDescriptionsItem,
 } from 'element-plus'
@@ -30,10 +32,29 @@ import {
 } from './api'
 import { useResourceList } from './use-resource-list'
 import ListFilters from '../../../components/ListFilters.vue'
-import { authMessage, useAuthStore } from '../../auth/store'
+import { useAuthStore } from '../../auth/store'
+import { useActionConfirm } from '../../../composables/use-action-confirm'
 const auth = useAuthStore()
-const { query, filters, items, total, loading, error, load, search, reset } =
-  useResourceList(tasks.list, true)
+const confirmAction = useActionConfirm('system.task.read')
+const table = useTableSettings('tasks', [
+  { key: 'kind', label: '任务', minWidth: 220, required: true },
+  { key: 'status', label: '状态', width: 105 },
+  { key: 'attempts', label: '执行次数', width: 100 },
+  { key: 'error', label: '最近结果', minWidth: 240, tooltip: true },
+  { key: 'createdAt', label: '提交时间', minWidth: 175 },
+])
+const {
+  query,
+  filters,
+  items,
+  total,
+  loading,
+  error,
+  load,
+  onPageChange,
+  search,
+  reset,
+} = useResourceList(tasks.list, true)
 const route = useRoute(),
   router = useRouter()
 function taskId(value: unknown) {
@@ -70,28 +91,28 @@ async function create() {
     ElMessage.success('导出任务已提交')
     await load()
   } catch (cause) {
-    ElMessage.error(authMessage(cause))
+    showRequestError(cause)
   } finally {
     creating.value = false
   }
 }
 async function retry(row: TaskRecord) {
-  try {
-    await ElMessageBox.confirm(
-      '确认重新执行此任务？系统会重新检查当前权限。',
-      '重试任务',
-      { confirmButtonText: '重试', cancelButtonText: '取消' },
-    )
-  } catch {
-    return
-  }
+  const confirmed = await confirmAction({
+    permission: 'system.task.retry',
+    message: '确认重新执行此任务？系统会重新检查当前权限。',
+    title: '重试任务',
+    confirmButtonText: '重试',
+    valid: () =>
+      items.value.some((current) => current.id === row.id && current.retryable),
+  })
+  if (!confirmed) return
   retrying.value = row.id
   try {
     await tasks.retry(row.id)
     ElMessage.success('任务已重新排队')
     await load()
   } catch (cause) {
-    ElMessage.error(authMessage(cause))
+    showRequestError(cause)
   } finally {
     retrying.value = ''
   }
@@ -100,7 +121,7 @@ async function download(row: TaskRecord) {
   try {
     await files.download(row.fileId, `dictionaries-${row.id}.csv`)
   } catch (cause) {
-    ElMessage.error(authMessage(cause))
+    showRequestError(cause)
   }
 }
 function details(row: TaskRecord) {
@@ -141,8 +162,9 @@ function rowActions(row: TaskRecord) {
     @search="search"
     @reset="resetSearch"
   />
-  <div v-if="error" class="error-notice" role="alert">{{ error }}</div>
+  <ErrorNotice v-if="error" :error="error" />
   <ListPanel
+    :table="table"
     title="任务列表"
     :total="total"
     :loading="loading"
@@ -150,7 +172,7 @@ function rowActions(row: TaskRecord) {
     v-model:page-size="query.pageSize"
     @refresh="load"
     :page-sizes="[10, 20, 50, 100]"
-    @current-change="load"
+    @current-change="onPageChange"
     @size-change="search"
   >
     <template #tools
@@ -163,68 +185,54 @@ function rowActions(row: TaskRecord) {
         >导出字典 CSV</ElButton
       ></template
     >
-    <ElTable
+    <ListTable
+      :table="table"
       :data="items"
-      row-key="id"
       :empty-text="loading ? '加载中…' : '暂无任务'"
     >
-      <ElTableColumn label="任务" min-width="220"
-        ><template #default="{ row }"
-          ><div class="role-cell">
-            <strong>{{ taskNames[row.kind] || row.kind }}</strong
-            ><small
-              >#{{ row.id
-              }}<template v-if="row.scheduleName">
-                · {{ row.scheduleName }} ·
-                {{ row.trigger === 'manual' ? '手动' : '定时' }}</template
-              ></small
-            >
-          </div></template
-        ></ElTableColumn
+      <template #kind="{ row }"
+        ><div class="role-cell">
+          <strong>{{ taskNames[row.kind] || row.kind }}</strong
+          ><small
+            >#{{ row.id
+            }}<template v-if="row.scheduleName">
+              · {{ row.scheduleName }} ·
+              {{ row.trigger === 'manual' ? '手动' : '定时' }}</template
+            ></small
+          >
+        </div></template
       >
-      <ElTableColumn label="状态" width="105"
-        ><template #default="{ row }"
-          ><ElTag
-            :type="
-              row.status === 'succeeded'
-                ? 'success'
-                : row.status === 'failed'
-                  ? 'danger'
-                  : row.status === 'running'
-                    ? 'primary'
-                    : 'info'
-            "
-            effect="plain"
-            size="small"
-            >{{ stateLabel(row.status, 'task') }}</ElTag
-          ></template
-        ></ElTableColumn
+      <template #status="{ row }"
+        ><ElTag
+          :type="
+            row.status === 'succeeded'
+              ? 'success'
+              : row.status === 'failed'
+                ? 'danger'
+                : row.status === 'running'
+                  ? 'primary'
+                  : 'info'
+          "
+          effect="plain"
+          size="small"
+          >{{ stateLabel(row.status, 'task') }}</ElTag
+        ></template
       >
-      <ElTableColumn label="执行次数" width="100"
-        ><template #default="{ row }"
-          >{{ row.attempts }} / {{ row.maxAttempts }}</template
-        ></ElTableColumn
+      <template #attempts="{ row }"
+        >{{ row.attempts }} / {{ row.maxAttempts }}</template
       >
-      <ElTableColumn
-        prop="error"
-        label="最近结果"
-        min-width="240"
-        show-overflow-tooltip
-        ><template #default="{ row }">{{
-          row.error || (row.status === 'succeeded' ? '执行成功' : '—')
-        }}</template></ElTableColumn
-      >
-      <ElTableColumn label="提交时间" min-width="175"
-        ><template #default="{ row }">{{
-          timeLabel(row.createdAt)
-        }}</template></ElTableColumn
-      >
-      <ActionColumn
-        :width="180"
-        :label="(row) => '任务 ' + row.id"
-        :actions="rowActions"
-      />
-    </ElTable>
+      <template #error="{ row }">{{
+        row.error || (row.status === 'succeeded' ? '执行成功' : '—')
+      }}</template>
+      <template #createdAt="{ row }">{{ timeLabel(row.createdAt) }}</template>
+      <template #default>
+        <ActionColumn
+          :width="180"
+          :label="(row) => '任务 ' + row.id"
+          :actions="rowActions"
+        />
+      </template>
+    </ListTable>
   </ListPanel>
   <AdminDialog v-model="dialog" title="任务详情" width="580px"
     ><ElDescriptions v-if="selected" :column="1" border>

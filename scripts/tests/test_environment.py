@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import compose
 from project import ENV_FILE, MINI, compose_name
-from env import environment, service_environment
+from env import environment, prepare_logs, service_environment, validate_local
 import stack
 spec = importlib.util.spec_from_file_location('init_env', ROOT / 'scripts/init-env.py')
 init_env = importlib.util.module_from_spec(spec)
@@ -29,6 +29,35 @@ class DevelopmentChecks(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         (self.root / 'scripts').mkdir()
+
+    def test_foreign_log_group_blocks_start_but_not_offline_verification(self):
+        settings = dict(ADMIN_BOOTSTRAP_PASSWORD='temporary', LOG_GID='48129')
+        with patch('os.geteuid', return_value=501), patch('os.getegid', return_value=20), \
+             patch('os.getgroups', return_value=[20, 101]):
+            validate_local(settings, archive=True)
+            with self.assertRaisesRegex(SystemExit, 'LOG_GID'):
+                validate_local(settings)
+            with self.assertRaisesRegex(SystemExit, 'LOG_GID'):
+                prepare_logs(self.root, 48129)
+            self.assertFalse((self.root / 'logs').exists())
+            validate_local(dict(settings, LOG_GID='101'))
+
+    def test_failed_log_chown_leaves_no_unwritable_directory_on_retry(self):
+        logs = self.root / 'logs'
+        existing = logs / 'admin-api'
+        existing.mkdir(parents=True)
+        file = existing / 'access.log'
+        file.write_text('keep')
+        gid = logs.stat().st_gid + 1
+        with patch('os.getgroups', return_value=[gid]), patch('os.chown') as chown:
+            chown.side_effect = PermissionError('denied')
+            with self.assertRaises(PermissionError):
+                prepare_logs(self.root, gid)
+            self.assertFalse((logs / 'app-api').exists())
+            chown.side_effect = None
+            prepare_logs(self.root, gid)
+        self.assertEqual((logs / 'app-api').stat().st_mode & 0o777, 0o770)
+        self.assertEqual(file.read_text(), 'keep')
 
     def test_doctor_only_reports_missing_ai_references(self):
         shutil.copy(ROOT / 'scripts/doctor.sh', self.root / 'scripts')
@@ -87,6 +116,9 @@ class EnvironmentTests(unittest.TestCase):
         cls.tool_dir.cleanup()
 
     def setUp(self):
+        clean = patch.dict(os.environ, PROJECT_NAME='')
+        clean.start()
+        self.addCleanup(clean.stop)
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name)
@@ -271,7 +303,7 @@ class EnvironmentTests(unittest.TestCase):
                     MEMBER_MYSQL_DATABASE='shop_member', MEMBER_MYSQL_USER='shop_member',
                     MEMBER_MYSQL_PASSWORD='generated-test-only-password')
         script = str(ROOT / 'scripts/provision-member.py')
-        with patch('env.environment', return_value=base.copy()), patch('builtins.print'), patch('compose.check_owner', return_value={}), \
+        with patch('env.environment', return_value=base.copy()), patch('builtins.print'), patch('compose.check_owner', return_value={}), patch('compose.deployment', return_value=None), \
              patch('subprocess.run') as run:
             run.return_value.returncode = 0
             runpy.run_path(script)

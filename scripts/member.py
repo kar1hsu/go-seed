@@ -9,7 +9,7 @@ args = sys.argv[1:]
 env = environment()
 if args and args[0] == '--compose':
     args = args[1:]
-    command = [*checked(env), 'run','--rm','--no-deps','-e','MEMBER_TOKEN_PUBLIC_KEY=','-e','MEMBER_TOKEN_PRIVATE_KEY=','-e','MEMBER_REFRESH_KEY=','--entrypoint','/app/memberctl','member-rpc']
+    command = [*checked(env, maintenance=True), 'run','--rm','--no-deps','-e','MEMBER_TOKEN_PUBLIC_KEY=','-e','MEMBER_TOKEN_PRIVATE_KEY=','-e','MEMBER_REFRESH_KEY=','--entrypoint','/app/memberctl','member-rpc']
     env = docker_env(env)
 else:
     command = ['go','run','./services/member/cmd/member']

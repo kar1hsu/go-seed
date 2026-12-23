@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ErrorNotice from '../../../components/ErrorNotice.vue'
 import { watch } from 'vue'
 import { ElButton, ElFormItem, ElOption, ElSelect } from 'element-plus'
 import { useDictionaryOptions } from './use-dictionary-options'
@@ -64,9 +65,9 @@ watch(ready, (flag) => emit('ready', flag), { immediate: true })
         :label="`${item.label}（${item.value}）`"
       />
     </ElSelect>
-    <div v-if="error" class="error-notice" role="alert">
-      {{ error }} <ElButton link type="primary" @click="load()">重试</ElButton>
-    </div>
+    <ErrorNotice v-if="error" :error="error">
+      <ElButton link type="primary" @click="load()">重试</ElButton>
+    </ErrorNotice>
     <div v-else-if="code && !loading && !options.length" class="field-hint">
       此字典暂无启用的字典项，请更换字典或先启用选项。
     </div>

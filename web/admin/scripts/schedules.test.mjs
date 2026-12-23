@@ -11,9 +11,8 @@ const server = await createServer({
   appType: 'custom',
 })
 try {
-  const { createRunRequests, scheduleTime } = await server.ssrLoadModule(
-    '/src/features/system/schedules/plan.ts',
-  )
+  const { createRunRequests, scheduleTime, taskPagePath } =
+    await server.ssrLoadModule('/src/features/system/schedules/plan.ts')
   await test('manual retries keep one key per plan until acknowledged', async () => {
     const calls = []
     const submit = createRunRequests(async (id, body) => {
@@ -71,6 +70,14 @@ try {
       )
     assert.deepEqual(pages('system.schedule.read'), ['/system/schedules'])
     assert.deepEqual(pages('system.task.read'), ['/system/tasks'])
+    const task = tree.groups[0].pages[1]
+    task.path = '/jobs/records'
+    const link = (allowed) =>
+      taskPagePath(presentationGroups(tree, (code) => code === allowed))
+    assert.equal(link('system.task.read'), '/jobs/records')
+    assert.equal(link('system.schedule.read'), undefined)
+    task.enabled = false
+    assert.equal(link('system.task.read'), undefined)
   })
 } finally {
   await server.close()

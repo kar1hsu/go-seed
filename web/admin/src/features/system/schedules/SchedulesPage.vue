@@ -1,4 +1,13 @@
 <script setup lang="ts">
+import ErrorNotice, {
+  showRequestError,
+} from '../../../components/ErrorNotice.vue'
+import {
+  requestFailure,
+  type Notice,
+} from '../../../components/request-failure'
+import ListTable from '../../../components/ListTable.vue'
+import { useTableSettings } from '../../../components/table-settings'
 import ActionColumn, {
   type RowAction,
 } from '../../../components/ActionColumn.vue'
@@ -17,32 +26,54 @@ import {
   ElOption,
   ElSwitch,
   ElMessage,
-  ElMessageBox,
-  ElTable,
-  ElTableColumn,
   ElTag,
   ElRadioGroup,
   ElRadio,
 } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
-import { authMessage, useAuthStore } from '../../auth/store'
+import { useAuthStore } from '../../auth/store'
 import { APIError } from '../../../lib/http'
-import { createRunRequests, scheduleTime } from './plan'
+import { useActionConfirm } from '../../../composables/use-action-confirm'
+import { presentationGroups } from '../../../router/menu-layout'
+import { createRunRequests, scheduleTime, taskPagePath } from './plan'
 import ListFilters from '../../../components/ListFilters.vue'
 import { useList } from '../../../composables/use-list'
 import { stateLabel } from '../files/api'
 import { schedules, type Schedule, type Kind } from './api'
 
 const auth = useAuthStore()
+const confirmAction = useActionConfirm('system.schedule.read')
+const tasksPath = computed(() =>
+  auth.has('system.task.read')
+    ? taskPagePath(presentationGroups(auth.navigation, auth.has))
+    : undefined,
+)
+const table = useTableSettings('schedules', [
+  { key: 'name', label: '计划名称', minWidth: 212, required: true },
+  { key: 'cron', label: 'Cron 表达式', minWidth: 146 },
+  { key: 'nextRunAt', label: '下次执行', minWidth: 178 },
+  { key: 'lastStatus', label: '最近任务', minWidth: 132 },
+  { key: 'enabled', label: '状态', width: 88 },
+])
 const timezone = ref(''),
   kinds = ref<Kind[]>([])
-const { query, filters, items, total, loading, error, load, search, reset } =
-  useList<Schedule>(async (query) => {
-    const result = await schedules.list(query)
-    timezone.value = result.timezone
-    kinds.value = result.kinds
-    return result
-  })
+const {
+  query,
+  filters,
+  items,
+  total,
+  loading,
+  error,
+  load,
+  onPageChange,
+  search,
+  reset,
+} = useList<Schedule>(async (query) => {
+  const result = await schedules.list(query)
+  timezone.value = result.timezone
+  kinds.value = result.kinds
+  return result
+})
 const timer = ref<ReturnType<typeof setInterval>>()
 onMounted(() => {
   timer.value = setInterval(() => {
@@ -59,7 +90,7 @@ onBeforeUnmount(() => clearInterval(timer.value))
 const selected = ref<Schedule | null>(null),
   dialog = ref(false),
   busy = ref(false),
-  formError = ref('')
+  formError = ref<Notice>('')
 const form = reactive({
   name: '',
   kind: '',
@@ -132,8 +163,11 @@ async function save() {
   } catch (cause) {
     formError.value =
       cause instanceof APIError && cause.code === 100400
-        ? '请检查计划名称和 Cron 表达式，确保存在下次执行时间'
-        : authMessage(cause)
+        ? requestFailure(
+            cause,
+            '请检查计划名称和 Cron 表达式，确保存在下次执行时间',
+          )
+        : requestFailure(cause)
     if (cause instanceof APIError && cause.code === 100409) await refresh()
   } finally {
     busy.value = false
@@ -157,20 +191,18 @@ async function act(row: Schedule, action: 'toggle' | 'delete' | 'run') {
         : row.enabled
           ? '已经提交的任务会继续执行。'
           : '将从下一个符合规则的时间开始执行。'
-  try {
-    await ElMessageBox.confirm(
-      '确认' + label + '“' + row.name + '”？' + detail,
-      label + '计划',
-      {
-        confirmButtonText: label,
-        cancelButtonText: '取消',
-        type: action === 'delete' ? 'warning' : 'info',
-      },
-    )
-  } catch {
-    return
-  }
-  if (busy.value) return
+  const confirmed = await confirmAction({
+    permission: 'system.schedule.' + (action === 'toggle' ? 'update' : action),
+    message: '确认' + label + '“' + row.name + '”？' + detail,
+    title: label + '计划',
+    confirmButtonText: label,
+    type: action === 'delete' ? 'warning' : 'info',
+    valid: () =>
+      items.value.some(
+        (current) => current.id === row.id && current.revision === row.revision,
+      ),
+  })
+  if (!confirmed || busy.value) return
   busy.value = true
   const { id, revision, name, cron, misfire, enabled } = row
   try {
@@ -190,7 +222,7 @@ async function act(row: Schedule, action: 'toggle' | 'delete' | 'run') {
       ElMessage.success('计划已' + label)
     }
   } catch (cause) {
-    ElMessage.error(authMessage(cause))
+    showRequestError(cause)
   } finally {
     await refresh()
     busy.value = false
@@ -242,8 +274,9 @@ function rowActions(row: Schedule) {
     @search="search"
     @reset="reset"
   />
-  <div v-if="error" class="error-notice" role="alert">{{ error }}</div>
+  <ErrorNotice v-if="error" :error="error" />
   <ListPanel
+    :table="table"
     title="执行计划"
     :total="total"
     :loading="loading"
@@ -251,7 +284,7 @@ function rowActions(row: Schedule) {
     v-model:page-size="query.pageSize"
     @refresh="load"
     refresh-label="刷新计划列表"
-    @change="load"
+    @change="onPageChange"
   >
     <template #tools
       ><ElButton
@@ -263,74 +296,67 @@ function rowActions(row: Schedule) {
         >新增计划</ElButton
       ></template
     >
-    <ElTable
+    <ListTable
+      :table="table"
       :data="items"
-      row-key="id"
       :empty-text="loading ? '加载中…' : '暂无计划'"
     >
-      <ElTableColumn label="计划名称" min-width="212">
-        <template #default="{ row }"
-          ><div class="role-cell">
-            <strong
-              >{{ row.name }}
-              <ElTag v-if="row.builtin" type="info" effect="plain" size="small"
-                >内置</ElTag
-              ></strong
-            ><small>{{ kindName(row.kind) }}</small>
-          </div></template
-        >
-      </ElTableColumn>
-      <ElTableColumn label="Cron 表达式" min-width="146">
-        <template #default="{ row }"
-          ><div class="role-cell">
-            <code>{{ row.cron }}</code
-            ><small>{{
-              row.misfire === 'once' ? '错过后补跑一次' : '错过后跳过'
-            }}</small>
-          </div></template
-        >
-      </ElTableColumn>
-      <ElTableColumn label="下次执行" min-width="178">
-        <template #default="{ row }">
-          <div v-if="row.lastError" class="role-cell">
-            <span class="schedule-error">{{ row.lastError }}</span>
-            <small v-if="row.retryAfter">
-              {{ scheduleTime(row.retryAfter, timezone) }} 重试
-            </small>
-          </div>
-          <span v-else>{{ scheduleTime(row.nextRunAt, timezone) }}</span>
-        </template>
-      </ElTableColumn>
-      <ElTableColumn label="最近任务" min-width="132"
-        ><template #default="{ row }">
-          <RouterLink
-            class="action-link"
-            v-if="row.lastTaskId && auth.has('system.task.read')"
-            :to="{ path: '/system/tasks', query: { taskId: row.lastTaskId } }"
-            >#{{ row.lastTaskId }}
-            {{ stateLabel(row.lastStatus, 'task') }}</RouterLink
-          >
-          <span v-else>{{ stateLabel(row.lastStatus, 'task') || '—' }}</span>
-        </template></ElTableColumn
+      <template #name="{ row }"
+        ><div class="role-cell">
+          <strong
+            >{{ row.name }}
+            <ElTag v-if="row.builtin" type="info" effect="plain" size="small"
+              >内置</ElTag
+            ></strong
+          ><small>{{ kindName(row.kind) }}</small>
+        </div></template
       >
-      <ElTableColumn label="状态" width="88"
-        ><template #default="{ row }"
-          ><StatusIndicator :enabled="row.enabled" /></template
-      ></ElTableColumn>
-      <ActionColumn
-        v-if="actions"
-        :busy="busy"
-        :width="236"
-        :label="(row) => row.name"
-        :actions="rowActions"
-      />
-    </ElTable>
+      <template #cron="{ row }"
+        ><div class="role-cell">
+          <code>{{ row.cron }}</code
+          ><small>{{
+            row.misfire === 'once' ? '错过后补跑一次' : '错过后跳过'
+          }}</small>
+        </div></template
+      >
+      <template #nextRunAt="{ row }">
+        <div v-if="row.lastError" class="role-cell">
+          <span class="schedule-error">{{ row.lastError }}</span>
+          <small v-if="row.retryAfter">
+            {{ scheduleTime(row.retryAfter, timezone) }} 重试
+          </small>
+        </div>
+        <span v-else>{{ scheduleTime(row.nextRunAt, timezone) }}</span>
+      </template>
+      <template #lastStatus="{ row }">
+        <RouterLink
+          class="action-link"
+          v-if="row.lastTaskId && tasksPath"
+          :to="{ path: tasksPath, query: { taskId: row.lastTaskId } }"
+          >#{{ row.lastTaskId }}
+          {{ stateLabel(row.lastStatus, 'task') }}</RouterLink
+        >
+        <span v-else>{{ stateLabel(row.lastStatus, 'task') || '—' }}</span>
+      </template>
+      <template #enabled="{ row }"
+        ><StatusIndicator :enabled="row.enabled"
+      /></template>
+      <template #default>
+        <ActionColumn
+          v-if="actions"
+          :busy="busy"
+          :width="236"
+          :label="(row) => row.name"
+          :actions="rowActions"
+        />
+      </template>
+    </ListTable>
   </ListPanel>
   <AdminDialog
     v-model="dialog"
     :title="selected ? '编辑计划' : '新增计划'"
     width="510px"
-    :close-on-click-modal="false"
+    :draft="form"
     :busy="busy"
   >
     <ElForm label-position="top" :disabled="busy" @submit.prevent="save">
@@ -373,12 +399,10 @@ function rowActions(row: Schedule) {
       <ElFormItem label="启用计划"
         ><ElSwitch v-model="form.enabled" aria-label="启用计划"
       /></ElFormItem>
-      <div v-if="formError" class="error-notice" role="alert">
-        {{ formError }}
-      </div>
+      <ErrorNotice v-if="formError" :error="formError" />
     </ElForm>
-    <template #footer
-      ><ElButton :disabled="busy" @click="dialog = false">取消</ElButton
+    <template #footer="{ close }"
+      ><ElButton :disabled="busy" @click="close">取消</ElButton
       ><ElButton
         :disabled="!canEdit"
         type="primary"

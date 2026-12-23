@@ -1,4 +1,13 @@
 <script setup lang="ts">
+import ErrorNotice, {
+  showRequestError,
+} from '../../../components/ErrorNotice.vue'
+import {
+  requestFailure,
+  type Notice,
+} from '../../../components/request-failure'
+import ListTable from '../../../components/ListTable.vue'
+import { useTableSettings } from '../../../components/table-settings'
 import ActionColumn, {
   type RowAction,
 } from '../../../components/ActionColumn.vue'
@@ -14,16 +23,14 @@ import {
   ElInput,
   ElSwitch,
   ElCheckbox,
-  ElTable,
-  ElTableColumn,
   ElTag,
   ElMessage,
-  ElMessageBox,
   type FormInstance,
   type FormRules,
 } from 'element-plus'
 import { Plus, Lock } from '@element-plus/icons-vue'
 import { management, type Role } from '../api'
+import { useManagementAccess } from './management-access'
 import {
   filterRows,
   flatten,
@@ -34,12 +41,33 @@ import {
 } from '../menus/tree'
 import { useList } from '../../../composables/use-list'
 import ListFilters from '../../../components/ListFilters.vue'
-import { authMessage, useAuthStore } from '../../auth/store'
+import { useAuthStore } from '../../auth/store'
+import { useActionConfirm } from '../../../composables/use-action-confirm'
 const auth = useAuthStore()
-const { query, filters, items, total, loading, error, load, search, reset } =
-  useList(management.roles)
+const confirmAction = useActionConfirm('system.role.read')
+const table = useTableSettings('roles', [
+  { key: 'name', label: '角色', minWidth: 210, required: true },
+  { key: 'description', label: '说明', minWidth: 220, tooltip: true },
+  { key: 'enabled', label: '状态', width: 100 },
+  { key: 'memberCount', label: '成员数', width: 90 },
+  { key: 'permissions', label: '权限数', width: 90 },
+])
+const {
+  query,
+  filters,
+  items,
+  total,
+  loading,
+  error,
+  load,
+  onPageChange,
+  search,
+  reset,
+} = useList(management.roles)
 const dialog = ref<'create' | 'edit' | 'grant' | ''>('')
 const selected = ref<Role | null>(null)
+const { canSubmit, scopeWarning, refreshError, refreshAccess } =
+  useManagementAccess('role', dialog, selected, items, load)
 const form = reactive({ code: '', name: '', description: '', enabled: true })
 const formRef = ref<FormInstance>()
 const rules: FormRules = {
@@ -87,7 +115,7 @@ const groups = computed(() =>
 )
 
 const checked = ref<string[]>([])
-const formError = ref('')
+const formError = ref<Notice>('')
 const title = computed(
   () =>
     ({ create: '新增角色', edit: '编辑角色', grant: '角色权限', '': '' })[
@@ -125,13 +153,13 @@ async function open(mode: 'create' | 'edit' | 'grant', row?: Role) {
           .map((node) => node.permission)
     }
   } catch (cause) {
-    if (attempt === openSequence) formError.value = authMessage(cause)
+    if (attempt === openSequence) formError.value = requestFailure(cause)
   } finally {
     if (attempt === openSequence) catalogLoading.value = false
   }
 }
 function disabled(node: MenuRow) {
-  if (saving.value || !canGrant.value || stale.value) return true
+  if (saving.value || !canSubmit.value || stale.value) return true
   if (!node.active)
     return !(auth.superAdmin && checked.value.includes(node.permission))
   return !auth.has(node.permission)
@@ -148,16 +176,19 @@ function toggle(node: MenuRow, value: boolean) {
 async function save() {
   if (
     saving.value ||
+    !canSubmit.value ||
     catalogLoading.value ||
     (dialog.value === 'grant' &&
-      (!canGrant.value || stale.value || !tree.value.revision))
+      (stale.value || !tree.value.revision || !catalog.value.length))
   )
     return
+  const attempt = openSequence
   if (
     dialog.value !== 'grant' &&
     !(await formRef.value?.validate().catch(() => false))
   )
     return
+  if (attempt !== openSequence || saving.value || !canSubmit.value) return
   saving.value = true
   formError.value = ''
   try {
@@ -174,39 +205,47 @@ async function save() {
         enabled: form.enabled,
         revision: selected.value.revision,
       })
-    else if (selected.value)
+    else if (selected.value && dialog.value === 'grant')
       await management.grantRole(selected.value.id, {
         menuRevision: tree.value.revision,
         permissions: checked.value,
         revision: selected.value.revision,
       })
+    else return
+    if (attempt !== openSequence) return
     dialog.value = ''
     ElMessage.success('保存成功')
-    await auth.permissionsChanged()
-    await load()
+    await refreshAccess()
   } catch (cause) {
-    formError.value = authMessage(cause)
+    if (attempt === openSequence) formError.value = requestFailure(cause)
   } finally {
     saving.value = false
   }
 }
 async function remove(row: Role) {
-  try {
-    await ElMessageBox.confirm(`确定删除角色“${row.name}”吗？`, '删除角色', {
-      type: 'warning',
-      confirmButtonText: '删除',
-      cancelButtonText: '取消',
-    })
-  } catch {
-    return
-  }
+  const confirmed = await confirmAction({
+    permission: 'system.role.delete',
+    message: `确定删除角色“${row.name}”吗？`,
+    title: '删除角色',
+    type: 'warning',
+    confirmButtonText: '删除',
+    valid: () =>
+      !loading.value &&
+      items.value.some(
+        (current) =>
+          current.id === row.id &&
+          current.revision === row.revision &&
+          current.manageable &&
+          !current.memberCount,
+      ),
+  })
+  if (!confirmed) return
   try {
     await management.deleteRole(row.id, row.revision)
     ElMessage.success('角色已删除')
-    await auth.permissionsChanged()
-    await load()
+    await refreshAccess()
   } catch (cause) {
-    ElMessage.error(authMessage(cause))
+    showRequestError(cause)
     await load()
   }
 }
@@ -216,13 +255,6 @@ watch(dialog, (value) => {
     catalogLoading.value = false
   }
 })
-watch(
-  () => auth.permissions,
-  () => {
-    dialog.value = ''
-    if (auth.admin) void load()
-  },
-)
 
 function rowActions(row: Role) {
   const actions: RowAction[] = []
@@ -259,69 +291,63 @@ function rowActions(row: Role) {
     @search="search"
     @reset="reset"
   />
-  <div v-if="error" class="error-notice" role="alert">{{ error }}</div>
+  <ErrorNotice v-if="error" :error="error" />
+  <ErrorNotice v-if="refreshError" :error="refreshError" />
   <ListPanel
+    :table="table"
     title="角色列表"
     :total="total"
     :loading="loading"
     v-model:page="query.page"
     v-model:page-size="query.pageSize"
     @refresh="load"
-    @change="load"
+    @change="onPageChange"
   >
     <template #tools
       ><ElButton
         v-if="auth.has('system.role.create')"
+        :disabled="saving"
         type="primary"
         :icon="Plus"
         @click="open('create')"
         >新增角色</ElButton
       ></template
     >
-    <ElTable
+    <ListTable
+      :table="table"
       :data="items"
-      row-key="id"
       :empty-text="loading ? '加载中…' : '暂无角色'"
     >
-      <ElTableColumn label="角色" min-width="210"
-        ><template #default="{ row }"
-          ><div class="role-cell">
-            <strong
-              >{{ row.name }}
-              <ElTag v-if="row.builtIn" size="small" type="info" effect="plain"
-                >内置</ElTag
-              ></strong
-            ><small>{{ row.code }}</small>
-          </div></template
-        ></ElTableColumn
+      <template #name="{ row }"
+        ><div class="role-cell">
+          <strong
+            >{{ row.name }}
+            <ElTag v-if="row.builtIn" size="small" type="info" effect="plain"
+              >内置</ElTag
+            ></strong
+          ><small>{{ row.code }}</small>
+        </div></template
       >
-      <ElTableColumn
-        prop="description"
-        label="说明"
-        min-width="220"
-        show-overflow-tooltip
-      />
-      <ElTableColumn label="状态" width="100"
-        ><template #default="{ row }"
-          ><StatusIndicator :enabled="row.enabled" /></template
-      ></ElTableColumn>
-      <ElTableColumn prop="memberCount" label="成员数" width="90" />
-      <ElTableColumn label="权限数" width="90"
-        ><template #default="{ row }">{{
-          row.permissions.length
-        }}</template></ElTableColumn
-      >
-      <ActionColumn
-        :width="220"
-        :label="(row) => row.name"
-        :actions="rowActions"
-      />
-    </ElTable>
+      <template #enabled="{ row }"
+        ><StatusIndicator :enabled="row.enabled"
+      /></template>
+      <template #permissions="{ row }">{{ row.permissions.length }}</template>
+      <template #default>
+        <ActionColumn
+          :width="220"
+          :busy="saving || loading"
+          :label="(row) => row.name"
+          :actions="rowActions"
+        />
+      </template>
+    </ListTable>
   </ListPanel>
   <AdminDialog
     :model-value="!!dialog"
     :title="title"
     :width="dialog === 'grant' ? '810px' : '520px'"
+    :draft="dialog === 'grant' ? checked : form"
+    :draft-loading="dialog === 'grant' && catalogLoading"
     :busy="saving"
     @update:model-value="dialog = ''"
   >
@@ -332,9 +358,8 @@ function rowActions(row: Role) {
           : `${selected?.name} · ${selected?.code}`
       }}
     </p>
-    <div v-if="formError" class="error-notice" role="alert">
-      {{ formError }}
-    </div>
+    <ErrorNotice v-if="formError" :error="formError" />
+    <ErrorNotice v-if="scopeWarning" :error="scopeWarning" />
     <template v-if="dialog === 'grant'">
       <div v-if="selected?.builtIn" class="permission-note">
         <Lock class="small-icon" />内置超级管理员拥有全部有效权限，不可修改。
@@ -436,8 +461,8 @@ function rowActions(row: Role) {
         </p></ElFormItem
       >
     </ElForm>
-    <template #footer
-      ><ElButton :disabled="saving" @click="dialog = ''">{{
+    <template #footer="{ close }"
+      ><ElButton :disabled="saving" @click="close">{{
         dialog === 'grant' && !canGrant ? '关闭' : '取消'
       }}</ElButton
       ><ElButton
@@ -445,7 +470,9 @@ function rowActions(row: Role) {
         type="primary"
         :loading="saving"
         :disabled="
-          catalogLoading || (dialog === 'grant' && (!!stale || !catalog.length))
+          !canSubmit ||
+          catalogLoading ||
+          (dialog === 'grant' && (!!stale || !catalog.length))
         "
         @click="save"
         >保存</ElButton

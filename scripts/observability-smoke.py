@@ -189,7 +189,7 @@ class Smoke:
         print('PASS probe spans filtered', flush=True)
 
     def fault(self):
-        profile = [*checked(self.settings), '--profile', 'observability']
+        profile = [*checked(self.settings, maintenance=True), '--profile', 'observability']
         def compose(action, service):
             subprocess.run(profile + [action, service], cwd=ROOT, env=docker_env(self.settings), check=True)
 

@@ -1,4 +1,5 @@
 """Load local KEY=value settings without executing shell code."""
+from contextlib import suppress
 from pathlib import Path
 import os
 import re
@@ -19,6 +20,24 @@ def admin_web_path(value):
             or value.split('/')[1] in ('admin-api', 'api', 'healthz', 'readyz')):
         raise SystemExit('Invalid ADMIN_WEB_PATH. Use /, /admin or /ops/console outside API and probe paths.')
     return value.rstrip('/')
+
+
+def check_log_group(gid, *, archive=False):
+    if not 0 < gid < 2**32 - 1:
+        raise SystemExit('LOG_GID must be a non-root group.')
+    if not archive and os.geteuid() and gid not in {os.getegid(), *os.getgroups()}:
+        raise SystemExit(f'LOG_GID is unavailable to the current user. Set a local non-root group in {ENV_FILE}.')
+
+
+def validate_local(settings, *, archive=False):
+    password = settings['ADMIN_BOOTSTRAP_PASSWORD']
+    if len(password) < 8 or len(password.encode('utf-8')) > 72 or '\0' in password:
+        raise SystemExit('ADMIN_BOOTSTRAP_PASSWORD must contain at least 8 characters and at most 72 UTF-8 bytes.')
+    gid = settings.get('LOG_GID')
+    if gid:
+        if not gid.isascii() or not gid.isdigit():
+            raise SystemExit('LOG_GID must be a non-root group.')
+        check_log_group(int(gid), archive=archive)
 
 
 def environment(root=Path(__file__).resolve().parents[1]):
@@ -72,8 +91,7 @@ def service_environment(source, service, extra=()):
 
 def prepare_logs(root, gid):
     """Keep log files private to the checkout and writable by nonroot containers."""
-    if gid <= 0:
-        raise SystemExit('LOG_GID must be a non-root group. Run make init.')
+    check_log_group(gid)
     logs = root / 'logs'
     if logs.is_symlink():
         raise SystemExit('Refusing a symlinked logs directory')
@@ -84,7 +102,13 @@ def prepare_logs(root, gid):
             raise SystemExit(f'Expected a real log directory: {directory}')
         if not directory.exists():
             directory.mkdir(mode=0o700)
-            # Preserve the host owner. Distroless gets this one supplementary group.
-            if directory.stat().st_gid != gid:
-                os.chown(directory, -1, gid)
-            directory.chmod(0o755 if name == 'gateway' else 0o2770)
+            try:
+                # Preserve the host owner. Distroless gets this one supplementary group.
+                if directory.stat().st_gid != gid:
+                    os.chown(directory, -1, gid)
+                directory.chmod(0o755 if name == 'gateway' else 0o2770)
+            except OSError:
+                # A failed chown must not leave a 0700 directory that retries skip.
+                with suppress(OSError):
+                    directory.rmdir()
+                raise

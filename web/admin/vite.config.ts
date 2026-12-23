@@ -11,6 +11,9 @@ if (
 }
 
 export default defineConfig({
+  define: {
+    'import.meta.env.VITE_BUILD_TIME': JSON.stringify(new Date().toISOString()),
+  },
   base: path.replace(/\/?$/, '/'),
   plugins: [vue()],
   server: {

@@ -88,6 +88,9 @@ repository 接口接收 context，分页、排序字段使用白名单。软删�
 | `make check` | 工具链和 Web 依赖。资源声明、格式、模块边界、文档链接、vet、前端类型及格式、重复生成 |
 | `make test` | Python 脚本、Go 单元测试与前端回归。无需运行中的业务服务，完整模块替换测试需要固定生成器 |
 | `make build` | 六个服务和 probe 输出到 `bin/`，管理端输出到 `web/admin/dist/` |
+| `make test-ui` | `make browser-tools` 安装项目内浏览器后，构建管理端并使用模拟接口验证交互 |
+| `make test-deployment` | 本机 Docker，使用独立临时项目验证新装、保留数据、故障回退及备份恢复 |
+| `make acceptance` | 按[发版基线](release.md#发版基线)串行执行检查、测试、构建、浏览器验收和真实部署演练 |
 | `make smoke` | 已运行的 API、RPC、任务进程及其依赖，核对响应和就绪状态 |
 | `make test-auth`、`make test-rbac`、`make test-member` | 先完成本版开发环境初始化和迁移。认证、角色与会员用例分别使用临时库，覆盖会话、权限与任务、会员并发与事务 |
 | `make auth-smoke`、`make rbac-smoke`、`make member-smoke` | 需要运行中的本版 API 和服务，创建测试账号或业务记录。权限检查还会触发上传、导出及重试 |

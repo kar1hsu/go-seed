@@ -30,7 +30,7 @@ class RuntimeSettingsTests(unittest.TestCase):
                 args = ['system.py', *(['--compose'] if compose else []), command]
                 with self.subTest(args=args), patch.object(sys, 'argv', args), \
                      patch.object(env, 'environment', return_value=dict(self.legacy, PROJECT_NAME='shop', ADMIN_BOOTSTRAP_PASSWORD='fixture')), \
-                     patch('compose.check_owner', return_value={}), patch('subprocess.run') as run:
+                     patch('compose.check_owner', return_value={}), patch('compose.deployment', return_value=None), patch('subprocess.run') as run:
                     runpy.run_path(str(ROOT / 'scripts/system.py'))
                     call = run.call_args
                     forwarded = call.args[0] if compose else call.kwargs['env']
