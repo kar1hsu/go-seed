@@ -1,8 +1,8 @@
 syntax = "v1"
 
 info (
-	title:          "GoSeed admin API"
-	desc:           "Administrator authentication and connectivity. Health probes are documented separately."
+	title:          "Admin API"
+	description:    "Administrator authentication, system management and member administration."
 	version:        "v1"
 	useDefinitions: true
 )

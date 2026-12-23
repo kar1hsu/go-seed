@@ -31,7 +31,7 @@ try:
     for command in commands:
         service = Path(command[0]).name if command[0].startswith('bin/') else 'web'
         children.append(subprocess.Popen(command, env=service_environment(env, service), start_new_session=True))
-    print(f"GoSeed admin: http://127.0.0.1:{env['WEB_PORT']} (Ctrl+C stops all child processes)", flush=True)
+    print(f"Admin: http://127.0.0.1:{env['WEB_PORT']} (Ctrl+C stops all child processes)", flush=True)
     while True:
         for child in children:
             if child.poll() is not None:

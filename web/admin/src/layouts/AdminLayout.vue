@@ -151,7 +151,7 @@ watch(
 watch(
   () => current.value.title,
   (title) => {
-    document.title = title + ' - GoSeed'
+    document.title = `${title} - ${project.name}`
   },
   { immediate: true },
 )
@@ -180,13 +180,16 @@ onBeforeUnmount(() => media.removeEventListener('change', updateMedia))
       aria-label="侧边导航"
       :inert="mobile && !mobileOpen"
     >
-      <RouterLink class="app-brand" to="/" aria-label="GoSeed 工作台"
-        ><img src="/seed.svg" alt="" /><strong>GoSeed</strong
+      <RouterLink
+        class="app-brand"
+        to="/"
+        :aria-label="`${project.name} 工作台`"
+        ><img src="/seed.svg" alt="" /><strong>{{ project.name }}</strong
         ><span>Admin</span></RouterLink
       >
       <SidebarNavigation :groups="groups" :collapsed="collapsed && !mobile" />
       <div class="sidebar-bottom">
-        <span>GoSeed v{{ project.version }}</span
+        <span>v{{ project.version }}</span
         ><button
           class="icon-button"
           :aria-label="collapsed ? '展开导航' : '收起导航'"
@@ -214,8 +217,7 @@ onBeforeUnmount(() => media.removeEventListener('change', updateMedia))
             </nav>
           </div>
           <div class="header-tools">
-            <span class="environment-label"><i></i>开发环境</span
-            ><a
+            <a
               :href="project.repository"
               target="_blank"
               rel="noopener noreferrer"
@@ -302,9 +304,7 @@ onBeforeUnmount(() => media.removeEventListener('change', updateMedia))
             :key="`${route.path}:${JSON.stringify(route.query)}:${pageVersion}`"
         /></RouterView>
       </main>
-      <footer class="app-footer">
-        GoSeed Admin <span>v{{ project.version }}</span>
-      </footer>
+      <footer class="app-footer">{{ project.name }} Admin</footer>
     </div>
   </div>
 </template>

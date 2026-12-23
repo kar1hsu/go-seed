@@ -132,6 +132,12 @@ p {
   height: 30px;
   flex-shrink: 0;
 }
+.app-brand strong,
+.login-brand strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .app-brand strong {
   font-size: 19px;
   font-weight: 650;
@@ -244,20 +250,6 @@ p {
 }
 .header-tools {
   gap: 10px;
-}
-.environment-label {
-  font-size: 12px;
-  color: #7c818b;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-right: 10px;
-}
-.environment-label i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #18a058;
 }
 .header-divider {
   height: 20px;
@@ -629,21 +621,15 @@ p {
 .system-info code {
   font-size: 12px;
 }
-.system-note {
-  padding: 14px 20px;
-  border-top: 1px solid #f0f1f4;
-  font-size: 12px;
-  color: #9398a2;
+.app-footer,
+.login-footer {
+  overflow-wrap: anywhere;
 }
 .app-footer {
   padding: 15px 20px 18px;
   text-align: center;
   font-size: 12px;
   color: #a0a5ae;
-}
-.app-footer span {
-  padding-left: 8px;
-  color: #b0b4bb;
 }
 .connection-summary {
   display: flex;
@@ -918,10 +904,6 @@ p {
   }
   .header-tools {
     gap: 3px;
-  }
-  .environment-label {
-    margin-right: 6px;
-    font-size: 11px;
   }
   .header-tools > .icon-button,
   .header-divider,

@@ -1,42 +1,38 @@
-# Member 会员领域
+# member 领域
 
-这是 GoSeed 的业务样板，提供 C 端账号密码注册、登录、个人资料与会话管理，以及后台会员查询和启停。管理员与会员使用独立的账号、数据库、签名密钥、issuer、audience、身份类型和 Cookie。
+会员账号、资料、会话和变更事件使用独立数据库。[会员样板](../../docs/framework/member-module.md)提供 HTTP 调用示例和会话规则。[新增模块教程](../../docs/framework/new-module-guide.md)给出从契约到页面的文件对照。
 
-## 结构与运行
+| 代码入口 | 职责 |
+| --- | --- |
+| [account](internal/application/account/) | 注册、登录、刷新、退出、改密和个人资料 |
+| [management](internal/application/management/) | 后台列表、详情、启停和跨域授权 |
+| [repository](internal/repository/) · [model](internal/model/) | GORM 查询、锁、事务和事件 |
+| [迁移命令](cmd/member/) · [SQL](migrations/) | 显式升级会员数据库 |
+| [权限声明](resources/permissions.yaml) | 后台会员管理权限 |
 
-```text
-internal/application/account/     注册、登录、会话、改密、个人资料
-internal/application/management/  后台会员列表、详情与启停
-internal/repository/              GORM 查询、行锁、事务和审计
-internal/model/                   领域私有数据实体
-rpc/member.proto                 公开 RPC 契约
-rpc/internal/logic/               DTO 与用例适配
-rpc/internal/svc/                 数据库、Redis、system RPC、用例装配
-migrations/                      独立 goose SQL 迁移
-resources/permissions.yaml       领域权限声明
-cmd/member/                      显式迁移命令
-```
+## RPC 调用范围
 
-从仓库根运行 `make init infra-up migrate bootstrap`、`make dev`。`infra-up` 只在 GoSeed 开发 MySQL 中准备 `goseed_member` 数据库与独立账号；生产数据库及权限由部署人员显式配置。启动服务不会自动建表。完整容器启动见[根 README](../../README.md)。
+[member.proto](rpc/member.proto) 定义服务和消息。[ServiceContext](rpc/internal/svc/service_context.go) 装配数据库、Redis、system RPC 和会员用例。
 
-`member-rpc` 本地监听 `127.0.0.1:19102`，Compose 内部监听 `9002`，不映射到宿主机。依赖自己的 MySQL、Redis 和 system-rpc。没有异步业务，因此不创建空的 worker/scheduler。
+| 方法 | 调用服务 | 用户身份 / 权限 |
+| --- | --- | --- |
+| Register / Login | app-api | 无会员会话。账号校验与 Redis 限流 |
+| Refresh / Logout | app-api | 验证 refresh token 摘要与会话 |
+| Current / UpdateProfile / ChangePassword | app-api | 验证会员 JWT 与数据库会话 |
+| ListUsers / GetUser | admin-api | system CheckAccess 校验 `member.user.read` |
+| SetUserStatus | admin-api | system CheckAccess 校验 `member.user.update_status` |
+| CheckReady | 两个 API 与健康探针 | 检查 MySQL、Redis 和 system-rpc |
 
-## 接口与配置
+服务身份由 `pkg/rpcx` 验证。后台操作先由 member 选择固定权限键，通过 [system](../system/README.md#rpc-调用范围) 获取可信管理员 ID，再进入本地事务。HTTP 传入的管理员 ID 和角色不能作为授权依据。
 
-- C 端 HTTP：`/api/v1/auth/register|login|refresh|logout`、`GET/PATCH /api/v1/me`、`POST /api/v1/me/password`。
-- 后台 HTTP：`GET /admin-api/v1/member/users`、`GET /users/:id`、`PUT /users/:id/status`，后两项沿用相同 member 前缀。
-- RPC 方法及错误见 [RPC 契约](rpc/README.md)，完整调用示例见[会员样板](../../docs/member-module.md)。
+## 运行与验证
 
-配置入口为 `rpc/etc/member.yaml`，环境变量见根 `.env.example` 的 `MEMBER_*`。开发默认注册全局 10 次/分钟、登录全局 120 次/分钟和每账号 10 次/分钟，Redis 故障时拒绝认证尝试。生产应结合入口流量防护配置合适额度。
-
-会员写操作及账号变更事件在本领域同一事务中提交。后台详情展示最近 20 条事件，包含动作、操作主体与 Trace ID；不记录密码、token 或资料正文。当前不向 system 操作日志汇总这些事件。
-
-## 验证
+[配置](rpc/etc/member.yaml)使用 `MEMBER_*` 变量。`make infra-up` 在本版开发 MySQL 中准备独立库与账号，`make migrate` 执行迁移。本机启动见[本地开发](../../README.md#本地开发)，Compose 内使用 `member-rpc:9002`。
 
 ```bash
-make test-member        # 独立临时 MySQL 库、并发及故障回滚；结束自动清理
-make member-smoke       # 运行中的双 API / 双 RPC，创建并清理唯一命名测试账号
-make check test build
+bin/probe -rpc 127.0.0.1:19102 -domain member -ready
+make test-member
+make member-smoke
 ```
 
-如何照此新增模块见[模块开发教程](../../docs/new-module-guide.md)。
+`make test-member` 使用临时测试库，`make member-smoke` 验证运行中的两套 API 和 RPC。

@@ -10,7 +10,8 @@
   ],
   "swagger": "2.0",
   "info": {
-    "title": "GoSeed admin API",
+    "description": "Administrator authentication, system management and member administration.",
+    "title": "Admin API",
     "version": "v1"
   },
   "basePath": "/",

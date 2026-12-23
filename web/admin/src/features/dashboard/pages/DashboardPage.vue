@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { ElButton, ElTag } from 'element-plus'
+import { ElButton } from 'element-plus'
 import {
   Connection,
   Timer,
@@ -79,8 +79,7 @@ onMounted(() => {
         {{ state.result ? `v${state.result.data.version}` : '—' }}
       </div>
       <div class="metric-foot">
-        {{ state.result?.data.service || '等待服务响应'
-        }}<ElTag type="info" size="small" effect="plain">开发环境</ElTag>
+        {{ state.result?.data.service || '等待服务响应' }}
       </div>
     </section>
   </div>
@@ -136,7 +135,7 @@ onMounted(() => {
     <dl class="system-info">
       <div>
         <dt>项目名称</dt>
-        <dd>GoSeed</dd>
+        <dd>{{ project.name }}</dd>
       </div>
       <div>
         <dt>管理端版本</dt>
@@ -159,8 +158,5 @@ onMounted(() => {
         <dd>管理员会话</dd>
       </div>
     </dl>
-    <div class="system-note">
-      管理员登录已接入，可通过右上角账户菜单修改密码或退出登录。
-    </div>
   </section>
 </template>

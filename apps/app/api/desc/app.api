@@ -1,8 +1,8 @@
 syntax = "v1"
 
 info (
-	title:          "GoSeed app API"
-	desc:           "Phase 1 connectivity endpoints. Health probes are documented separately."
+	title:          "Member API"
+	description:    "Member registration, authentication, sessions and profile management."
 	version:        "v1"
 	useDefinitions: true
 )
