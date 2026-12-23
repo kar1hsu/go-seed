@@ -1,0 +1,104 @@
+/* Shared admin palette and sizing. Element Plus inherits the same values. */
+:root {
+  color-scheme: light;
+  --ui-canvas: #f4f6fa;
+  --ui-surface: #fff;
+  --ui-subtle: #f7f9fc;
+  --ui-ink: #14233a;
+  --ui-text: #364960;
+  --ui-muted: #64748b;
+  --ui-quiet: #76869d;
+  --ui-disabled: #a1afc3;
+  --ui-edge: #e1e7ef;
+  --ui-line: #eaf0f5;
+  --ui-input-edge: #d9e1ec;
+  --ui-hover-edge: #adbfda;
+  --ui-header: #f6f8fc;
+  --ui-header-text: #5d6e86;
+  --ui-hover: #f5f9ff;
+  --ui-accent: #215ce3;
+  --ui-accent-hover: #164dc8;
+  --ui-accent-active: #153a99;
+  --ui-accent-edge: #a8c4fb;
+  --ui-selected: #ebf2ff;
+  --ui-action-hover: #e1ebff;
+  --ui-action-pressed: #d3e2ff;
+  --ui-success: #008669;
+  --ui-success-soft: #e4f7f2;
+  --ui-danger: #c44440;
+  --ui-danger-hover: #ab2c2a;
+  --ui-danger-pressed: #ffdedc;
+  --ui-danger-soft: #fff2f1;
+  --ui-warning: #a66107;
+  --ui-warning-soft: #fff5df;
+  --ui-violet: #8153e8;
+  --ui-orange: #ef8c16;
+  --ui-sky: #2387c9;
+  --ui-scroll: #c8d2e1;
+  --ui-scroll-active: #92a4bd;
+  --ui-font:
+    Inter, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei',
+    system-ui, sans-serif;
+  --ui-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ui-title-size: 25px;
+  --ui-heading-size: 16px;
+  --ui-body-size: 14px;
+  --ui-control-size: 13px;
+  --ui-caption-size: 12px;
+  --ui-radius: 12px;
+  --ui-control-radius: 8px;
+  --ui-small-radius: 6px;
+  --ui-gap: 18px;
+  --ui-inset: 18px;
+  --ui-control-height: 38px;
+  --ui-compact-height: 32px;
+  --ui-row-height: 54px;
+  --ui-table-head-height: 42px;
+  --ui-panel-shadow: 0 2px 4px #14294e03, 0 1px 2px #14294e03;
+  --ui-control-shadow: 0 1px 2px #1e335207;
+  --ui-float-shadow: 0 14px 44px #14284920, 0 2px 6px #14284908;
+  --ui-primary-shadow: 0 2px 3px #285ee51f;
+  --ui-focus: 0 0 0 3px #2563eb17;
+  --el-font-family: var(--ui-font);
+  --el-font-size-base: var(--ui-body-size);
+  --el-font-size-small: var(--ui-control-size);
+  --el-color-primary: var(--ui-accent);
+  --el-color-primary-light-3: #4979ea;
+  --el-color-primary-light-5: #80a5f3;
+  --el-color-primary-light-7: var(--ui-accent-edge);
+  --el-color-primary-light-8: #d8e5ff;
+  --el-color-primary-light-9: var(--ui-selected);
+  --el-color-primary-dark-2: var(--ui-accent-hover);
+  --el-color-success: var(--ui-success);
+  --el-color-success-light-8: #c5ece1;
+  --el-color-success-light-9: var(--ui-success-soft);
+  --el-color-warning: var(--ui-warning);
+  --el-color-warning-light-9: var(--ui-warning-soft);
+  --el-color-danger: var(--ui-danger);
+  --el-color-danger-light-9: var(--ui-danger-soft);
+  --el-color-error: var(--ui-danger);
+  --el-color-info: var(--ui-muted);
+  --el-color-info-light-9: var(--ui-header);
+  --el-border-radius-base: var(--ui-control-radius);
+  --el-border-radius-small: var(--ui-small-radius);
+  --el-border-color: var(--ui-input-edge);
+  --el-border-color-light: var(--ui-edge);
+  --el-border-color-lighter: var(--ui-line);
+  --el-border-color-hover: var(--ui-hover-edge);
+  --el-text-color-primary: var(--ui-ink);
+  --el-text-color-regular: var(--ui-text);
+  --el-text-color-secondary: var(--ui-muted);
+  --el-text-color-placeholder: var(--ui-quiet);
+  --el-text-color-disabled: var(--ui-disabled);
+  --el-bg-color-page: var(--ui-canvas);
+  --el-fill-color-light: var(--ui-subtle);
+  --el-mask-color: rgb(16 30 53 / 38%);
+  --el-box-shadow-light: var(--ui-float-shadow);
+}
+@media (max-width: 760px) {
+  :root {
+    --ui-inset: 14px;
+    --ui-gap: 14px;
+    --ui-title-size: 21px;
+  }
+}

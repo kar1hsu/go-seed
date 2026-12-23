@@ -1,19 +1,22 @@
 <script setup lang="ts">
+import ActionColumn, {
+  type RowAction,
+} from '../../../components/ActionColumn.vue'
+import PageHeader from '../../../components/PageHeader.vue'
+import AdminDialog from '../../../components/AdminDialog.vue'
+import ListPanel from '../../../components/ListPanel.vue'
+import StatusIndicator from '../../../components/StatusIndicator.vue'
 import { ref, onBeforeUnmount, watch } from 'vue'
 import {
   ElButton,
-  ElDialog,
   ElDescriptions,
   ElDescriptionsItem,
   ElTable,
   ElTableColumn,
-  ElPagination,
-  ElTag,
   ElMessage,
   ElMessageBox,
   ElEmpty,
 } from 'element-plus'
-import { RefreshRight } from '@element-plus/icons-vue'
 import { members, type MemberUser, type MemberDetail } from './api'
 import { useList } from '../../../composables/use-list'
 import ListFilters from '../../../components/ListFilters.vue'
@@ -103,14 +106,24 @@ watch(
 onBeforeUnmount(() => {
   sequence++
 })
+
+function rowActions(row: MemberUser) {
+  const actions: RowAction[] = [{ title: '详情', run: () => open(row) }]
+  if (auth.has('member.user.update_status'))
+    actions.push({
+      title: row.enabled ? '停用' : '启用',
+      disabled: saving.value,
+      danger: row.enabled,
+      run: () => toggle(row),
+    })
+  return actions
+}
 </script>
 <template>
-  <div class="page-heading">
-    <div>
-      <h1>会员管理</h1>
-      <p>查询 C 端用户资料，管理账号状态。</p>
-    </div>
-  </div>
+  <PageHeader
+    title="会员管理"
+    description="查询 C 端用户资料，管理账号状态。"
+  />
   <ListFilters
     :filters="filters"
     placeholder="账号 / 昵称"
@@ -118,89 +131,61 @@ onBeforeUnmount(() => {
     @search="search"
     @reset="reset"
   />
-  <section class="panel">
-    <div class="panel-heading">
-      <h2>
-        会员列表 <span class="count-label">{{ total }}</span>
-      </h2>
-      <ElButton :icon="RefreshRight" :loading="loading" @click="load"
-        >刷新</ElButton
-      >
-    </div>
-    <div v-if="error" class="error-notice" role="alert">{{ error }}</div>
-    <div class="panel-table management-table" :aria-busy="loading">
-      <ElTable
-        :data="items"
-        row-key="id"
-        :empty-text="loading ? '加载中…' : '暂无会员，用户注册后将显示在这里'"
-      >
-        <ElTableColumn prop="id" label="ID" width="90" />
-        <ElTableColumn
-          prop="username"
-          label="账号"
-          min-width="160"
-          show-overflow-tooltip
-        />
-        <ElTableColumn
-          prop="nickname"
-          label="昵称"
-          min-width="160"
-          show-overflow-tooltip
-        />
-        <ElTableColumn label="状态" width="100"
-          ><template #default="{ row }"
-            ><ElTag :type="row.enabled ? 'success' : 'info'" effect="light">{{
-              row.enabled ? '启用' : '停用'
-            }}</ElTag></template
-          ></ElTableColumn
-        >
-        <ElTableColumn label="最近登录" min-width="180"
-          ><template #default="{ row }">{{
-            date(row.lastLoginAt)
-          }}</template></ElTableColumn
-        >
-        <ElTableColumn label="注册时间" min-width="180"
-          ><template #default="{ row }">{{
-            date(row.createdAt)
-          }}</template></ElTableColumn
-        >
-        <ElTableColumn label="操作" width="150" fixed="right"
-          ><template #default="{ row }"
-            ><ElButton link type="primary" @click="open(row as MemberUser)"
-              >详情</ElButton
-            ><ElButton
-              v-if="auth.has('member.user.update_status')"
-              link
-              :type="row.enabled ? 'danger' : 'primary'"
-              :disabled="saving"
-              @click="toggle(row as MemberUser)"
-              >{{ row.enabled ? '停用' : '启用' }}</ElButton
-            ></template
-          ></ElTableColumn
-        >
-      </ElTable>
-    </div>
-    <div class="table-pagination">
-      <span>共 {{ total }} 条</span
-      ><ElPagination
-        v-model:current-page="query.page"
-        v-model:page-size="query.pageSize"
-        :page-sizes="[10, 20, 50]"
-        :total="total"
-        layout="sizes, prev, pager, next"
-        @change="load"
-      />
-    </div>
-  </section>
-  <ElDialog
-    class="admin-dialog"
-    align-center
-    append-to-body
-    v-model="dialog"
-    title="会员详情"
-    width="680px"
-    destroy-on-close
+  <ListPanel
+    title="会员列表"
+    :total="total"
+    :loading="loading"
+    v-model:page="query.page"
+    v-model:page-size="query.pageSize"
+    @refresh="load"
+    refresh-label="刷新"
+    @change="load"
   >
+    <template #notice
+      ><div v-if="error" class="error-notice" role="alert">
+        {{ error }}
+      </div></template
+    >
+    <ElTable
+      :data="items"
+      row-key="id"
+      :empty-text="loading ? '加载中…' : '暂无会员，用户注册后将显示在这里'"
+    >
+      <ElTableColumn prop="id" label="ID" width="90" />
+      <ElTableColumn
+        prop="username"
+        label="账号"
+        min-width="160"
+        show-overflow-tooltip
+      />
+      <ElTableColumn
+        prop="nickname"
+        label="昵称"
+        min-width="160"
+        show-overflow-tooltip
+      />
+      <ElTableColumn label="状态" width="100"
+        ><template #default="{ row }"
+          ><StatusIndicator :enabled="row.enabled" /></template
+      ></ElTableColumn>
+      <ElTableColumn label="最近登录" min-width="180"
+        ><template #default="{ row }">{{
+          date(row.lastLoginAt)
+        }}</template></ElTableColumn
+      >
+      <ElTableColumn label="注册时间" min-width="180"
+        ><template #default="{ row }">{{
+          date(row.createdAt)
+        }}</template></ElTableColumn
+      >
+      <ActionColumn
+        :width="150"
+        :label="(row) => row.username"
+        :actions="rowActions"
+      />
+    </ElTable>
+  </ListPanel>
+  <AdminDialog v-model="dialog" title="会员详情" width="680px">
     <div v-if="detailError" class="error-notice" role="alert">
       {{ detailError }}
     </div>
@@ -218,10 +203,8 @@ onBeforeUnmount(() => {
             detail.user.nickname
           }}</ElDescriptionsItem>
           <ElDescriptionsItem label="状态"
-            ><ElTag :type="detail.user.enabled ? 'success' : 'info'">{{
-              detail.user.enabled ? '启用' : '停用'
-            }}</ElTag></ElDescriptionsItem
-          >
+            ><StatusIndicator :enabled="detail.user.enabled"
+          /></ElDescriptionsItem>
           <ElDescriptionsItem label="注册时间">{{
             date(detail.user.createdAt)
           }}</ElDescriptionsItem>
@@ -268,7 +251,7 @@ onBeforeUnmount(() => {
     <template #footer
       ><ElButton @click="dialog = false">关闭</ElButton></template
     >
-  </ElDialog>
+  </AdminDialog>
 </template>
 <style scoped>
 .member-detail {

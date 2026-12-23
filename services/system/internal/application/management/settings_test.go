@@ -28,17 +28,20 @@ func TestSettingValues(t *testing.T) {
 		}
 	}
 }
-func TestDictionaryValidation(t *testing.T) {
-	for _, value := range []string{"order.status", "x", "site_title", "a.b2"} {
+func TestSettingAndDictionaryCodes(t *testing.T) {
+	for _, value := range []string{"order_status", "x", "site_title", "dev_0001", strings.Repeat("a", 64)} {
 		if !validSettingCode(value) {
 			t.Fatal(value)
 		}
 	}
-	for _, value := range []string{"", "A", "a..b", "1x", "a.", strings.Repeat("a", 65)} {
+	for _, value := range []string{"", "A", "a..b", "1x", "a.", "_a", "a-b", "a b", "dev.0001", "order.status", "a\n", strings.Repeat("a", 65)} {
 		if validSettingCode(value) {
 			t.Fatal(value)
 		}
 	}
+}
+
+func TestDictionaryValidation(t *testing.T) {
 	valid := model.DictionaryItem{Value: "pending", Label: "待处理", Sort: 10, Enabled: true}
 	if err := validateDictionary(DictionaryInput{Name: "订单状态", Items: []model.DictionaryItem{valid}}); err != nil {
 		t.Fatal(err)
@@ -57,16 +60,17 @@ func TestSettingDictionaryValue(t *testing.T) {
 		kind, code, value string
 		valid             bool
 	}{
-		{"dictionary", "order.status", "Pending", true},
-		{"dictionary", "order.status", "已发货", true},
-		{"dictionary", "order.status", "0", true},
+		{"dictionary", "order_status", "Pending", true},
+		{"dictionary", "order_status", "已发货", true},
+		{"dictionary", "order_status", "0", true},
 		{"dictionary", "", "pending", false},
-		{"dictionary", "Bad.Code", "pending", false},
-		{"dictionary", "order.status", "", false},
-		{"dictionary", "order.status", "pending ", false},
-		{"dictionary", "order.status", strings.Repeat("a", 65), false},
-		{"text", "order.status", "pending", false},
-		{"integer", "order.status", "1", false},
+		{"dictionary", "order.status", "pending", false},
+		{"dictionary", "order_status", "dev.0001", true},
+		{"dictionary", "order_status", "", false},
+		{"dictionary", "order_status", "pending ", false},
+		{"dictionary", "order_status", strings.Repeat("a", 65), false},
+		{"text", "order_status", "pending", false},
+		{"integer", "order_status", "1", false},
 	} {
 		got, err := settingValue(tc.kind, SettingInput{Name: "测试", DictionaryCode: tc.code, Value: tc.value})
 		if tc.valid && (err != nil || got != tc.value) || !tc.valid && status.Code(err) != codes.InvalidArgument {

@@ -70,7 +70,7 @@ func main() {
 	}
 	created, err := service.BootstrapForMode(ctx, *username, os.Getenv("ADMIN_BOOTSTRAP_PASSWORD"), *displayName, c.Mode)
 	if err != nil {
-		log.Fatal("bootstrap failed: check database and username/password requirements (12–72 bytes, admin/admin only for dev)")
+		log.Fatal("bootstrap failed: check database and username/password requirements (at least 8 characters, at most 72 UTF-8 bytes, demo password only for dev)")
 	}
 	initialized, err := manager.BootstrapRoot(ctx, *username)
 	if err != nil {

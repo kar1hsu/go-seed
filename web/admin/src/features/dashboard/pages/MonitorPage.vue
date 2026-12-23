@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../../../components/PageHeader.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import {
   ElButton,
@@ -8,7 +9,12 @@ import {
   ElPagination,
   ElTag,
 } from 'element-plus'
-import { RefreshRight, Search, Delete } from '@element-plus/icons-vue'
+import {
+  RefreshRight,
+  RefreshLeft,
+  Search,
+  Delete,
+} from '@element-plus/icons-vue'
 import { useDashboardStore } from '../store'
 import { formatDate } from '../time'
 import ProbeRecords from '../components/ProbeRecords.vue'
@@ -40,12 +46,10 @@ onMounted(() => {
 })
 </script>
 <template>
-  <div class="page-heading">
-    <div>
-      <h1>服务状态</h1>
-      <p>检查管理端 API 到系统服务的通信状态。</p>
-    </div>
-  </div>
+  <PageHeader
+    title="服务状态"
+    description="检查管理端 API 到系统服务的通信状态。"
+  />
   <section class="panel connection-summary">
     <div>
       <span class="field-label">当前状态</span
@@ -90,7 +94,7 @@ onMounted(() => {
   <div v-if="state.error" class="error-notice" role="alert">
     {{ state.error }}。{{ state.traceId ? `Trace ID：${state.traceId}` : '' }}
   </div>
-  <section class="panel filter-panel">
+  <section class="filter-panel">
     <label
       ><span>Trace ID</span
       ><ElInput
@@ -107,7 +111,7 @@ onMounted(() => {
           value="success" /><ElOption
           label="失败"
           value="failure" /></ElSelect></label
-    ><ElButton @click="reset">重置</ElButton>
+    ><ElButton text :icon="RefreshLeft" @click="reset">重置</ElButton>
   </section>
   <section class="panel">
     <div class="panel-heading">

@@ -1,19 +1,20 @@
 <script setup lang="ts">
+import ActionColumn, {
+  type RowAction,
+} from '../../../components/ActionColumn.vue'
+import PageHeader from '../../../components/PageHeader.vue'
+import AdminDialog from '../../../components/AdminDialog.vue'
+import StatusIndicator from '../../../components/StatusIndicator.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   Plus,
   RefreshRight,
   Search,
   Pointer,
-  MoreFilled,
   Lock,
 } from '@element-plus/icons-vue'
 import {
   ElButton,
-  ElDialog,
-  ElDropdown,
-  ElDropdownMenu,
-  ElDropdownItem,
   ElForm,
   ElFormItem,
   ElInput,
@@ -45,11 +46,6 @@ import {
 } from './tree'
 
 const auth = useAuthStore()
-const narrowScreen = window.matchMedia('(max-width: 620px)')
-const narrow = ref(narrowScreen.matches)
-function resizeMenu() {
-  narrow.value = narrowScreen.matches
-}
 const header = { 'X-CSRF': '1' as const }
 const tree = ref<MenuTree>({ revision: '', groups: [] })
 const loading = ref(false)
@@ -61,6 +57,9 @@ const form = ref<MenuForm>()
 const formError = ref('')
 const expanded = ref<string[]>([])
 const rows = computed(() => rowsOf(tree.value))
+const directoryTones = computed(
+  () => new Map(rows.value.map(({ id }, index) => [id, index % 5])),
+)
 const all = computed(() => flatten(rows.value))
 const matches = computed(() => filterRows(rows.value, keyword.value))
 const expandable = computed(() =>
@@ -192,12 +191,7 @@ function deletionBlock(row: MenuRow) {
 }
 
 function rowActions(row: MenuRow) {
-  const actions: {
-    title: string
-    run: () => void
-    reason?: string
-    danger?: boolean
-  }[] = []
+  const actions: RowAction[] = []
   if (canEdit.value)
     actions.push({ title: '编辑', run: () => open(row.kind, row) })
   if (canCreate.value && row.kind !== 'button') {
@@ -304,29 +298,23 @@ watch(
     if (!open && stale.value && !saving.value) void load()
   },
 )
-onMounted(() => {
-  narrowScreen.addEventListener('change', resizeMenu)
-  void load()
-})
+onMounted(load)
 onBeforeUnmount(() => {
-  narrowScreen.removeEventListener('change', resizeMenu)
   sequence++
 })
 </script>
 
 <template>
-  <div class="page-heading">
-    <div>
-      <h1>菜单管理</h1>
-      <p>维护侧栏目录、页面路由和操作按钮，在角色管理中分配权限。</p>
-    </div>
-  </div>
+  <PageHeader
+    title="菜单管理"
+    description="维护侧栏目录、页面路由和操作按钮，在角色管理中分配权限。"
+  />
   <div v-if="error" role="alert" class="error-notice">{{ error }}</div>
   <section class="panel">
     <div class="panel-heading menu-toolbar">
       <h2>
         菜单树
-        <span class="count-label"
+        <span class="panel-caption"
           >{{ rows.length }} 个目录 · {{ counts.pages }} 个菜单 ·
           {{ counts.buttons }} 个按钮</span
         >
@@ -375,11 +363,16 @@ onBeforeUnmount(() => {
       >
         <ElTableColumn label="名称" min-width="246" class-name="node-title">
           <template #default="{ row }">
-            <span class="node-name" :class="row.kind">
-              <component
-                :is="row.kind === 'button' ? Pointer : menuIcon(row.icon)"
-                class="small-icon"
-              />
+            <span
+              class="node-name"
+              :class="row.kind"
+              :data-tone="directoryTones.get(row.id)"
+            >
+              <span class="node-icon"
+                ><component
+                  :is="row.kind === 'button' ? Pointer : menuIcon(row.icon)"
+                  class="small-icon"
+              /></span>
               <span class="node-label">{{ row.title }}</span>
               <Lock
                 v-if="row.builtIn"
@@ -444,75 +437,25 @@ onBeforeUnmount(() => {
         </ElTableColumn>
         <ElTableColumn label="状态" width="94">
           <template #default="{ row }"
-            ><span class="status-dot" :class="{ enabled: row.active }"></span
-            >{{
-              !row.enabled ? '停用' : row.active ? '启用' : '未生效'
-            }}</template
-          >
+            ><StatusIndicator :enabled="row.enabled" :active="row.active"
+          /></template>
         </ElTableColumn>
-        <ElTableColumn
+        <ActionColumn
           v-if="canEdit || canCreate || canDelete"
-          label="操作"
-          fixed="right"
-          :width="narrow ? 64 : 182"
-        >
-          <template #default="{ row }">
-            <ElDropdown
-              v-if="narrow && rowActions(row as MenuRow).length"
-              trigger="click"
-            >
-              <button
-                class="icon-button"
-                :aria-label="row.title + '操作'"
-                :disabled="saving || loading"
-              >
-                <MoreFilled class="icon" />
-              </button>
-              <template #dropdown>
-                <ElDropdownMenu>
-                  <ElDropdownItem
-                    v-for="action in rowActions(row as MenuRow)"
-                    :key="action.title"
-                    :disabled="!!action.reason || saving || loading"
-                    @click="action.run"
-                    ><span
-                      :class="{
-                        'delete-action': action.danger && !action.reason,
-                      }"
-                      >{{ action.title }}</span
-                    ></ElDropdownItem
-                  >
-                </ElDropdownMenu>
-              </template>
-            </ElDropdown>
-            <template v-else-if="!narrow">
-              <ElButton
-                v-for="action in rowActions(row as MenuRow)"
-                :key="action.title"
-                link
-                :type="action.danger ? 'danger' : 'primary'"
-                :title="action.reason"
-                :disabled="!!action.reason || saving || loading"
-                @click="action.run"
-                >{{ action.title }}</ElButton
-              >
-            </template>
-          </template>
-        </ElTableColumn>
+          :busy="saving || loading"
+          :width="182"
+          :label="(row) => row.title"
+          :actions="rowActions"
+        />
       </ElTable>
     </div>
   </section>
-  <ElDialog
+  <AdminDialog
     :model-value="!!form"
-    class="admin-dialog"
-    align-center
-    append-to-body
-    destroy-on-close
     width="590px"
     :title="(editing ? '编辑' : '新增') + (form ? kindLabel[form.kind] : '')"
     :close-on-click-modal="false"
-    :close-on-press-escape="!saving"
-    :show-close="!saving"
+    :busy="saving"
     @update:model-value="form = undefined"
   >
     <ElForm
@@ -646,7 +589,7 @@ onBeforeUnmount(() => {
         >保存</ElButton
       >
     </template>
-  </ElDialog>
+  </AdminDialog>
 </template>
 <style scoped>
 .menu-toolbar,
@@ -654,15 +597,13 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
 }
 .menu-toolbar {
-  height: auto;
-  min-height: 64px;
-  padding: 14px 18px;
+  gap: 12px;
 }
 .menu-search {
   width: 245px;
 }
 .menu-table {
-  padding-bottom: 12px;
+  --node-tone: var(--ui-accent);
 }
 .menu-table :deep(td.node-title .cell) {
   display: flex;
@@ -671,9 +612,6 @@ onBeforeUnmount(() => {
 .menu-table :deep(td.node-title .cell > .el-table__placeholder),
 .menu-table :deep(td.node-title .cell > .el-table__expand-icon) {
   flex: none;
-}
-.delete-action {
-  color: var(--el-color-danger);
 }
 .node-name {
   min-width: 0;
@@ -688,8 +626,40 @@ onBeforeUnmount(() => {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.node-name > svg {
+.node-icon {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--ui-muted);
   flex: none;
+}
+.directory .node-icon {
+  width: 30px;
+  height: 30px;
+  color: var(--node-tone);
+  background: color-mix(in srgb, var(--node-tone) 10%, var(--ui-surface));
+  border-radius: var(--ui-control-radius);
+}
+.menu-table :deep(.el-table__row--level-0) {
+  --el-table-tr-bg-color: var(--ui-hover);
+}
+.menu-table :deep(.el-table__row--level-2 td.el-table__cell) {
+  height: 46px;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.directory[data-tone='1'] {
+  --node-tone: var(--ui-success);
+}
+.directory[data-tone='2'] {
+  --node-tone: var(--ui-violet);
+}
+.directory[data-tone='3'] {
+  --node-tone: var(--ui-orange);
+}
+.directory[data-tone='4'] {
+  --node-tone: var(--ui-sky);
 }
 .node-name.directory {
   font-weight: 600;
@@ -697,29 +667,25 @@ onBeforeUnmount(() => {
 .node-name.button {
   color: var(--el-text-color-regular);
 }
-.node-name .small-icon {
-  color: #748097;
+.node-name.button .node-icon {
+  color: var(--ui-disabled);
 }
 .builtin {
-  color: #adb5c1;
+  color: var(--ui-disabled);
 }
 .route-cell {
   line-height: 20px;
 }
 .route-cell small {
   display: block;
-  color: #8b93a1;
+  color: var(--ui-quiet);
   font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .permission-code {
-  color: #536079;
-  font:
-    12px/1.6 ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
+  color: var(--ui-text);
+  font: var(--ui-caption-size) / 1.6 var(--ui-mono);
 }
 .node-grid {
   display: grid;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../../../components/PageHeader.vue'
 import {
   ElDescriptions,
   ElDescriptionsItem,
@@ -12,9 +13,7 @@ const stack = Object.entries(project.dependencies).map(([name, version]) => ({
 }))
 </script>
 <template>
-  <div class="page-heading">
-    <h1>项目信息</h1>
-  </div>
+  <PageHeader title="项目信息" />
   <div class="docs-grid">
     <section class="panel">
       <div class="panel-heading"><h2>基本信息</h2></div>

@@ -16,6 +16,7 @@ class RuntimeSettingsTests(unittest.TestCase):
 
     def test_migration_discovery_and_service_isolation(self):
         self.assertIn(13, up.migrations('system'))
+        self.assertIn(18, up.migrations('system'))
         for file in ('.env.example', 'deploy/compose/compose.yaml'):
             text = (ROOT / file).read_text()
             for key in self.legacy:

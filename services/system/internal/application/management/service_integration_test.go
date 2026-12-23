@@ -95,6 +95,14 @@ func setup(t *testing.T) *fixture {
 	f.superID = super.ID
 	return f
 }
+func TestAdministratorPasswordLength(t *testing.T) {
+	f := setup(t)
+	_, err := f.a.CreateAdministrator(ctx, f.root, "short_code", "测试账号", "七个字还不够用")
+	code(t, err, codes.InvalidArgument)
+	_, err = f.a.CreateAdministrator(ctx, f.root, "eight_chars", "测试账号", "八个字符就可以了")
+	require(t, err)
+}
+
 func (f *fixture) user(t *testing.T, name string) (uint64, string) {
 	t.Helper()
 	a, err := f.a.CreateAdministrator(ctx, f.root, name, name, password)

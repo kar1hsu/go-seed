@@ -1,15 +1,19 @@
 <script setup lang="ts">
+import ActionColumn, {
+  type RowAction,
+} from '../../../components/ActionColumn.vue'
+import PageHeader from '../../../components/PageHeader.vue'
+import ListPanel from '../../../components/ListPanel.vue'
 import { ref } from 'vue'
 import {
   ElButton,
   ElTable,
   ElTableColumn,
-  ElPagination,
   ElTag,
   ElMessage,
   ElMessageBox,
 } from 'element-plus'
-import { Upload, RefreshRight } from '@element-plus/icons-vue'
+import { Upload } from '@element-plus/icons-vue'
 import {
   files,
   fileStates,
@@ -20,7 +24,7 @@ import {
   type FileRecord,
 } from './api'
 import { useResourceList } from './use-resource-list'
-import ResourceFilters from './ResourceFilters.vue'
+import ListFilters from '../../../components/ListFilters.vue'
 import FilePreview from './FilePreview.vue'
 import { authMessage, useAuthStore } from '../../auth/store'
 const auth = useAuthStore()
@@ -97,17 +101,42 @@ async function remove(row: FileRecord) {
     ElMessage.error(authMessage(cause))
   }
 }
+
+function rowActions(row: FileRecord) {
+  const disabled =
+    row.status !== 'ready' ||
+    (row.source === 'export' && !auth.has('system.task.export'))
+  const actions: RowAction[] = [
+    {
+      title: '预览',
+      disabled,
+      run: () => {
+        previewRecord.value = row
+      },
+    },
+    {
+      title: '下载',
+      disabled,
+      loading: downloading.value === row.id,
+      run: () => download(row),
+    },
+  ]
+  if (auth.has('system.file.delete'))
+    actions.push({
+      title: '删除',
+      danger: true,
+      disabled: row.status !== 'ready',
+      run: () => remove(row),
+    })
+  return actions
+}
 </script>
 <template>
-  <div class="page-heading">
-    <div>
-      <h1>文件管理</h1>
-      <p>
-        仅展示自己的私有文件。支持常用图片、文档与压缩包，单个文件不超过 10 MB。
-      </p>
-    </div>
-  </div>
-  <ResourceFilters
+  <PageHeader
+    title="文件管理"
+    description="仅展示自己的私有文件。支持常用图片、文档与压缩包，单个文件不超过 10 MB。"
+  />
+  <ListFilters
     :filters="filters"
     :states="fileStates"
     placeholder="文件名称"
@@ -127,125 +156,86 @@ async function remove(row: FileRecord) {
       >重试上传</ElButton
     >
   </div>
-  <section class="panel">
-    <div class="panel-heading">
-      <h2>
-        文件列表 <span class="count-label">{{ total }}</span>
-      </h2>
-      <div class="table-tools">
-        <input
-          ref="input"
-          class="visually-hidden"
-          type="file"
-          accept=".png,.jpg,.jpeg,.pdf,.txt,.csv,.json,.zip"
-          aria-label="选择上传文件"
-          @change="selected"
-        />
-        <ElButton
-          v-if="auth.has('system.file.upload')"
-          type="primary"
-          :icon="Upload"
-          :loading="uploading"
-          @click="input?.click()"
-          >{{ uploading ? '上传中…' : '上传文件' }}</ElButton
-        ><ElButton
-          :icon="RefreshRight"
-          :loading="loading"
-          aria-label="刷新文件列表"
-          @click="load"
-        />
-      </div>
-    </div>
-    <div class="panel-table management-table" :aria-busy="loading">
-      <ElTable
-        :data="items"
-        row-key="id"
-        :empty-text="
-          loading ? '加载中…' : '暂无文件，上传文件或完成导出后将在此显示'
-        "
-      >
-        <ElTableColumn
-          prop="name"
-          label="文件名称"
-          min-width="250"
-          show-overflow-tooltip
-        />
-        <ElTableColumn label="大小" width="100"
-          ><template #default="{ row }">{{
-            sizeLabel(row.size)
-          }}</template></ElTableColumn
-        >
-        <ElTableColumn label="来源" width="90"
-          ><template #default="{ row }">{{
-            row.source === 'export' ? '任务导出' : '手动上传'
-          }}</template></ElTableColumn
-        >
-        <ElTableColumn label="状态" width="105"
-          ><template #default="{ row }"
-            ><ElTag
-              :type="
-                row.status === 'ready'
-                  ? 'success'
-                  : row.status === 'deleting'
-                    ? 'warning'
-                    : 'info'
-              "
-              effect="plain"
-              size="small"
-              >{{ stateLabel(row.status, 'file') }}</ElTag
-            ></template
-          ></ElTableColumn
-        >
-        <ElTableColumn label="创建时间" min-width="175"
-          ><template #default="{ row }">{{
-            timeLabel(row.createdAt)
-          }}</template></ElTableColumn
-        >
-        <ElTableColumn label="操作" fixed="right" width="190"
-          ><template #default="{ row }"
-            ><ElButton
-              link
-              type="primary"
-              :disabled="
-                row.status !== 'ready' ||
-                (row.source === 'export' && !auth.has('system.task.export'))
-              "
-              @click="previewRecord = row as FileRecord"
-              >预览</ElButton
-            ><ElButton
-              link
-              type="primary"
-              :loading="downloading === row.id"
-              :disabled="
-                row.status !== 'ready' ||
-                (row.source === 'export' && !auth.has('system.task.export'))
-              "
-              @click="download(row as FileRecord)"
-              >下载</ElButton
-            ><ElButton
-              v-if="auth.has('system.file.delete')"
-              link
-              type="danger"
-              :disabled="row.status !== 'ready'"
-              @click="remove(row as FileRecord)"
-              >删除</ElButton
-            ></template
-          ></ElTableColumn
-        >
-      </ElTable>
-    </div>
-    <div class="table-pagination">
-      <ElPagination
-        v-model:current-page="query.page"
-        v-model:page-size="query.pageSize"
-        :page-sizes="[10, 20, 50, 100]"
-        :total="total"
-        layout="total, sizes, prev, pager, next"
-        @current-change="load"
-        @size-change="search"
+  <ListPanel
+    title="文件列表"
+    :total="total"
+    :loading="loading"
+    v-model:page="query.page"
+    v-model:page-size="query.pageSize"
+    @refresh="load"
+    :page-sizes="[10, 20, 50, 100]"
+    @current-change="load"
+    @size-change="search"
+  >
+    <template #tools
+      ><input
+        ref="input"
+        class="visually-hidden"
+        type="file"
+        accept=".png,.jpg,.jpeg,.pdf,.txt,.csv,.json,.zip"
+        aria-label="选择上传文件"
+        @change="selected"
       />
-    </div>
-  </section>
+      <ElButton
+        v-if="auth.has('system.file.upload')"
+        type="primary"
+        :icon="Upload"
+        :loading="uploading"
+        @click="input?.click()"
+        >{{ uploading ? '上传中…' : '上传文件' }}</ElButton
+      ></template
+    >
+    <ElTable
+      :data="items"
+      row-key="id"
+      :empty-text="
+        loading ? '加载中…' : '暂无文件，上传文件或完成导出后将在此显示'
+      "
+    >
+      <ElTableColumn
+        prop="name"
+        label="文件名称"
+        min-width="250"
+        show-overflow-tooltip
+      />
+      <ElTableColumn label="大小" width="100"
+        ><template #default="{ row }">{{
+          sizeLabel(row.size)
+        }}</template></ElTableColumn
+      >
+      <ElTableColumn label="来源" width="90"
+        ><template #default="{ row }">{{
+          row.source === 'export' ? '任务导出' : '手动上传'
+        }}</template></ElTableColumn
+      >
+      <ElTableColumn label="状态" width="105"
+        ><template #default="{ row }"
+          ><ElTag
+            :type="
+              row.status === 'ready'
+                ? 'success'
+                : row.status === 'deleting'
+                  ? 'warning'
+                  : 'info'
+            "
+            effect="plain"
+            size="small"
+            >{{ stateLabel(row.status, 'file') }}</ElTag
+          ></template
+        ></ElTableColumn
+      >
+      <ElTableColumn label="创建时间" min-width="175"
+        ><template #default="{ row }">{{
+          timeLabel(row.createdAt)
+        }}</template></ElTableColumn
+      >
+      <ActionColumn
+        :width="190"
+        :label="(row) => row.name"
+        :actions="rowActions"
+      />
+    </ElTable>
+  </ListPanel>
   <p class="list-footnote">
     未完成的上传会在 24
     小时后由定时任务清理。下载链接需登录授权，不提供公开访问地址。

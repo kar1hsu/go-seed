@@ -1,8 +1,14 @@
 <script setup lang="ts">
+import ActionColumn, {
+  type RowAction,
+} from '../../../components/ActionColumn.vue'
+import PageHeader from '../../../components/PageHeader.vue'
+import AdminDialog from '../../../components/AdminDialog.vue'
+import ListPanel from '../../../components/ListPanel.vue'
+import StatusIndicator from '../../../components/StatusIndicator.vue'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import {
   ElButton,
-  ElDialog,
   ElForm,
   ElFormItem,
   ElInput,
@@ -11,19 +17,23 @@ import {
   ElOption,
   ElTable,
   ElTableColumn,
-  ElPagination,
   ElTag,
   ElMessage,
   ElMessageBox,
   type FormInstance,
 } from 'element-plus'
-import { Plus, RefreshRight } from '@element-plus/icons-vue'
+import { Plus } from '@element-plus/icons-vue'
 import { settings, type Setting } from './api'
-import { resourceRules, validateSettingValue, shortensRetention } from './form'
+import {
+  auditRetentionCode,
+  resourceRules,
+  validateSettingValue,
+  shortensRetention,
+} from './form'
 import { formatSettingJson } from './format-json'
 import DictionarySettingFields from './DictionarySettingFields.vue'
-import { useList } from '../use-list'
-import ListFilters from '../components/ListFilters.vue'
+import { useList } from '../../../composables/use-list'
+import ListFilters from '../../../components/ListFilters.vue'
 import { authMessage, useAuthStore } from '../../auth/store'
 const auth = useAuthStore()
 const { query, filters, items, total, loading, error, load, search, reset } =
@@ -178,14 +188,26 @@ watch(
       dialog.value = false
   },
 )
+
+function rowActions(row: Setting) {
+  const actions: RowAction[] = [
+    { title: canEdit(row) ? '编辑' : '查看', run: () => open(row) },
+  ]
+  if (!row.rule && auth.has('system.setting.delete'))
+    actions.push({
+      title: '删除',
+      danger: true,
+      reason: row.enabled ? '请先停用配置' : undefined,
+      run: () => remove(row),
+    })
+  return actions
+}
 </script>
 <template>
-  <div class="page-heading">
-    <div>
-      <h1>系统配置</h1>
-      <p>管理内置配置和业务参数。密码、令牌及连接密钥请使用部署环境配置。</p>
-    </div>
-  </div>
+  <PageHeader
+    title="系统配置"
+    description="管理内置配置和业务参数。密码、令牌及连接密钥请使用部署环境配置。"
+  />
   <ListFilters
     :filters="filters"
     placeholder="配置名称 / 配置键"
@@ -194,127 +216,95 @@ watch(
     @reset="reset"
   />
   <div v-if="error" class="error-notice" role="alert">{{ error }}</div>
-  <section class="panel">
-    <div class="panel-heading">
-      <h2>
-        配置列表 <span class="count-label">{{ total }}</span>
-      </h2>
-      <div class="table-tools">
-        <ElButton
-          v-if="auth.has('system.setting.create')"
-          type="primary"
-          :icon="Plus"
-          @click="open()"
-          >新增配置</ElButton
-        ><ElButton
-          :icon="RefreshRight"
-          :loading="loading"
-          aria-label="刷新配置列表"
-          @click="load"
-        />
-      </div>
-    </div>
-    <div class="panel-table management-table" :aria-busy="loading">
-      <ElTable
-        :data="items"
-        row-key="id"
-        :empty-text="loading ? '加载中…' : '暂无配置，可新增普通业务参数'"
-      >
-        <ElTableColumn label="配置" min-width="220"
-          ><template #default="{ row }"
-            ><div class="role-cell">
-              <strong
-                >{{ row.name }}
-                <ElTag v-if="row.rule" type="info" effect="plain" size="small"
-                  >内置</ElTag
-                ></strong
-              >
-              <small>{{ row.code }}</small>
-            </div></template
-          ></ElTableColumn
-        >
-        <ElTableColumn label="类型" width="95"
-          ><template #default="{ row }"
-            ><ElTag type="info" effect="plain" size="small">{{
-              typeName(row.type)
-            }}</ElTag></template
-          ></ElTableColumn
-        >
-        <ElTableColumn label="配置值" min-width="210" show-overflow-tooltip>
-          <template #default="{ row }">
-            <ElButton
-              v-if="row.type === 'json'"
-              link
-              type="primary"
-              @click="preview = row as Setting"
-              >查看 JSON</ElButton
+  <ListPanel
+    title="配置列表"
+    :total="total"
+    :loading="loading"
+    v-model:page="query.page"
+    v-model:page-size="query.pageSize"
+    @refresh="load"
+    @change="load"
+  >
+    <template #tools
+      ><ElButton
+        v-if="auth.has('system.setting.create')"
+        type="primary"
+        :icon="Plus"
+        @click="open()"
+        >新增配置</ElButton
+      ></template
+    >
+    <ElTable
+      :data="items"
+      row-key="id"
+      :empty-text="loading ? '加载中…' : '暂无配置，可新增普通业务参数'"
+    >
+      <ElTableColumn label="配置" min-width="220"
+        ><template #default="{ row }"
+          ><div class="role-cell">
+            <strong
+              >{{ row.name }}
+              <ElTag v-if="row.rule" type="info" effect="plain" size="small"
+                >内置</ElTag
+              ></strong
             >
-            <div v-else-if="row.type === 'dictionary'" class="role-cell">
-              <strong>{{ row.valueLabel || row.value }}</strong>
-              <small
-                >{{ row.dictionaryName || row.dictionaryCode
-                }}<template v-if="row.valueLabel">
-                  · {{ row.value }}</template
-                ></small
-              >
-            </div>
-            <span v-else-if="row.rule && row.code === 'audit.retention_days'">{{
-              row.value === '0' ? '永久保留' : `${row.value} 天`
-            }}</span>
-            <span v-else-if="row.rule">{{ row.value }} 次 / 分钟 / IP</span>
-            <span v-else>{{ row.value }}</span>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn
-          prop="description"
-          label="说明"
-          min-width="180"
-          show-overflow-tooltip
-        />
-        <ElTableColumn label="状态" width="100"
-          ><template #default="{ row }"
-            ><span class="status-dot" :class="{ enabled: row.enabled }"></span
-            >{{ row.enabled ? '启用' : '停用' }}</template
-          ></ElTableColumn
-        >
-        <ElTableColumn label="操作" width="140" fixed="right"
-          ><template #default="{ row }"
-            ><ElButton link type="primary" @click="open(row as Setting)">{{
-              canEdit(row as Setting) ? '编辑' : '查看'
-            }}</ElButton
-            ><ElButton
-              v-if="!row.rule && auth.has('system.setting.delete')"
-              link
-              type="danger"
-              :disabled="row.enabled"
-              :title="row.enabled ? '请先停用配置' : '删除配置'"
-              @click="remove(row as Setting)"
-              >删除</ElButton
-            ></template
-          ></ElTableColumn
-        >
-      </ElTable>
-    </div>
-    <div class="table-pagination">
-      <span>共 {{ total }} 条</span
-      ><ElPagination
-        v-model:current-page="query.page"
-        v-model:page-size="query.pageSize"
-        :page-sizes="[10, 20, 50]"
-        :total="total"
-        layout="sizes, prev, pager, next"
-        @change="load"
+            <small>{{ row.code }}</small>
+          </div></template
+        ></ElTableColumn
+      >
+      <ElTableColumn label="类型" width="95"
+        ><template #default="{ row }"
+          ><ElTag type="info" effect="plain" size="small">{{
+            typeName(row.type)
+          }}</ElTag></template
+        ></ElTableColumn
+      >
+      <ElTableColumn label="配置值" min-width="210" show-overflow-tooltip>
+        <template #default="{ row }">
+          <ElButton
+            v-if="row.type === 'json'"
+            link
+            type="primary"
+            @click="preview = row as Setting"
+            >查看 JSON</ElButton
+          >
+          <div v-else-if="row.type === 'dictionary'" class="role-cell">
+            <strong>{{ row.valueLabel || row.value }}</strong>
+            <small
+              >{{ row.dictionaryName || row.dictionaryCode
+              }}<template v-if="row.valueLabel">
+                · {{ row.value }}</template
+              ></small
+            >
+          </div>
+          <span v-else-if="row.rule && row.code === auditRetentionCode">{{
+            row.value === '0' ? '永久保留' : `${row.value} 天`
+          }}</span>
+          <span v-else-if="row.rule">{{ row.value }} 次 / 分钟 / IP</span>
+          <span v-else>{{ row.value }}</span>
+        </template>
+      </ElTableColumn>
+      <ElTableColumn
+        prop="description"
+        label="说明"
+        min-width="180"
+        show-overflow-tooltip
       />
-    </div>
-  </section>
-  <ElDialog
-    class="admin-dialog"
+      <ElTableColumn label="状态" width="100"
+        ><template #default="{ row }"
+          ><StatusIndicator :enabled="row.enabled" /></template
+      ></ElTableColumn>
+      <ActionColumn
+        :width="140"
+        :label="(row) => row.name"
+        :actions="rowActions"
+      />
+    </ElTable>
+  </ListPanel>
+  <AdminDialog
     :model-value="!!preview"
     :title="preview ? `${preview.name} · JSON 配置值` : 'JSON 配置值'"
-    width="min(600px, calc(100% - 32px))"
-    align-center
-    append-to-body
-    destroy-on-close
+    width="600px"
     @close="preview = null"
   >
     <pre v-if="preview" class="code-block json-preview" tabindex="0">{{
@@ -323,11 +313,8 @@ watch(
     <template #footer>
       <ElButton @click="preview = null">关闭</ElButton>
     </template>
-  </ElDialog>
-  <ElDialog
-    class="admin-dialog"
-    align-center
-    append-to-body
+  </AdminDialog>
+  <AdminDialog
     :model-value="dialog"
     :title="
       rule
@@ -339,10 +326,7 @@ watch(
           : '新增配置'
     "
     width="560px"
-    :close-on-click-modal="!saving"
-    :close-on-press-escape="!saving"
-    :show-close="!saving"
-    destroy-on-close
+    :busy="saving"
     @update:model-value="dialog = false"
   >
     <p v-if="rule" class="dialog-intro">{{ form.description }}</p>
@@ -365,7 +349,7 @@ watch(
           v-model="form.code"
           :disabled="!!selected"
           maxlength="64"
-          placeholder="例如 site.title"
+          placeholder="例如 site_title"
       /></ElFormItem>
       <ElFormItem v-if="!rule" label="配置名称" prop="name"
         ><ElInput v-model="form.name" maxlength="64"
@@ -434,7 +418,7 @@ watch(
         <div v-if="rule" class="field-hint">
           请输入 {{ rule.min }}–{{ rule.max }} 的整数。
           {{
-            form.code === 'audit.retention_days'
+            form.code === auditRetentionCode
               ? '保存后从下次清理任务开始执行。'
               : '保存后从下一次请求生效，当前计数保留。'
           }}
@@ -465,7 +449,7 @@ watch(
         >保存配置</ElButton
       ></template
     >
-  </ElDialog>
+  </AdminDialog>
 </template>
 <style scoped>
 .json-preview {

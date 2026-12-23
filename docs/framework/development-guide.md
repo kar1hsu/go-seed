@@ -67,7 +67,7 @@ repository 接口接收 context，分页、排序字段使用白名单。软删�
 
 ## 管理端
 
-使用[共享 HTTP 客户端](../../web/admin/src/lib/http.ts)和生成类型。列表沿用共享组件与请求状态管理，避免切换页面或账号后旧响应覆盖新状态。新增页面同步更新[组件白名单与权限](authorization.md#菜单管理)。会话恢复和刷新策略见[浏览器行为](authentication.md#浏览器行为)。
+使用[共享 HTTP 客户端](../../web/admin/src/lib/http.ts)和生成类型。列表沿用[管理端界面规范](admin-ui.md)中的共享组件与请求状态管理，避免切换页面或账号后旧响应覆盖新状态。新增页面同步更新[组件白名单与权限](authorization.md#菜单管理)。会话恢复和刷新策略见[浏览器行为](authentication.md#浏览器行为)。
 
 ## 验证要求
 

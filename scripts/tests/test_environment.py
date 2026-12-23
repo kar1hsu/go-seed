@@ -44,18 +44,30 @@ class EnvironmentTests(unittest.TestCase):
         path = self.root / ENV_FILE
         text = path.read_text()
         values = init_env.entries(text)
-        self.assertEqual(values['ADMIN_BOOTSTRAP_PASSWORD'], 'admin')
+        self.assertEqual(values['ADMIN_BOOTSTRAP_PASSWORD'], 'admin123')
         self.assertEqual(values['MYSQL_ROOT_PASSWORD'], 'root')
         self.assertEqual(values['ADMIN_WEB_PATH'], '/admin')
         self.assertNotEqual(values['MYSQL_PASSWORD'], values['MEMBER_MYSQL_PASSWORD'])
         self.assertGreaterEqual(len(values['MEMBER_MYSQL_PASSWORD']), 20)
         production = text.replace('ENV_MODE=dev', 'ENV_MODE=pro')
         for key, config in (('ADMIN_BOOTSTRAP_PASSWORD', production),
-                            ('MYSQL_ROOT_PASSWORD', production.replace('BOOTSTRAP_PASSWORD=admin', 'BOOTSTRAP_PASSWORD=changed-password'))):
+                            ('MYSQL_ROOT_PASSWORD', production.replace('BOOTSTRAP_PASSWORD=admin123', 'BOOTSTRAP_PASSWORD=changed-password'))):
             with self.subTest(key=key), self.assertRaisesRegex(SystemExit, key):
                 path.write_text(config)
                 init_env.initialize(self.root)
             self.assertEqual(path.read_text(), config)
+
+    def test_bootstrap_password_bounds(self):
+        path = self.root / ENV_FILE
+        for password in ['admin', '字' * 7, '字' * 25, 'a' * 73]:
+            text = f'ENV_MODE=dev\nADMIN_BOOTSTRAP_PASSWORD={password}\n'
+            path.write_text(text)
+            with self.assertRaisesRegex(SystemExit, 'ADMIN_BOOTSTRAP_PASSWORD'):
+                init_env.initialize(self.root)
+            self.assertEqual(path.read_text(), text)
+        path.write_text('ADMIN_BOOTSTRAP_PASSWORD=' + '字' * 8 + '\n')
+        init_env.initialize(self.root)
+        self.assertEqual(init_env.entries(path.read_text())['ADMIN_BOOTSTRAP_PASSWORD'], '字' * 8)
 
     def test_env_mode_matches_across_processes_and_compose(self):
         path = self.root / ENV_FILE

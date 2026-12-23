@@ -18,6 +18,9 @@ func verifySettingsHTTP(t *testing.T, call func(string, string, string, any, boo
 	call("GET", "/system/dictionaries", reader, nil, false, 403)
 	call("POST", "/system/dictionaries", root, dictBody, false, 403)
 	call("POST", "/system/dictionaries", reader, dictBody, true, 403)
+	dictBody["code"] = prefix + ".dict"
+	call("POST", "/system/dictionaries", root, dictBody, true, 400)
+	dictBody["code"] = prefix + "_dict"
 	dict := call("POST", "/system/dictionaries", root, dictBody, true, 201)["record"].(map[string]any)
 	id := dict["id"].(string)
 	path := "/system/dictionaries/" + id
@@ -80,6 +83,9 @@ func verifySettingsHTTP(t *testing.T, call func(string, string, string, any, boo
 	}
 	body := map[string]any{"code": prefix + "_setting", "name": "HTTP配置", "description": "Smoke fixture", "enabled": true, "type": "json", "value": `{"count":9007199254740993}`}
 	call("POST", "/system/settings", reader, body, true, 403)
+	body["code"] = prefix + ".setting"
+	call("POST", "/system/settings", root, body, true, 400)
+	body["code"] = prefix + "_setting"
 	setting := call("POST", "/system/settings", root, body, true, 201)
 	path = "/system/settings/" + setting["id"].(string)
 	if setting["value"] != body["value"] || setting["rule"] != nil {
