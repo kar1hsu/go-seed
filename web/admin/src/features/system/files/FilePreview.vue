@@ -1,13 +1,7 @@
 <script setup lang="ts">
+import AdminDialog from '../../../components/AdminDialog.vue'
 import { defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
-import {
-  ElButton,
-  ElDialog,
-  ElEmpty,
-  ElImage,
-  ElSkeleton,
-  ElMessage,
-} from 'element-plus'
+import { ElButton, ElEmpty, ElImage, ElSkeleton, ElMessage } from 'element-plus'
 import { Download } from '@element-plus/icons-vue'
 import { files, sizeLabel, timeLabel, type FileRecord } from './api'
 import { createFilePreview } from './preview'
@@ -62,14 +56,10 @@ async function download() {
 </script>
 
 <template>
-  <ElDialog
-    class="admin-dialog"
-    align-center
-    append-to-body
+  <AdminDialog
     :model-value="!!record"
     title="文件预览"
     width="960px"
-    destroy-on-close
     @update:model-value="
       (visible) => {
         if (!visible) record = null
@@ -128,7 +118,7 @@ async function download() {
         >下载原文件</ElButton
       >
     </template>
-  </ElDialog>
+  </AdminDialog>
 </template>
 
 <style scoped>
@@ -187,11 +177,7 @@ async function download() {
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font:
-    13px/1.8 ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
+  font: var(--ui-control-size) / 1.8 var(--ui-mono);
   background: var(--el-fill-color-light);
   border: 1px solid var(--el-border-color-light);
   border-radius: 6px;

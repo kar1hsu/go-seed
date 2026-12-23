@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageHeader from '../../../components/PageHeader.vue'
 import { computed } from 'vue'
 import { ElButton, ElTag, ElTable, ElTableColumn } from 'element-plus'
 import { Position } from '@element-plus/icons-vue'
@@ -39,13 +40,9 @@ const response = computed(
 )
 </script>
 <template>
-  <div class="page-heading">
-    <div>
-      <h1>接口文档</h1>
-      <p>当前管理端已开放的服务探测接口。</p>
-    </div>
-    <ElTag type="info" effect="plain">API v1</ElTag>
-  </div>
+  <PageHeader title="接口文档" description="当前管理端已开放的服务探测接口。"
+    ><ElTag type="info" effect="plain">API v1</ElTag></PageHeader
+  >
   <section class="panel">
     <div class="panel-heading">
       <h2>系统服务探测</h2>

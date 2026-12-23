@@ -25,15 +25,15 @@ func TestSettingsCRUDPermissionsAndAudit(t *testing.T) {
 	role := f.role(t, "dictionary_reader", resources.DictionaryRead)
 	f.assign(t, readerID, role)
 	query := Query{Page: 1, PageSize: 20, Enabled: "all"}
-	_, err := f.b.CreateDictionary(ctx, reader, "order.status", dictionaryInput())
+	_, err := f.b.CreateDictionary(ctx, reader, "order_status", dictionaryInput())
 	code(t, err, codes.PermissionDenied)
 	_, _, err = f.b.ListSettings(ctx, reader, query)
 	code(t, err, codes.PermissionDenied)
 	version, err := repository.NewRBAC(f.db).Version(ctx)
 	require(t, err)
-	dict, err := f.a.CreateDictionary(ctx, f.root, "order.status", dictionaryInput())
+	dict, err := f.a.CreateDictionary(ctx, f.root, "order_status", dictionaryInput())
 	require(t, err)
-	_, err = f.b.CreateDictionary(ctx, f.root, "order.status", dictionaryInput())
+	_, err = f.b.CreateDictionary(ctx, f.root, "order_status", dictionaryInput())
 	code(t, err, codes.AlreadyExists)
 	read, err := f.b.GetDictionary(ctx, reader, dict.Record.ID)
 	require(t, err)
@@ -79,9 +79,9 @@ func TestSettingsCRUDPermissionsAndAudit(t *testing.T) {
 	if remaining != 0 {
 		t.Fatal("orphan dictionary items")
 	}
-	setting, err := f.a.CreateSetting(ctx, f.root, "page.limit", "integer", SettingInput{Name: "每页数量", Value: "20", Enabled: true})
+	setting, err := f.a.CreateSetting(ctx, f.root, "page_limit", "integer", SettingInput{Name: "每页数量", Value: "20", Enabled: true})
 	require(t, err)
-	_, err = f.b.CreateSetting(ctx, f.root, "page.limit", "integer", SettingInput{Name: "重复", Value: "20"})
+	_, err = f.b.CreateSetting(ctx, f.root, "page_limit", "integer", SettingInput{Name: "重复", Value: "20"})
 	code(t, err, codes.AlreadyExists)
 	code(t, f.b.UpdateSetting(ctx, f.root, setting.ID, SettingInput{Name: "数量", Value: "wrong"}, Revision(setting.UpdatedAt)), codes.InvalidArgument)
 	code(t, f.b.DeleteSetting(ctx, f.root, setting.ID, Revision(setting.UpdatedAt)), codes.FailedPrecondition)
@@ -118,9 +118,9 @@ func TestSettingsCRUDPermissionsAndAudit(t *testing.T) {
 }
 func TestSettingKeywordSearch(t *testing.T) {
 	f := setup(t)
-	active, err := f.a.CreateSetting(ctx, f.root, "feature.boolean_flag", "boolean", SettingInput{Name: "布尔开关", Value: "true", Enabled: true})
+	active, err := f.a.CreateSetting(ctx, f.root, "feature_boolean_flag", "boolean", SettingInput{Name: "布尔开关", Value: "true", Enabled: true})
 	require(t, err)
-	_, err = f.a.CreateSetting(ctx, f.root, "feature.booleanxflag", "boolean", SettingInput{Name: "备用开关", Value: "false"})
+	_, err = f.a.CreateSetting(ctx, f.root, "feature_booleanxflag", "boolean", SettingInput{Name: "备用开关", Value: "false"})
 	require(t, err)
 	for _, tt := range []struct {
 		keyword, enabled string
@@ -149,7 +149,7 @@ func TestSettingKeywordSearch(t *testing.T) {
 
 func TestSettingsConcurrentRevisionAndAuditRollback(t *testing.T) {
 	f := setup(t)
-	dict, err := f.a.CreateDictionary(ctx, f.root, "order.status", dictionaryInput())
+	dict, err := f.a.CreateDictionary(ctx, f.root, "order_status", dictionaryInput())
 	require(t, err)
 	in := dictionaryInput()
 	in.Enabled = false
@@ -173,7 +173,7 @@ func TestSettingsConcurrentRevisionAndAuditRollback(t *testing.T) {
 	}
 	current, err := f.a.GetDictionary(ctx, f.root, dict.Record.ID)
 	require(t, err)
-	setting, err := f.a.CreateSetting(ctx, f.root, "site.title", "text", SettingInput{Name: "站点", Value: "GoSeed", Enabled: false})
+	setting, err := f.a.CreateSetting(ctx, f.root, "site_title", "text", SettingInput{Name: "站点", Value: "GoSeed", Enabled: false})
 	require(t, err)
 	// Force the last write to fail: parents, children, values and deletions must all roll back.
 	callback := "test:settings_audit_failure"
@@ -188,18 +188,18 @@ func TestSettingsConcurrentRevisionAndAuditRollback(t *testing.T) {
 	broken.Name = "should rollback"
 	code(t, f.b.UpdateDictionary(ctx, f.root, current.Record.ID, broken, Revision(current.Record.UpdatedAt)), codes.Unavailable)
 	code(t, f.b.DeleteDictionary(ctx, f.root, current.Record.ID, Revision(current.Record.UpdatedAt)), codes.Unavailable)
-	_, err = f.b.CreateDictionary(ctx, f.root, "failed.create", dictionaryInput())
+	_, err = f.b.CreateDictionary(ctx, f.root, "failed_create", dictionaryInput())
 	code(t, err, codes.Unavailable)
 	code(t, f.b.UpdateSetting(ctx, f.root, setting.ID, SettingInput{Name: "changed", Value: "new"}, Revision(setting.UpdatedAt)), codes.Unavailable)
 	code(t, f.b.DeleteSetting(ctx, f.root, setting.ID, Revision(setting.UpdatedAt)), codes.Unavailable)
-	_, err = f.b.CreateSetting(ctx, f.root, "failed.setting", "boolean", SettingInput{Name: "failed", Value: "true"})
+	_, err = f.b.CreateSetting(ctx, f.root, "failed_setting", "boolean", SettingInput{Name: "failed", Value: "true"})
 	code(t, err, codes.Unavailable)
 	unchanged, err := f.a.GetDictionary(ctx, f.root, current.Record.ID)
 	require(t, err)
 	if unchanged.Record.Name != current.Record.Name || len(unchanged.Items) != 2 || Revision(unchanged.Record.UpdatedAt) != Revision(current.Record.UpdatedAt) {
 		t.Fatal("dictionary audit failure did not roll back")
 	}
-	list, total, err := f.a.ListSettings(ctx, f.root, Query{Page: 1, PageSize: 20, Enabled: "all", Keyword: "site.title"})
+	list, total, err := f.a.ListSettings(ctx, f.root, Query{Page: 1, PageSize: 20, Enabled: "all", Keyword: "site_title"})
 	require(t, err)
 	if total != 1 || list[0].Value != "GoSeed" || list[0].Name != "站点" {
 		t.Fatal("setting audit failure did not roll back")
@@ -215,18 +215,18 @@ func TestSettingDictionaryReferences(t *testing.T) {
 	f := setup(t)
 	input := dictionaryInput()
 	input.Items = append(input.Items, model.DictionaryItem{Value: "off", Label: "已停用"})
-	d, err := f.a.CreateDictionary(ctx, f.root, "order.status", input)
+	d, err := f.a.CreateDictionary(ctx, f.root, "order_status", input)
 	require(t, err)
 	other := dictionaryInput()
 	other.Enabled = false
 	disabled, err := f.a.CreateDictionary(ctx, f.root, "disabled", other)
 	require(t, err)
 	create := func(raw, key, value string) (*model.Setting, error) {
-		return f.a.CreateSetting(ctx, raw, "order.initial", "dictionary", SettingInput{
+		return f.a.CreateSetting(ctx, raw, "order_initial", "dictionary", SettingInput{
 			Name: "初始状态", DictionaryCode: key, Value: value, Enabled: true,
 		})
 	}
-	for _, tc := range [][2]string{{"missing", "pending"}, {"disabled", "pending"}, {"order.status", "off"}, {"order.status", "Pending"}, {"order.status", "missing"}} {
+	for _, tc := range [][2]string{{"missing", "pending"}, {"disabled", "pending"}, {"order_status", "off"}, {"order_status", "Pending"}, {"order_status", "missing"}} {
 		_, err = create(f.root, tc[0], tc[1])
 		code(t, err, codes.InvalidArgument)
 	}
@@ -242,10 +242,10 @@ func TestSettingDictionaryReferences(t *testing.T) {
 		t.Fatalf("create binding: %+v", s)
 	}
 	revision := Revision(d.Record.UpdatedAt)
-	for _, change := range []string{"category", "disable", "remove", "rename"} {
+	for _, change := range []string{"dictionary", "disable", "remove", "rename"} {
 		next := dictionaryInput()
 		switch change {
-		case "category":
+		case "dictionary":
 			next.Enabled = false
 		case "disable":
 			next.Items[0].Enabled = false
@@ -289,7 +289,7 @@ func TestSettingDictionaryReferences(t *testing.T) {
 	}
 	var log model.AuditLog
 	require(t, f.db.Where("target_key = ? AND action = ?", s.Code, resources.SettingUpdate).First(&log).Error)
-	if !strings.Contains(log.ChangesJSON, "dictionaryCode") || !strings.Contains(log.ChangesJSON, "order.status") || !strings.Contains(log.ChangesJSON, "disabled") {
+	if !strings.Contains(log.ChangesJSON, "dictionaryCode") || !strings.Contains(log.ChangesJSON, "order_status") || !strings.Contains(log.ChangesJSON, "disabled") {
 		t.Fatal("dictionary binding not audited")
 	}
 	// Disabled settings are still references. A value must not silently disappear.
@@ -306,13 +306,13 @@ func TestSettingDictionaryReferences(t *testing.T) {
 
 func TestSettingDictionaryConcurrentDisableAndBind(t *testing.T) {
 	f := setup(t)
-	d, err := f.a.CreateDictionary(ctx, f.root, "race.options", dictionaryInput())
+	d, err := f.a.CreateDictionary(ctx, f.root, "race_options", dictionaryInput())
 	require(t, err)
 	start := make(chan struct{})
 	created := make(chan error, 1)
 	go func() {
 		<-start
-		_, err := f.a.CreateSetting(ctx, f.root, "race.setting", "dictionary", SettingInput{Name: "状态", Enabled: true, DictionaryCode: d.Record.Code, Value: "pending"})
+		_, err := f.a.CreateSetting(ctx, f.root, "race_setting", "dictionary", SettingInput{Name: "状态", Enabled: true, DictionaryCode: d.Record.Code, Value: "pending"})
 		created <- err
 	}()
 	next := dictionaryInput()

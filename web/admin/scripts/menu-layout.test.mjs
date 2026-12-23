@@ -207,6 +207,23 @@ try {
     ])
       assert.ok(validateNode({ ...node, ...bad }, all))
   })
+  await test('sidebar reveals the active row with minimal scrolling and leaves visible rows alone', async () => {
+    const { revealMenuItem } = await server.ssrLoadModule(
+      '/src/layouts/sidebar-scroll.ts',
+    )
+    const box = (top, height) => ({
+      getBoundingClientRect: () => ({ top, bottom: top + height, height }),
+    })
+    const viewport = { ...box(56, 400), scrollTop: 200 }
+    revealMenuItem(viewport, box(100, 38))
+    assert.equal(viewport.scrollTop, 200)
+    revealMenuItem(viewport, box(441, 38))
+    assert.equal(viewport.scrollTop, 223)
+    revealMenuItem(viewport, box(-100, 38))
+    assert.equal(viewport.scrollTop, 67)
+    revealMenuItem(viewport, box(0, 0))
+    assert.equal(viewport.scrollTop, 67)
+  })
   await test('arrows disappear when tabs fit, even while controls still occupy space', () => {
     assert.deepEqual(tabScrollState(520, 600, 0, 0), {
       overflow: true,
