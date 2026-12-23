@@ -29,7 +29,9 @@ function keyboardMenu(event: KeyboardEvent) {
   >
     <div class="page-tab" :class="{ active }" @keydown="keyboardMenu">
       <RouterLink :to="path" :aria-current="active ? 'page' : undefined"
-        ><component :is="icon" class="small-icon" />{{ title }}</RouterLink
+        ><component :is="icon" class="small-icon" /><span :title="title">{{
+          title
+        }}</span></RouterLink
       >
       <button
         v-if="path !== '/'"

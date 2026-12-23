@@ -66,7 +66,10 @@ type (
 	middleware: AdminAccess
 )
 service admin-api {
-	@doc "List schedules, registered jobs and scheduler timezone"
+	@doc (
+		summary: "List schedules, registered jobs and scheduler timezone"
+		permission: "system.schedule.read"
+	)
 	@handler ListSchedules
 	get /schedules (ListManagementRequest) returns (ScheduleListResponse)
 }
@@ -77,15 +80,25 @@ service admin-api {
 	middleware: BrowserOrigin,AdminAccess
 )
 service admin-api {
-	@doc "Create a schedule for a registered job with a five-field cron expression"
+	@doc (
+		summary: "Create a schedule for a registered job with a five-field cron expression"
+		permission: "system.schedule.create"
+		respCode: "201"
+	)
 	@handler CreateSchedule
 	post /schedules (CreateScheduleRequest) returns (ActionResponse)
 
-	@doc "Edit or toggle a schedule, checking its revision"
+	@doc (
+		summary: "Edit or toggle a schedule, checking its revision"
+		permission: "system.schedule.update"
+	)
 	@handler UpdateSchedule
 	put /schedules/:id (UpdateScheduleRequest) returns (ActionResponse)
 
-	@doc "Delete a disabled custom schedule"
+	@doc (
+		summary: "Delete a disabled custom schedule"
+		permission: "system.schedule.delete"
+	)
 	@handler DeleteSchedule
 	delete /schedules/:id (DeleteScheduleRequest) returns (ActionResponse)
 }

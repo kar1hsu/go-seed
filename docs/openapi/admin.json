@@ -393,7 +393,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "schema": {
               "$ref": "#/definitions/AdministratorResponse"
@@ -689,7 +689,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "schema": {
               "$ref": "#/definitions/DictionaryResponse"
@@ -880,7 +880,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "schema": {
               "$ref": "#/definitions/FileResponse"
@@ -908,7 +908,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "202": {
             "description": "",
             "schema": {
               "$ref": "#/definitions/ActionResponse"
@@ -993,6 +993,42 @@
           }
         }
       },
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "tags": [
+          "Navigation menus"
+        ],
+        "summary": "Create a directory, menu or button",
+        "operationId": "menusCreateMenu",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CreateMenuRequest"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/MenuTreeResponse"
+            }
+          }
+        }
+      }
+    },
+    "/admin-api/v1/system/menus/{id}": {
       "put": {
         "consumes": [
           "application/json"
@@ -1006,16 +1042,57 @@
         "tags": [
           "Navigation menus"
         ],
-        "summary": "Save the ordered navigation tree with revision checking",
-        "operationId": "menusSaveMenuTree",
+        "summary": "Update a directory, menu or button",
+        "operationId": "menusUpdateMenu",
         "parameters": [
+          {
+            "type": "string",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
           {
             "name": "body",
             "in": "body",
             "required": true,
             "schema": {
-              "$ref": "#/definitions/MenuTree"
+              "$ref": "#/definitions/UpdateMenuRequest"
             }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/MenuTreeResponse"
+            }
+          }
+        }
+      },
+      "delete": {
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "tags": [
+          "Navigation menus"
+        ],
+        "summary": "Delete an unreferenced leaf",
+        "operationId": "menusDeleteMenu",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "name": "revision",
+            "in": "query",
+            "required": true
           }
         ],
         "responses": {
@@ -1045,7 +1122,7 @@
           "200": {
             "description": "",
             "schema": {
-              "$ref": "#/definitions/PermissionListResponse"
+              "$ref": "#/definitions/MenuTreeResponse"
             }
           }
         }
@@ -1163,7 +1240,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "schema": {
               "$ref": "#/definitions/RoleResponse"
@@ -1374,7 +1451,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "schema": {
               "$ref": "#/definitions/ActionResponse"
@@ -1484,7 +1561,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "202": {
             "description": "",
             "schema": {
               "$ref": "#/definitions/TaskResponse"
@@ -1582,7 +1659,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "schema": {
               "$ref": "#/definitions/SettingResponse"
@@ -1746,7 +1823,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "202": {
             "description": "",
             "schema": {
               "$ref": "#/definitions/TaskResponse"
@@ -1777,7 +1854,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "202": {
             "description": "",
             "schema": {
               "$ref": "#/definitions/ActionResponse"
@@ -2597,6 +2674,53 @@
         }
       }
     },
+    "CreateMenuRequest": {
+      "type": "object",
+      "required": [
+        "revision",
+        "parentId",
+        "kind",
+        "title",
+        "sort",
+        "enabled",
+        "hidden"
+      ],
+      "properties": {
+        "component": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "parentId": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "permission": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "sort": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        }
+      }
+    },
     "CreateRoleRequest": {
       "type": "object",
       "required": [
@@ -2837,6 +2961,9 @@
           "type": "string"
         }
       }
+    },
+    "DeleteMenuRequest": {
+      "type": "object"
     },
     "DeleteRoleRequest": {
       "type": "object"
@@ -3365,10 +3492,14 @@
     "GrantRoleRequest": {
       "type": "object",
       "required": [
+        "menuRevision",
         "permissions",
         "revision"
       ],
       "properties": {
+        "menuRevision": {
+          "type": "string"
+        },
         "permissions": {
           "type": "array",
           "items": {
@@ -3681,16 +3812,71 @@
         }
       }
     },
+    "MenuButton": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "sort",
+        "enabled",
+        "builtIn",
+        "permission",
+        "requires",
+        "active",
+        "assigned"
+      ],
+      "properties": {
+        "active": {
+          "type": "boolean"
+        },
+        "assigned": {
+          "type": "boolean"
+        },
+        "builtIn": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "permission": {
+          "type": "string"
+        },
+        "requires": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sort": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        }
+      }
+    },
     "MenuGroup": {
       "type": "object",
       "required": [
         "id",
         "title",
+        "sort",
+        "enabled",
+        "builtIn",
         "icon",
         "hidden",
         "pages"
       ],
       "properties": {
+        "builtIn": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
         "hidden": {
           "type": "boolean"
         },
@@ -3706,6 +3892,9 @@
             "$ref": "#/definitions/MenuPage"
           }
         },
+        "sort": {
+          "type": "integer"
+        },
         "title": {
           "type": "string"
         }
@@ -3714,20 +3903,66 @@
     "MenuPage": {
       "type": "object",
       "required": [
-        "path",
+        "id",
         "title",
+        "sort",
+        "enabled",
+        "builtIn",
+        "path",
         "icon",
-        "hidden"
+        "hidden",
+        "component",
+        "permission",
+        "buttons",
+        "requires",
+        "active",
+        "assigned"
       ],
       "properties": {
+        "active": {
+          "type": "boolean"
+        },
+        "assigned": {
+          "type": "boolean"
+        },
+        "builtIn": {
+          "type": "boolean"
+        },
+        "buttons": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/MenuButton"
+          }
+        },
+        "component": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
         "hidden": {
           "type": "boolean"
         },
         "icon": {
           "type": "string"
         },
+        "id": {
+          "type": "string"
+        },
         "path": {
           "type": "string"
+        },
+        "permission": {
+          "type": "string"
+        },
+        "requires": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sort": {
+          "type": "integer"
         },
         "title": {
           "type": "string"
@@ -3788,85 +4023,6 @@
         },
         "traceId": {
           "type": "string"
-        }
-      }
-    },
-    "PermissionListData": {
-      "type": "object",
-      "required": [
-        "items"
-      ],
-      "properties": {
-        "items": {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/PermissionRecord"
-          }
-        }
-      }
-    },
-    "PermissionListResponse": {
-      "type": "object",
-      "required": [
-        "code",
-        "message",
-        "data",
-        "traceId"
-      ],
-      "properties": {
-        "code": {
-          "type": "integer"
-        },
-        "data": {
-          "type": "object",
-          "required": [
-            "items"
-          ],
-          "properties": {
-            "items": {
-              "type": "array",
-              "items": {
-                "$ref": "#/definitions/PermissionRecord"
-              }
-            }
-          },
-          "$ref": "#/definitions/PermissionListData"
-        },
-        "message": {
-          "type": "string"
-        },
-        "traceId": {
-          "type": "string"
-        }
-      }
-    },
-    "PermissionRecord": {
-      "type": "object",
-      "required": [
-        "code",
-        "name",
-        "group",
-        "kind",
-        "requires"
-      ],
-      "properties": {
-        "code": {
-          "type": "string"
-        },
-        "group": {
-          "type": "string"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "requires": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
         }
       }
     },
@@ -4948,6 +5104,53 @@
           "type": "string"
         },
         "revision": {
+          "type": "string"
+        }
+      }
+    },
+    "UpdateMenuRequest": {
+      "type": "object",
+      "required": [
+        "revision",
+        "parentId",
+        "kind",
+        "title",
+        "sort",
+        "enabled",
+        "hidden"
+      ],
+      "properties": {
+        "component": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "parentId": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "permission": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "sort": {
+          "type": "integer"
+        },
+        "title": {
           "type": "string"
         }
       }

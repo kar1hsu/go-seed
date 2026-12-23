@@ -26,8 +26,8 @@ func main() {
 	username := flag.String("username", "admin", "initial administrator username")
 	displayName := flag.String("name", "管理员", "initial display name")
 	flag.Parse()
-	if flag.NArg() != 1 || (flag.Arg(0) != "migrate" && flag.Arg(0) != "bootstrap" && flag.Arg(0) != "disable" && flag.Arg(0) != "sync-resources") {
-		log.Fatal("usage: system [-f config] [-username admin] [-name display] migrate|bootstrap|disable|sync-resources")
+	if flag.NArg() != 1 || (flag.Arg(0) != "migrate" && flag.Arg(0) != "bootstrap" && flag.Arg(0) != "disable") {
+		log.Fatal("usage: system [-f config] [-username admin] [-name display] migrate|bootstrap|disable")
 	}
 	var c struct {
 		Mode  string `json:",optional"`
@@ -60,13 +60,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if flag.Arg(0) == "sync-resources" {
-		if err = manager.SyncResources(ctx); err != nil {
-			log.Fatal(err)
-		}
-		fmt.Println("Permission catalog synchronized; existing grants preserved.")
-		return
-	}
 	service := auth.NewCommands(repository.NewAuth(db))
 	if flag.Arg(0) == "disable" {
 		if err = service.Disable(ctx, *username); err != nil {
@@ -78,9 +71,6 @@ func main() {
 	created, err := service.BootstrapForMode(ctx, *username, os.Getenv("ADMIN_BOOTSTRAP_PASSWORD"), *displayName, c.Mode)
 	if err != nil {
 		log.Fatal("bootstrap failed: check database and username/password requirements (12–72 bytes, admin/admin only for dev)")
-	}
-	if err = manager.SyncResources(ctx); err != nil {
-		log.Fatal(err)
 	}
 	initialized, err := manager.BootstrapRoot(ctx, *username)
 	if err != nil {

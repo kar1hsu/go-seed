@@ -12,8 +12,25 @@ import {
   FolderOpened,
   Timer,
   Calendar,
+  Tools,
+  Files,
+  Folder,
+  House,
+  OfficeBuilding,
+  Tickets,
+  List,
+  Edit,
+  Picture,
+  Bell,
+  Coin,
+  DataAnalysis,
+  Shop,
+  Grid,
+  Management,
+  Operation,
+  Box,
 } from '@element-plus/icons-vue'
-import { menuResources } from './resources.generated'
+
 export const icons = {
   Menu,
   DataBoard,
@@ -28,14 +45,24 @@ export const icons = {
   FolderOpened,
   Timer,
   Calendar,
+  Tools,
+  Files,
+  Folder,
+  House,
+  OfficeBuilding,
+  Tickets,
+  List,
+  Edit,
+  Picture,
+  Bell,
+  Coin,
+  DataAnalysis,
+  Shop,
+  Grid,
+  Management,
+  Operation,
+  Box,
 }
-export const navigation = menuResources.map((item) => ({
-  ...item,
-  iconName: item.icon,
-  icon: icons[item.icon],
-  permission: 'permission' in item ? item.permission : undefined,
-  hidden: 'hidden' in item && item.hidden,
-}))
 
 export function menuIcon(name: string) {
   return Object.hasOwn(icons, name)

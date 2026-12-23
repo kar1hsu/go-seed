@@ -70,24 +70,25 @@ docker volume ls --filter label=com.docker.compose.project=goseed
 
 ## 已有环境升级
 
-以下为单机开发环境步骤。原网关内置 Vue 的环境首次切换到独立 `admin-web` 时需要重建网关，请安排维护窗口。若仅应用这次拆分且数据库迁移和权限目录均未变化，备份后执行 `make compose-up` 即可。升级前核对分支、配置、镜像和卷，记录旧版本。备份 system、member、文件和原凭据，需要一致快照时暂停写入和任务。缺失的原密码和密钥须从备份恢复。
-
-在上面定义过 `seed_compose` 的终端，按本次变更选用命令。仅在新增配置时执行 `make init` 补齐缺项。先构建包含新版迁移的镜像，再迁移。
+本次升级会替换菜单表和授权接口，需要维护窗口。检查当前分支、容器组、卷、凭据和回退镜像。使用上面定义的 `seed_compose` 构建新版，暂停入口并等待在途请求和任务完成。停止所有旧版本写入进程，包括宿主机进程。
 
 ```bash
 seed_compose build
-make infra-start              # 已有环境只启动基础设施，保留数据库授权
-make compose-migrate          # 有新增迁移时执行
-make compose-sync-resources   # 权限目录变化时执行，普通角色另行授权
-make up                       # 启动并验证，已有管理员不再 bootstrap
-make web-publish              # 同时更新前端时执行
+seed_compose stop gateway admin-api app-api system-scheduler system-worker member-rpc system-rpc
+make infra-start
+# 此时备份 system、member、文件、配置和原凭据，确认备份可恢复后继续
+make compose-migrate
+make up
+make web-publish
 ```
 
 原版 system 包含 `00010_schedules.sql`、`00011_task_recovery.sql` 和 `00012_setting_dictionary.sql`。新增任务表字段及计划依赖前两项。字典迁移增加可空的分类引用，原有四种类型的值保持不变。见 [system 迁移](../../services/system/migrations/)、[member 迁移](../../services/member/migrations/)和[字典验证](system-settings.md#启用与验证)。
 
-升级到 [system 00013](../../services/system/migrations/00013_runtime_settings.go) 前，暂停系统配置写入及旧版清理任务。保留旧环境文件，迁移命令仅在首次应用时导入 `MEMBER_REGISTER_RATE`、`MEMBER_LOGIN_RATE` 和 `AUDIT_RETENTION_DAYS`。原值不合法或已有同名业务键时，事务回滚，先处理冲突再重试。迁移完成后核对[三项内置配置](system-settings.md#内置配置)，从环境文件移除旧项。后续迁移、重建或重启都不会覆盖后台值。
+[00013](../../services/system/migrations/00013_runtime_settings.sql) 一次性写入三项[内置配置](system-settings.md#内置配置)的默认值。已执行此版本的数据库保留后台值。更早版本若存在同名业务键，先解决冲突再重试。
 
-先同步权限并更新所有 system-rpc 实例，再更新 member-rpc、worker、API 和后台。旧版 system-rpc 不支持新的限额 RPC。全部实例就绪后再开放配置编辑与清理。普通角色按需授予「调整会员注册和登录限额」或「调整操作日志保留期」。
+[00014](../../services/system/migrations/00014_menus.sql) 建表，[00015](../../services/system/migrations/00015_seed_menus.sql) 写入初始目录、菜单、按钮与依赖。[00016](../../services/system/migrations/00016_import_menus.go) 在事务内迁移布局、启停状态和角色授权，校验失败时保留原表，排查并修复后重新执行迁移。[00017](../../services/system/migrations/00017_retire_menu_catalog.sql) 移除已迁移的旧表。
+
+核对账号、角色、菜单、权限及三项配置，验证受限账号的允许与拒绝场景后再开放入口。新增、删除和管理路由的权限需单独授予普通角色。不要混用新旧服务与后台页面。如需整体回退，暂停写入，恢复配套数据库备份、服务镜像和页面。
 
 ## 生产发版流程
 

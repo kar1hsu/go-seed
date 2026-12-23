@@ -175,14 +175,14 @@ func TestExportOutboxIdempotencyCrashAndPermissions(t *testing.T) {
 	f.assign(t, user, role)
 	denied, err := f.a.ExportDictionaries(ctx, token, "6fd751c2-44ab-4c6d-8d04-80b2e4e0dc60")
 	require(t, err)
-	require(t, f.a.GrantRole(ctx, f.root, role, []string{resources.TaskRead, resources.TaskRetry}, f.roleRevision(t, role)))
+	require(t, f.a.GrantRole(ctx, f.root, role, []string{resources.TaskRead, resources.TaskRetry}, f.roleRevision(t, role), f.menuRevision(t)))
 	require(t, worker.Process(ctx, task.Payload{ID: denied.ID, Generation: 1}))
 	require(t, f.db.First(denied, denied.ID).Error)
 	if denied.Status != "failed" || !strings.Contains(denied.Error, "权限") {
 		t.Fatal("revoked export still ran")
 	}
 	code(t, f.a.RetryTask(ctx, token, denied.ID), codes.PermissionDenied)
-	require(t, f.a.GrantRole(ctx, f.root, role, []string{resources.TaskRead, resources.FileRead, resources.DictionaryRead, resources.TaskExport, resources.TaskRetry}, f.roleRevision(t, role)))
+	require(t, f.a.GrantRole(ctx, f.root, role, []string{resources.TaskRead, resources.FileRead, resources.DictionaryRead, resources.TaskExport, resources.TaskRetry}, f.roleRevision(t, role), f.menuRevision(t)))
 	// Failed export artifacts may be cleaned; a later authorized retry gets a new immutable key.
 	var failedFile model.File
 	require(t, f.db.First(&failedFile, denied.FileID).Error)

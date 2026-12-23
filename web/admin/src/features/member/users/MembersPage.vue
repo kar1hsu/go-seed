@@ -2,7 +2,7 @@
 import { ref, onBeforeUnmount, watch } from 'vue'
 import {
   ElButton,
-  ElDrawer,
+  ElDialog,
   ElDescriptions,
   ElDescriptionsItem,
   ElTable,
@@ -21,7 +21,7 @@ import { authMessage, useAuthStore } from '../../auth/store'
 const auth = useAuthStore()
 const { query, filters, items, total, loading, error, load, search, reset } =
   useList(members.list)
-const drawer = ref(false),
+const dialog = ref(false),
   detail = ref<MemberDetail | null>(null),
   detailError = ref(''),
   detailLoading = ref(false),
@@ -41,7 +41,7 @@ const actions: Record<string, string> = {
 }
 async function open(user: MemberUser) {
   const attempt = ++sequence
-  drawer.value = true
+  dialog.value = true
   detail.value = null
   detailError.value = ''
   detailLoading.value = true
@@ -76,7 +76,7 @@ async function toggle(user: MemberUser) {
     await members.status(user, !user.enabled)
     ElMessage.success(user.enabled ? '会员已停用' : '会员已启用')
     await load()
-    if (drawer.value && detail.value?.user.id === user.id) await open(user)
+    if (dialog.value && detail.value?.user.id === user.id) await open(user)
   } catch (error) {
     ElMessage.error(authMessage(error))
     await load()
@@ -84,7 +84,7 @@ async function toggle(user: MemberUser) {
     saving.value = false
   }
 }
-watch(drawer, (value) => {
+watch(dialog, (value) => {
   if (!value) {
     sequence++
     detail.value = null
@@ -95,7 +95,7 @@ watch(
   () => auth.permissions,
   () => {
     if (!auth.has('member.user.read')) {
-      drawer.value = false
+      dialog.value = false
       items.value = []
     }
   },
@@ -192,17 +192,20 @@ onBeforeUnmount(() => {
       />
     </div>
   </section>
-  <ElDrawer
-    v-model="drawer"
+  <ElDialog
+    class="admin-dialog"
+    align-center
+    append-to-body
+    v-model="dialog"
     title="会员详情"
-    size="min(680px, 100vw)"
+    width="680px"
     destroy-on-close
   >
     <div v-if="detailError" class="error-notice" role="alert">
       {{ detailError }}
     </div>
     <div class="member-detail" :aria-busy="detailLoading">
-      <p v-if="detailLoading" class="drawer-intro">加载会员资料…</p>
+      <p v-if="detailLoading" class="dialog-intro">加载会员资料…</p>
       <template v-if="detail">
         <ElDescriptions :column="1" border>
           <ElDescriptionsItem label="会员 ID">{{
@@ -230,7 +233,7 @@ onBeforeUnmount(() => {
           }}</ElDescriptionsItem>
         </ElDescriptions>
         <h3 class="member-events-title">最近操作</h3>
-        <p class="drawer-intro">显示最近 20 条账号变更记录。</p>
+        <p class="dialog-intro">显示最近 20 条账号变更记录。</p>
         <ElTable :data="detail.recentEvents" empty-text="暂无操作记录">
           <ElTableColumn label="操作" min-width="120"
             ><template #default="{ row }">{{
@@ -263,9 +266,9 @@ onBeforeUnmount(() => {
       />
     </div>
     <template #footer
-      ><ElButton @click="drawer = false">关闭</ElButton></template
+      ><ElButton @click="dialog = false">关闭</ElButton></template
     >
-  </ElDrawer>
+  </ElDialog>
 </template>
 <style scoped>
 .member-detail {

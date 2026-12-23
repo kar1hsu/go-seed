@@ -9,8 +9,8 @@
 | 查看入口和工具版本 | `make help`、`make doctor` |
 | 修改单个 HTTP 入口 | `make gen-api APP=admin` 或 `make gen-api APP=app`，再执行 `make gen-web` |
 | 修改单个 RPC | `make gen-rpc DOMAIN=system` 或 `make gen-rpc DOMAIN=member` |
-| 更新菜单、权限或接口文档 | `make gen-web` 生成权限与菜单目录、Swagger 2、OpenAPI 3 和 TypeScript 类型 |
-| 同步权限到数据库 | 使用新版代码执行 `make sync-resources`，容器用 `make compose-sync-resources` |
+| 新增页面组件或更新接口文档 | `make gen-web` 生成页面组件清单、Swagger 2、OpenAPI 3 和 TypeScript 类型 |
+| 维护目录、页面和按钮 | 在后台[菜单管理](authorization.md#菜单管理)配置，在角色管理授权 |
 | 生成全部契约和资源 | `make gen`，审查变更后运行 `make verify-gen` |
 
 [生成脚本](../../scripts/gen.sh) 按 `go list -m` 读取当前模块，统一使用 `--style go_zero` 和[本地模板](../../templates/goctl/README.md)。同一仓库更换导入路径用 [make new](../../README.md#使用自己的-go-module)。新增领域时，`go_package` 填写对应 pb 包的完整导入路径。以下命令可核对 system 的实际值。
@@ -81,7 +81,7 @@ repository 接口接收 context，分页、排序字段使用白名单。软删�
 | `make test` | Python 脚本、Go 单元测试与前端回归。无需运行中的业务服务，完整模块替换测试需要固定生成器 |
 | `make build` | 六个服务和 probe 输出到 `bin/`，管理端输出到 `web/admin/dist/` |
 | `make smoke` | 已运行的 API、RPC、任务进程及其依赖，核对响应和就绪状态 |
-| `make test-auth`、`make test-rbac`、`make test-member` | 先完成本版开发环境初始化和迁移。使用真实依赖，分别覆盖会话、权限与任务、会员并发与事务 |
+| `make test-auth`、`make test-rbac`、`make test-member` | 先完成本版开发环境初始化和迁移。认证、角色与会员用例分别使用临时库，覆盖会话、权限与任务、会员并发与事务 |
 | `make auth-smoke`、`make rbac-smoke`、`make member-smoke` | 需要运行中的本版 API 和服务，创建测试账号或业务记录。权限检查还会触发上传、导出及重试 |
 | `make test-storage` | 本地与 S3 协议检查，独立 S3 实例为[可选项](files-and-tasks.md#扩展与验证) |
 | `make test-runtime` | Go 和 Docker，验证 Distroless 运行镜像、时区、权限与 probe |

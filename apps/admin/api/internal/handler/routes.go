@@ -308,10 +308,22 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 			[]rest.Middleware{serverCtx.BrowserOrigin, serverCtx.AdminAccess},
 			[]rest.Route{
 				{
-					// Save the ordered navigation tree with revision checking
-					Method:  http.MethodPut,
+					// Create a directory, menu or button
+					Method:  http.MethodPost,
 					Path:    "/menus",
-					Handler: menus.SaveMenuTreeHandler(serverCtx),
+					Handler: menus.CreateMenuHandler(serverCtx),
+				},
+				{
+					// Update a directory, menu or button
+					Method:  http.MethodPut,
+					Path:    "/menus/:id",
+					Handler: menus.UpdateMenuHandler(serverCtx),
+				},
+				{
+					// Delete an unreferenced leaf
+					Method:  http.MethodDelete,
+					Path:    "/menus/:id",
+					Handler: menus.DeleteMenuHandler(serverCtx),
 				},
 			}...,
 		),

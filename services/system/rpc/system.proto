@@ -125,22 +125,13 @@ message GrantRoleRequest {
   string id = 1;
   repeated string permissions = 2;
   string revision = 3;
+  string menu_revision = 4;
 }
 message DeleteRoleRequest {
   string id = 1;
   string revision = 2;
 }
-message PermissionRecord {
-  string code = 1;
-  string name = 2;
-  string group = 3;
-  string kind = 4;
-  repeated string requires = 5;
-}
 message ListPermissionsRequest {}
-message ListPermissionsResponse {
-  repeated PermissionRecord items = 1;
-}
 
 message ListAuditLogsRequest {
   int64 page = 1;
@@ -333,11 +324,32 @@ message GetMemberRateLimitsResponse {
 message CheckAccessRequest { string permission = 1; }
 message CheckAccessResponse { string admin_id = 1; }
 
+message MenuButton {
+  string id = 1;
+  string title = 2;
+  string permission = 3;
+  int64 sort = 4;
+  bool enabled = 5;
+  bool built_in = 6;
+  repeated string requires = 7;
+  bool active = 8;
+  bool assigned = 9;
+}
 message MenuPage {
   string path = 1;
   string title = 2;
   string icon = 3;
   bool hidden = 4;
+  string id = 5;
+  string component = 6;
+  string permission = 7;
+  int64 sort = 8;
+  bool enabled = 9;
+  bool built_in = 10;
+  repeated MenuButton buttons = 11;
+  repeated string requires = 12;
+  bool active = 13;
+  bool assigned = 14;
 }
 message MenuGroup {
   string id = 1;
@@ -345,12 +357,30 @@ message MenuGroup {
   string icon = 3;
   bool hidden = 4;
   repeated MenuPage pages = 5;
+  int64 sort = 6;
+  bool enabled = 7;
+  bool built_in = 8;
 }
 message MenuTree {
   string revision = 1;
   repeated MenuGroup groups = 2;
 }
 message GetMenuTreeRequest {}
+message MenuInput {
+  string revision = 1;
+  string parent_id = 2;
+  string kind = 3;
+  string title = 4;
+  string path = 5;
+  string component = 6;
+  string icon = 7;
+  string permission = 8;
+  int64 sort = 9;
+  bool enabled = 10;
+  bool hidden = 11;
+}
+message UpdateMenuRequest { string id = 1; MenuInput input = 2; }
+message DeleteMenuRequest { string id = 1; string revision = 2; }
 
 message ScheduleRecord {
   string id = 1;
@@ -399,7 +429,9 @@ service System {
   rpc DeleteSchedule(DeleteScheduleRequest) returns (AdminActionResponse);
   rpc RunSchedule(RunScheduleRequest) returns (TaskResponse);
   rpc GetMenuTree(GetMenuTreeRequest) returns (MenuTree);
-  rpc SaveMenuTree(MenuTree) returns (MenuTree);
+  rpc CreateMenu(MenuInput) returns (MenuTree);
+  rpc UpdateMenu(UpdateMenuRequest) returns (MenuTree);
+  rpc DeleteMenu(DeleteMenuRequest) returns (MenuTree);
  // Restricted to member-rpc. Only IP quotas are exposed, never arbitrary settings.
  rpc GetMemberRateLimits(GetMemberRateLimitsRequest) returns (GetMemberRateLimitsResponse);
  rpc CheckAccess(CheckAccessRequest) returns (CheckAccessResponse);
@@ -433,7 +465,7 @@ service System {
   rpc UpdateRole(UpdateRoleRequest) returns (AdminActionResponse);
   rpc GrantRole(GrantRoleRequest) returns (AdminActionResponse);
   rpc DeleteRole(DeleteRoleRequest) returns (AdminActionResponse);
-  rpc ListPermissions(ListPermissionsRequest) returns (ListPermissionsResponse);
+  rpc ListPermissions(ListPermissionsRequest) returns (MenuTree);
   rpc AdminLogin(AdminLoginRequest) returns (AdminAuthResponse);
   rpc AdminRefresh(AdminRefreshRequest) returns (AdminAuthResponse);
   rpc AdminLogout(AdminLogoutRequest) returns (AdminActionResponse);

@@ -4,9 +4,6 @@ package management
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
-	"os"
 	"strconv"
 	"sync"
 	"testing"
@@ -21,6 +18,7 @@ import (
 	"github.com/kar1hsu/go-seed/services/system/migrations"
 	"github.com/kar1hsu/go-seed/services/system/resources"
 	testidentity "github.com/kar1hsu/go-seed/tests/fixtures/identity"
+	"github.com/kar1hsu/go-seed/tests/fixtures/testdb"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"gorm.io/gorm"
@@ -50,37 +48,9 @@ func code(t *testing.T, err error, want codes.Code) {
 		t.Fatalf("got %v, want %v", err, want)
 	}
 }
-func newManagementDatabase(t *testing.T) dbx.MySQLConfig {
-	t.Helper()
-	port, err := strconv.Atoi(os.Getenv("MYSQL_PORT"))
-	require(t, err)
-	config := dbx.MySQLConfig{Host: os.Getenv("MYSQL_HOST"), Port: port, Database: "mysql", User: "root", Password: os.Getenv("MYSQL_ROOT_PASSWORD"), MaxOpenConns: 12, MaxIdleConns: 2, ConnMaxLifetime: time.Minute}
-	admin, err := dbx.OpenMigrationMySQL(config)
-	require(t, err)
-	adminPool, _ := admin.DB()
-	t.Cleanup(func() { adminPool.Close() })
-	suffix := make([]byte, 10)
-	_, err = rand.Read(suffix)
-	require(t, err)
-	name := "goseed_rbac_test_" + hex.EncodeToString(suffix)
-	ddl, stop := context.WithTimeout(ctx, 90*time.Second)
-	defer stop()
-	// Register cleanup before issuing DDL: a lost response can still create the fixture.
-	t.Cleanup(func() {
-		cleanup, cancel := context.WithTimeout(ctx, 45*time.Second)
-		defer cancel()
-		if err := admin.WithContext(cleanup).Exec("DROP DATABASE IF EXISTS `" + name + "`").Error; err != nil {
-			t.Error(err)
-		}
-	})
-	require(t, admin.WithContext(ddl).Exec("CREATE DATABASE `"+name+"` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci").Error)
-	config.Database = name
-	return config
-}
-
 func setup(t *testing.T) *fixture {
 	t.Helper()
-	config := newManagementDatabase(t)
+	config := testdb.MySQL(t)
 	ddl, stop := context.WithTimeout(ctx, 90*time.Second)
 	defer stop()
 	// Use the same DDL timeouts as the deployment command. Keep short
@@ -109,7 +79,6 @@ func setup(t *testing.T) *fixture {
 	f := &fixture{db: db, a: makeService(), b: makeService(), auth: as}
 	_, err = as.Bootstrap(ctx, "test_root", password, "Test root")
 	require(t, err)
-	require(t, f.a.SyncResources(ctx))
 	created, err := f.a.BootstrapRoot(ctx, "test_root")
 	require(t, err)
 	if !created {
@@ -138,7 +107,7 @@ func (f *fixture) role(t *testing.T, name string, permissions ...string) uint64 
 	t.Helper()
 	r, err := f.a.CreateRole(ctx, f.root, name, name, "")
 	require(t, err)
-	require(t, f.a.GrantRole(ctx, f.root, r.ID, permissions, Revision(r.UpdatedAt)))
+	require(t, f.a.GrantRole(ctx, f.root, r.ID, permissions, Revision(r.UpdatedAt), f.menuRevision(t)))
 	return r.ID
 }
 func (f *fixture) adminRevision(t *testing.T, id uint64) string {
@@ -177,10 +146,10 @@ func TestManagementAuthorizationAndRevocation(t *testing.T) {
 	_, _, err = f.a.ListAdministrators(ctx, f.root, query)
 	code(t, err, codes.InvalidArgument)
 	// Same JWT, different process: committed policy revocation is immediately observed.
-	require(t, f.a.GrantRole(ctx, f.root, readRole, []string{}, f.roleRevision(t, readRole)))
+	require(t, f.a.GrantRole(ctx, f.root, readRole, []string{}, f.roleRevision(t, readRole), f.menuRevision(t)))
 	_, _, err = f.b.ListAdministrators(ctx, reader, Query{Page: 1, PageSize: 20, Enabled: "all"})
 	code(t, err, codes.PermissionDenied)
-	require(t, f.a.GrantRole(ctx, f.root, readRole, []string{resources.UserRead}, f.roleRevision(t, readRole)))
+	require(t, f.a.GrantRole(ctx, f.root, readRole, []string{resources.UserRead}, f.roleRevision(t, readRole), f.menuRevision(t)))
 	current, err := f.b.Current(ctx, reader)
 	require(t, err)
 	if !current.Has(resources.UserRead) {
@@ -215,13 +184,13 @@ func TestDelegationScopeAndRoleLifecycle(t *testing.T) {
 	code(t, f.b.AssignRoles(ctx, operator, operatorID, []uint64{operatorRole}, f.adminRevision(t, operatorID)), codes.PermissionDenied)
 	code(t, f.b.AssignRoles(ctx, operator, lowID, []uint64{f.superID}, f.adminRevision(t, lowID)), codes.PermissionDenied)
 	code(t, f.b.UpdateAdministrator(ctx, operator, f.rootID, "Attack", true, f.adminRevision(t, f.rootID)), codes.PermissionDenied)
-	code(t, f.b.GrantRole(ctx, operator, lowRole, []string{resources.RoleRead, resources.RoleCreate}, f.roleRevision(t, lowRole)), codes.PermissionDenied)
-	code(t, f.a.GrantRole(ctx, f.root, lowRole, []string{resources.UserCreate}, f.roleRevision(t, lowRole)), codes.InvalidArgument)
-	code(t, f.a.GrantRole(ctx, f.root, lowRole, []string{resources.UserRead, resources.UserRead}, f.roleRevision(t, lowRole)), codes.InvalidArgument)
+	code(t, f.b.GrantRole(ctx, operator, lowRole, []string{resources.RoleRead, resources.RoleCreate}, f.roleRevision(t, lowRole), f.menuRevision(t)), codes.PermissionDenied)
+	code(t, f.a.GrantRole(ctx, f.root, lowRole, []string{resources.UserCreate}, f.roleRevision(t, lowRole), f.menuRevision(t)), codes.InvalidArgument)
+	code(t, f.a.GrantRole(ctx, f.root, lowRole, []string{resources.UserRead, resources.UserRead}, f.roleRevision(t, lowRole), f.menuRevision(t)), codes.InvalidArgument)
 	code(t, f.a.DeleteRole(ctx, f.root, lowRole, f.roleRevision(t, lowRole)), codes.FailedPrecondition)
 	f.assign(t, lowID)
 	revision := f.roleRevision(t, lowRole)
-	require(t, f.b.GrantRole(ctx, operator, lowRole, []string{resources.RoleRead}, revision))
+	require(t, f.b.GrantRole(ctx, operator, lowRole, []string{resources.RoleRead}, revision, f.menuRevision(t)))
 	code(t, f.a.DeleteRole(ctx, f.root, lowRole, revision), codes.Aborted)
 	require(t, f.b.DeleteRole(ctx, operator, lowRole, f.roleRevision(t, lowRole)))
 	_, err := f.a.CreateRole(ctx, f.root, "operator_role", "Duplicate", "")
@@ -235,7 +204,7 @@ func TestDelegationScopeAndRoleLifecycle(t *testing.T) {
 func TestLastSuperAdministratorAndBootstrap(t *testing.T) {
 	f := setup(t)
 	for _, err := range []error{
-		f.a.GrantRole(ctx, f.root, f.superID, []string{}, f.roleRevision(t, f.superID)),
+		f.a.GrantRole(ctx, f.root, f.superID, []string{}, f.roleRevision(t, f.superID), f.menuRevision(t)),
 		f.a.DeleteRole(ctx, f.root, f.superID, f.roleRevision(t, f.superID)),
 		f.a.UpdateRole(ctx, f.root, f.superID, "Changed", "", false, f.roleRevision(t, f.superID)),
 	} {
@@ -289,47 +258,21 @@ func TestLastSuperAdministratorAndBootstrap(t *testing.T) {
 	}
 	code(t, f.auth.Disable(ctx, "second_root"), codes.FailedPrecondition)
 }
-func TestResourceSyncPreservesGrantsAndFailsClosed(t *testing.T) {
+func (f *fixture) menuRevision(t *testing.T) string {
+	t.Helper()
+	revision, err := repository.NewRBAC(f.db).MenuRevision(ctx)
+	require(t, err)
+	return strconv.FormatUint(revision, 10)
+}
+
+func TestCachedPolicyRequiresAuthoritativeVersion(t *testing.T) {
 	f := setup(t)
-	userID, user := f.user(t, "sync_user")
-	roleID := f.role(t, "sync_role", resources.UserRead)
-	f.assign(t, userID, roleID)
+	id, user := f.user(t, "policy_reader")
+	f.assign(t, id, f.role(t, "policy_read", resources.UserRead))
 	before, err := f.b.Current(ctx, user)
 	require(t, err)
-	f.a.catalog = append(f.a.catalog, resources.Permission{Code: "system.fixture.read", Name: "Audit", Group: "Audit", Kind: "menu"})
-	require(t, f.a.SyncResources(ctx))
-	require(t, f.a.SyncResources(ctx))
-	after, err := f.b.Current(ctx, user)
-	require(t, err)
-	if !after.Has(resources.UserRead) || after.Has("system.fixture.read") || after.Policy.Snapshot.Version <= before.Policy.Snapshot.Version {
-		t.Fatal("sync changed grants or failed to version")
-	}
-	root, err := f.b.Current(ctx, f.root)
-	require(t, err)
-	if !root.Has("system.fixture.read") {
-		t.Fatal("super role not complete")
-	}
-	// Removing a catalog entry deactivates it while preserving grant records for reviewed reintroduction.
-	catalog := f.a.catalog
-	filtered := []resources.Permission{}
-	for _, p := range catalog {
-		if p.Code != resources.UserRead {
-			filtered = append(filtered, p)
-		}
-	}
-	f.a.catalog = filtered
-	require(t, f.a.SyncResources(ctx))
-	after, err = f.b.Current(ctx, user)
-	require(t, err)
-	if after.Has(resources.UserRead) {
-		t.Fatal("inactive permission allowed")
-	}
-	f.a.catalog = catalog
-	require(t, f.a.SyncResources(ctx))
-	after, err = f.b.Current(ctx, user)
-	require(t, err)
-	if !after.Has(resources.UserRead) {
-		t.Fatal("grant was destroyed by sync")
+	if !before.Has(resources.UserRead) {
+		t.Fatal("permission not loaded")
 	}
 	// Loaded snapshots never authorize when the authoritative database cannot be checked.
 	pool, _ := f.db.DB()

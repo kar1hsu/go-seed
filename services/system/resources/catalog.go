@@ -1,12 +1,9 @@
-// Package resources owns the reviewed permission catalog. Runtime policies live in relational tables.
+// Package resources contains server-enforced permission keys and the published Vue component allowlist.
 package resources
 
 import (
 	_ "embed"
-	"fmt"
-	"regexp"
-
-	"go.yaml.in/yaml/v3"
+	"encoding/json"
 )
 
 const (
@@ -15,6 +12,9 @@ const (
 	ScheduleUpdate        = "system.schedule.update"
 	ScheduleCreate        = "system.schedule.create"
 	ScheduleRead          = "system.schedule.read"
+	MenuCreate            = "system.menu.create"
+	MenuDelete            = "system.menu.delete"
+	MenuManage            = "system.menu.manage"
 	MenuRead              = "system.menu.read"
 	MenuUpdate            = "system.menu.update"
 	FileRead              = "system.file.read"
@@ -47,39 +47,20 @@ const (
 	SuperRole      = "super_admin"
 )
 
-//go:embed permissions.generated.yaml
-var catalog []byte
-
 //go:embed casbin_model.conf
 var CasbinModel string
 
-type Permission struct {
-	Code     string   `yaml:"code"`
-	Name     string   `yaml:"name"`
-	Group    string   `yaml:"group"`
-	Kind     string   `yaml:"kind"`
-	Requires []string `yaml:"requires"`
-}
+//go:embed components.generated.json
+var components []byte
 
-func Catalog() ([]Permission, error) {
-	var result []Permission
-	if err := yaml.Unmarshal(catalog, &result); err != nil {
+func Components() (map[string]bool, error) {
+	var names []string
+	if err := json.Unmarshal(components, &names); err != nil {
 		return nil, err
 	}
-	known := map[string]bool{}
-	pattern := regexp.MustCompile(`^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$`)
-	for _, p := range result {
-		if !pattern.MatchString(p.Code) || known[p.Code] || p.Name == "" || p.Group == "" || (p.Kind != "menu" && p.Kind != "button") {
-			return nil, fmt.Errorf("invalid permission catalog entry %q", p.Code)
-		}
-		known[p.Code] = true
-	}
-	for _, p := range result {
-		for _, dependency := range p.Requires {
-			if !known[dependency] || dependency == p.Code {
-				return nil, fmt.Errorf("invalid dependency for %s", p.Code)
-			}
-		}
+	result := make(map[string]bool, len(names))
+	for _, name := range names {
+		result[name] = true
 	}
 	return result, nil
 }

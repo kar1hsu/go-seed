@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
   ElButton,
-  ElDrawer,
+  ElDialog,
   ElForm,
   ElFormItem,
   ElInput,
@@ -43,7 +43,7 @@ onMounted(() => {
   timer.value = setInterval(() => {
     if (
       !busy.value &&
-      !drawer.value &&
+      !dialog.value &&
       !loading.value &&
       document.visibilityState === 'visible'
     )
@@ -52,7 +52,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => clearInterval(timer.value))
 const selected = ref<Schedule | null>(null),
-  drawer = ref(false),
+  dialog = ref(false),
   busy = ref(false),
   formError = ref('')
 const form = reactive({
@@ -93,7 +93,7 @@ function open(row?: Schedule) {
     enabled: row?.enabled ?? true,
   })
   formError.value = ''
-  drawer.value = true
+  dialog.value = true
 }
 async function refresh() {
   if (loading.value) await load()
@@ -121,7 +121,7 @@ async function save() {
         revision: selected.value.revision,
       })
     else await schedules.create({ ...data, kind: form.kind })
-    drawer.value = false
+    dialog.value = false
     ElMessage.success('计划已保存')
     await refresh()
   } catch (cause) {
@@ -195,7 +195,7 @@ watch(
   () => auth.permissions,
   () => {
     if (!auth.has('system.schedule.read') || !canEdit.value)
-      drawer.value = false
+      dialog.value = false
   },
 )
 </script>
@@ -348,10 +348,13 @@ watch(
       />
     </div>
   </section>
-  <ElDrawer
-    v-model="drawer"
+  <ElDialog
+    class="admin-dialog"
+    align-center
+    append-to-body
+    v-model="dialog"
     :title="selected ? '编辑计划' : '新增计划'"
-    size="min(510px, 100vw)"
+    width="510px"
     :close-on-click-modal="false"
     :close-on-press-escape="!busy"
     :show-close="!busy"
@@ -402,7 +405,7 @@ watch(
       </div>
     </ElForm>
     <template #footer
-      ><ElButton :disabled="busy" @click="drawer = false">取消</ElButton
+      ><ElButton :disabled="busy" @click="dialog = false">取消</ElButton
       ><ElButton
         :disabled="!canEdit"
         type="primary"
@@ -411,7 +414,7 @@ watch(
         >保存</ElButton
       ></template
     >
-  </ElDrawer>
+  </ElDialog>
 </template>
 <style scoped>
 .schedule-error {

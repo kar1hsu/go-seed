@@ -14,7 +14,7 @@
 | [认证](../../docs/framework/authentication.md) | `AdminLogin`、`AdminRefresh`、`AdminLogout`、`AdminCurrent`、`AdminChangePassword` |
 | 管理员 | `ListAdministrators`、`CreateAdministrator`、`UpdateAdministrator`、`AssignAdministratorRoles` |
 | 角色和权限 | `ListRoles`、`CreateRole`、`UpdateRole`、`GrantRole`、`DeleteRole`、`ListPermissions` |
-| 导航布局 | `GetMenuTree`、`SaveMenuTree` |
+| 菜单与按钮 | `GetMenuTree`、`CreateMenu`、`UpdateMenu`、`DeleteMenu` |
 | 审计查询 | `ListAuditLogs`、`GetAuditLog`。写入随业务事务完成 |
 | 字典 | `ListDictionaries`、`GetDictionary`、`CreateDictionary`、`UpdateDictionary`、`DeleteDictionary` |
 | 系统配置 | `ListSettings`、`CreateSetting`、`UpdateSetting`、`DeleteSetting` |

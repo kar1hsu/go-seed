@@ -183,7 +183,7 @@ func TestLiteralLikeAndNoOpPolicy(t *testing.T) {
 	require(t, f.a.UpdateAdministrator(ctx, f.root, percent.ID, percent.DisplayName, true, Revision(percent.UpdatedAt)))
 	require(t, f.a.AssignRoles(ctx, f.root, percent.ID, nil, Revision(percent.UpdatedAt)))
 	require(t, f.a.UpdateRole(ctx, f.root, role.ID, role.Name, role.Description, true, Revision(role.UpdatedAt)))
-	require(t, f.a.GrantRole(ctx, f.root, role.ID, nil, Revision(role.UpdatedAt)))
+	require(t, f.a.GrantRole(ctx, f.root, role.ID, nil, Revision(role.UpdatedAt), f.menuRevision(t)))
 	after, err := repository.NewRBAC(f.db).Version(ctx)
 	require(t, err)
 	var newCount int64

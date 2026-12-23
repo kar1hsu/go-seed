@@ -2084,17 +2084,120 @@
         ],
         "x-permission": "system.menu.read"
       },
-      "put": {
+      "post": {
         "tags": [
           "Navigation menus"
         ],
-        "summary": "Save the ordered navigation tree with revision checking",
-        "operationId": "menusSaveMenuTree",
+        "summary": "Create a directory, menu or button",
+        "operationId": "menusCreateMenu",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MenuTree"
+                "$ref": "#/components/schemas/CreateMenuRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuTreeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "408": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "AdminBearer": []
+          }
+        ],
+        "x-permission": "system.menu.create",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Required for same-origin write requests, including CLI clients."
+          }
+        ]
+      }
+    },
+    "/admin-api/v1/system/menus/{id}": {
+      "put": {
+        "tags": [
+          "Navigation menus"
+        ],
+        "summary": "Update a directory, menu or button",
+        "operationId": "menusUpdateMenu",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Required for same-origin write requests, including CLI clients."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMenuRequest"
               }
             }
           },
@@ -2147,8 +2250,31 @@
             "AdminBearer": []
           }
         ],
-        "x-permission": "system.menu.update",
+        "x-permission": "system.menu.update"
+      },
+      "delete": {
+        "tags": [
+          "Navigation menus"
+        ],
+        "summary": "Delete an unreferenced leaf",
+        "operationId": "menusDeleteMenu",
         "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "in": "header",
             "name": "X-CSRF",
@@ -2161,7 +2287,55 @@
             },
             "description": "Required for same-origin write requests, including CLI clients."
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuTreeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "408": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "AdminBearer": []
+          }
+        ],
+        "x-permission": "system.menu.delete"
       }
     },
     "/admin-api/v1/system/permissions": {
@@ -2177,7 +2351,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PermissionListResponse"
+                  "$ref": "#/components/schemas/MenuTreeResponse"
                 }
               }
             }
@@ -4291,6 +4465,53 @@
           }
         }
       },
+      "CreateMenuRequest": {
+        "type": "object",
+        "required": [
+          "revision",
+          "parentId",
+          "kind",
+          "title",
+          "sort",
+          "enabled",
+          "hidden"
+        ],
+        "properties": {
+          "component": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "permission": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "sort": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "CreateRoleRequest": {
         "type": "object",
         "required": [
@@ -4430,6 +4651,9 @@
             "type": "string"
           }
         }
+      },
+      "DeleteMenuRequest": {
+        "type": "object"
       },
       "DeleteRoleRequest": {
         "type": "object"
@@ -4737,10 +4961,14 @@
       "GrantRoleRequest": {
         "type": "object",
         "required": [
+          "menuRevision",
           "permissions",
           "revision"
         ],
         "properties": {
+          "menuRevision": {
+            "type": "string"
+          },
           "permissions": {
             "type": "array",
             "items": {
@@ -4939,16 +5167,71 @@
           }
         }
       },
+      "MenuButton": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "sort",
+          "enabled",
+          "builtIn",
+          "permission",
+          "requires",
+          "active",
+          "assigned"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "assigned": {
+            "type": "boolean"
+          },
+          "builtIn": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "permission": {
+            "type": "string"
+          },
+          "requires": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sort": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "MenuGroup": {
         "type": "object",
         "required": [
           "id",
           "title",
+          "sort",
+          "enabled",
+          "builtIn",
           "icon",
           "hidden",
           "pages"
         ],
         "properties": {
+          "builtIn": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
           "hidden": {
             "type": "boolean"
           },
@@ -4964,6 +5247,9 @@
               "$ref": "#/components/schemas/MenuPage"
             }
           },
+          "sort": {
+            "type": "integer"
+          },
           "title": {
             "type": "string"
           }
@@ -4972,20 +5258,66 @@
       "MenuPage": {
         "type": "object",
         "required": [
-          "path",
+          "id",
           "title",
+          "sort",
+          "enabled",
+          "builtIn",
+          "path",
           "icon",
-          "hidden"
+          "hidden",
+          "component",
+          "permission",
+          "buttons",
+          "requires",
+          "active",
+          "assigned"
         ],
         "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "assigned": {
+            "type": "boolean"
+          },
+          "builtIn": {
+            "type": "boolean"
+          },
+          "buttons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MenuButton"
+            }
+          },
+          "component": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
           "hidden": {
             "type": "boolean"
           },
           "icon": {
             "type": "string"
           },
+          "id": {
+            "type": "string"
+          },
           "path": {
             "type": "string"
+          },
+          "permission": {
+            "type": "string"
+          },
+          "requires": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sort": {
+            "type": "integer"
           },
           "title": {
             "type": "string"
@@ -5030,73 +5362,6 @@
           },
           "traceId": {
             "type": "string"
-          }
-        }
-      },
-      "PermissionListData": {
-        "type": "object",
-        "required": [
-          "items"
-        ],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PermissionRecord"
-            }
-          }
-        }
-      },
-      "PermissionListResponse": {
-        "type": "object",
-        "required": [
-          "code",
-          "message",
-          "data",
-          "traceId"
-        ],
-        "properties": {
-          "code": {
-            "type": "integer"
-          },
-          "data": {
-            "$ref": "#/components/schemas/PermissionListData"
-          },
-          "message": {
-            "type": "string"
-          },
-          "traceId": {
-            "type": "string"
-          }
-        }
-      },
-      "PermissionRecord": {
-        "type": "object",
-        "required": [
-          "code",
-          "name",
-          "group",
-          "kind",
-          "requires"
-        ],
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "group": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "requires": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         }
       },
@@ -5776,6 +6041,53 @@
             "type": "string"
           },
           "revision": {
+            "type": "string"
+          }
+        }
+      },
+      "UpdateMenuRequest": {
+        "type": "object",
+        "required": [
+          "revision",
+          "parentId",
+          "kind",
+          "title",
+          "sort",
+          "enabled",
+          "hidden"
+        ],
+        "properties": {
+          "component": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "permission": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "sort": {
+            "type": "integer"
+          },
+          "title": {
             "type": "string"
           }
         }

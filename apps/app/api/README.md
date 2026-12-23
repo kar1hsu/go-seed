@@ -2,7 +2,7 @@
 
 面向 C 端应用，提供会员注册、登录、刷新、退出、个人资料与改密。业务操作通过 member RPC 完成，system RPC 用于探测。此进程不直接访问业务表。
 
-[契约入口](desc/app.api) · [路由声明](resources/endpoints.yaml) · [OpenAPI 3](../../../docs/openapi/app.openapi.json)
+[契约入口](desc/app.api) · [OpenAPI 3](../../../docs/openapi/app.openapi.json)
 
 ## 会员接口
 

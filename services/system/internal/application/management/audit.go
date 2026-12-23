@@ -24,17 +24,6 @@ func appendAudit(ctx context.Context, tx *repository.RBAC, actor *authorization.
 	return tx.Audit().Append(ctx, item)
 }
 
-// Audit stored grants, including retired catalog entries that a replacement or deletion removes.
-func assignedPermissions(policy *authorization.Policy, roleID uint64) []string {
-	result := []string{}
-	for _, grant := range policy.Snapshot.Grants {
-		if grant.RoleID == roleID {
-			result = append(result, grant.PermissionCode)
-		}
-	}
-	return result
-}
-
 type AuditQuery struct {
 	Page, PageSize                              int64
 	Keyword, Action, ActorID, TraceID, From, To string

@@ -2,7 +2,7 @@
 
 面向管理后台，处理管理员身份、系统管理、私有文件与后台会员操作。通过 system 和 member 的公开 RPC 客户端调用领域用例。文件内容按授权结果直接在 API 和私有存储之间传输。此进程不直接访问业务表。
 
-[契约入口](desc/admin.api) · [路由声明](resources/endpoints.yaml) · [OpenAPI 3](../../../docs/openapi/admin.openapi.json)
+[契约入口](desc/admin.api) · [OpenAPI 3](../../../docs/openapi/admin.openapi.json)
 
 ## 管理端接口索引
 
@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | `/auth/*` | 登录、刷新、退出、当前管理员、改密 | [认证](desc/auth/auth.api) |
 | `/system/administrators`、`/system/roles`、`/system/permissions` | 账号、角色、权限目录 | [管理](desc/system/management.api) |
-| `/system/menus` | 查询与保存菜单布局 | [菜单](desc/system/menu.api) |
+| `/system/menus` | 目录、菜单和按钮的查询、新增、编辑与删除 | [菜单](desc/system/menu.api) |
 | `/system/audit-logs` | 操作日志列表与详情 | [审计](desc/system/audit.api) |
 | `/system/dictionaries`、`/system/settings` | 字典、单选配置与引用保护 | [配置](desc/system/settings.api) |
 | `/system/files`、`/system/tasks` | 文件上传下载、删除、导出和重试 | [文件与任务](desc/system/files.api) |

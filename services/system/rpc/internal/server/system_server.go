@@ -53,9 +53,19 @@ func (s *SystemServer) GetMenuTree(ctx context.Context, in *pb.GetMenuTreeReques
 	return l.GetMenuTree(in)
 }
 
-func (s *SystemServer) SaveMenuTree(ctx context.Context, in *pb.MenuTree) (*pb.MenuTree, error) {
-	l := logic.NewSaveMenuTreeLogic(ctx, s.svcCtx)
-	return l.SaveMenuTree(in)
+func (s *SystemServer) CreateMenu(ctx context.Context, in *pb.MenuInput) (*pb.MenuTree, error) {
+	l := logic.NewCreateMenuLogic(ctx, s.svcCtx)
+	return l.CreateMenu(in)
+}
+
+func (s *SystemServer) UpdateMenu(ctx context.Context, in *pb.UpdateMenuRequest) (*pb.MenuTree, error) {
+	l := logic.NewUpdateMenuLogic(ctx, s.svcCtx)
+	return l.UpdateMenu(in)
+}
+
+func (s *SystemServer) DeleteMenu(ctx context.Context, in *pb.DeleteMenuRequest) (*pb.MenuTree, error) {
+	l := logic.NewDeleteMenuLogic(ctx, s.svcCtx)
+	return l.DeleteMenu(in)
 }
 
 // Restricted to member-rpc. Only IP quotas are exposed, never arbitrary settings.
@@ -214,7 +224,7 @@ func (s *SystemServer) DeleteRole(ctx context.Context, in *pb.DeleteRoleRequest)
 	return l.DeleteRole(in)
 }
 
-func (s *SystemServer) ListPermissions(ctx context.Context, in *pb.ListPermissionsRequest) (*pb.ListPermissionsResponse, error) {
+func (s *SystemServer) ListPermissions(ctx context.Context, in *pb.ListPermissionsRequest) (*pb.MenuTree, error) {
 	l := logic.NewListPermissionsLogic(ctx, s.svcCtx)
 	return l.ListPermissions(in)
 }

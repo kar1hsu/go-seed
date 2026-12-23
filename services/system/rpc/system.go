@@ -55,7 +55,9 @@ func main() {
 		pb.System_RetryTask_FullMethodName,
 
 		pb.System_GetMenuTree_FullMethodName,
-		pb.System_SaveMenuTree_FullMethodName,
+		pb.System_CreateMenu_FullMethodName,
+		pb.System_UpdateMenu_FullMethodName,
+		pb.System_DeleteMenu_FullMethodName,
 		pb.System_GetDictionary_FullMethodName,
 		pb.System_ListDictionaries_FullMethodName,
 		pb.System_CreateDictionary_FullMethodName,

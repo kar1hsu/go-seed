@@ -2,7 +2,7 @@
 import { defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
 import {
   ElButton,
-  ElDrawer,
+  ElDialog,
   ElEmpty,
   ElImage,
   ElSkeleton,
@@ -62,10 +62,13 @@ async function download() {
 </script>
 
 <template>
-  <ElDrawer
+  <ElDialog
+    class="admin-dialog"
+    align-center
+    append-to-body
     :model-value="!!record"
     title="文件预览"
-    size="min(960px, 100vw)"
+    width="960px"
     destroy-on-close
     @update:model-value="
       (visible) => {
@@ -125,7 +128,7 @@ async function download() {
         >下载原文件</ElButton
       >
     </template>
-  </ElDrawer>
+  </ElDialog>
 </template>
 
 <style scoped>
@@ -133,8 +136,8 @@ async function download() {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  height: 100%;
-  min-height: 0;
+  height: min(680px, calc(100dvh - 220px));
+  min-height: 300px;
 }
 .preview-meta {
   padding-bottom: 16px;
