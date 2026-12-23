@@ -150,7 +150,13 @@ func TestHTTPManagement(t *testing.T) {
 	call("GET", "/system/administrators", reader, nil, false, 403)
 	role := call("POST", "/system/roles", rootToken, map[string]string{"code": prefix + "_role", "name": "HTTP role", "description": "Smoke fixture"}, true, 201)
 	rolePath := "/system/roles/" + role["id"].(string)
-	grants := map[string]any{"permissions": []string{resources.UserRead}, "revision": role["revision"]}
+	tree := call("GET", "/system/permissions", rootToken, nil, false, 200)
+	if tree["revision"] != profile["navigation"].(map[string]any)["revision"] || len(tree["groups"].([]any)) == 0 {
+		t.Fatal("missing menu tree")
+	}
+	call("GET", "/system/menus", reader, nil, false, 403)
+	call("GET", "/system/permissions", reader, nil, false, 403)
+	grants := map[string]any{"menuRevision": tree["revision"], "permissions": []string{resources.UserRead}, "revision": role["revision"]}
 	call("PUT", rolePath+"/permissions", rootToken, grants, false, 403)
 	call("PUT", rolePath+"/permissions", rootToken, grants, true, 200)
 	call("PUT", rolePath+"/permissions", rootToken, grants, true, 409)

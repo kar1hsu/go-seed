@@ -32,17 +32,12 @@ func TestAuditLifecycleAndQueries(t *testing.T) {
 	r, err := f.a.CreateRole(ctx, f.root, "audit_role", "100%操作_角色", "原始说明")
 	require(t, err)
 	require(t, f.a.UpdateRole(ctx, f.root, r.ID, r.Name, "修改说明", true, Revision(r.UpdatedAt)))
-	require(t, f.a.GrantRole(ctx, f.root, r.ID, []string{resources.UserRead}, f.roleRevision(t, r.ID)))
+	require(t, f.a.GrantRole(ctx, f.root, r.ID, []string{resources.UserRead}, f.roleRevision(t, r.ID), f.menuRevision(t)))
 	f.assign(t, user.ID, r.ID)
 	f.assign(t, user.ID)
-	// Retired catalog entries remain part of the persisted grant history even after they cease granting access.
-	for i, p := range f.a.catalog {
-		if p.Code == resources.UserRead {
-			f.a.catalog = append(f.a.catalog[:i], f.a.catalog[i+1:]...)
-			break
-		}
-	}
-	require(t, f.a.SyncResources(ctx))
+	// An inactive menu remains part of a role's recorded grant history.
+	require(t, f.db.Model(&model.Menu{}).Where("permission=?", resources.UserRead).Update("enabled", false).Error)
+	require(t, repository.NewRBAC(f.db).Bump(ctx))
 	require(t, f.a.DeleteRole(ctx, f.root, r.ID, f.roleRevision(t, r.ID)))
 	q := AuditQuery{Page: 1, PageSize: 100}
 	rows, total, err := f.b.ListAuditLogs(ctx, f.root, q)
@@ -147,7 +142,7 @@ func TestAuditAccessRevocationAndFailedMutations(t *testing.T) {
 	if before != after {
 		t.Fatal("failed mutation recorded as success")
 	}
-	require(t, f.a.GrantRole(ctx, f.root, roleID, []string{}, f.roleRevision(t, roleID)))
+	require(t, f.a.GrantRole(ctx, f.root, roleID, []string{}, f.roleRevision(t, roleID), f.menuRevision(t)))
 	_, _, err = f.b.ListAuditLogs(ctx, reader, q)
 	code(t, err, codes.PermissionDenied)
 	_, err = f.b.GetAuditLog(ctx, reader, rows[0].ID)
@@ -168,6 +163,17 @@ func TestAuditFailureRollsBackMutationAndPolicy(t *testing.T) {
 		}
 	}))
 	t.Cleanup(func() { f.db.Callback().Create().Remove(callback) })
+	rev := f.menuRevision(t)
+	_, err = f.a.CreateMenu(ctx, f.root, rev, MenuInput{Kind: model.Directory, Title: "Rollback", Icon: "User", Enabled: true})
+	code(t, err, codes.Unavailable)
+	if f.menuRevision(t) != rev {
+		t.Fatal("menu revision changed without audit")
+	}
+	var nodes int64
+	require(t, f.db.Model(&model.Menu{}).Where("title = ?", "Rollback").Count(&nodes).Error)
+	if nodes != 0 {
+		t.Fatal("menu committed without audit")
+	}
 	code(t, f.a.UpdateRole(ctx, f.root, r.ID, "Should roll back", "changed", false, Revision(r.UpdatedAt)), codes.Unavailable)
 	_, err = f.a.CreateRole(ctx, f.root, "rolled_back", "Rollback", "")
 	code(t, err, codes.Unavailable)

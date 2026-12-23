@@ -4,8 +4,6 @@ package auth
 
 import (
 	"context"
-	"os"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -17,6 +15,7 @@ import (
 	"github.com/kar1hsu/go-seed/services/system/internal/repository"
 	"github.com/kar1hsu/go-seed/services/system/migrations"
 	testidentity "github.com/kar1hsu/go-seed/tests/fixtures/identity"
+	"github.com/kar1hsu/go-seed/tests/fixtures/testdb"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"gorm.io/gorm"
@@ -33,22 +32,39 @@ type fixture struct {
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
-	port, err := strconv.Atoi(os.Getenv("MYSQL_PORT"))
-	if err != nil {
-		t.Fatal("run make test-auth with the local MySQL stack")
-	}
-	db, err := dbx.OpenMySQL(dbx.MySQLConfig{Host: os.Getenv("MYSQL_HOST"), Port: port, Database: os.Getenv("MYSQL_DATABASE"), User: os.Getenv("MYSQL_USER"), Password: os.Getenv("MYSQL_PASSWORD"), MaxOpenConns: 10, MaxIdleConns: 2, ConnMaxLifetime: time.Minute})
+	config := testdb.MySQL(t)
+	migrator, err := dbx.OpenMigrationMySQL(config)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pool, _ := db.DB()
-	t.Cleanup(func() { pool.Close() })
-	if err = migrations.Up(context.Background(), pool); err != nil {
+	pool, err := migrator.DB()
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err = migrations.Up(context.Background(), pool); err != nil {
+	defer pool.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	if err = migrations.Up(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if err = migrations.Up(ctx, pool); err != nil {
 		t.Fatal("repeat migration", err)
 	}
+	return authFixture(t, config)
+}
+
+// HTTP smoke tests use the running API's existing schema. Only setup migrates.
+func authFixture(t *testing.T, config dbx.MySQLConfig) *fixture {
+	t.Helper()
+	db, err := dbx.OpenMySQL(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { pool.Close() })
 	tokens, err := identity.NewSigner(testidentity.Config(1, "admin", "test-admin", "test-api", 15*time.Minute))
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +114,12 @@ func wantCode(t *testing.T, err error, code codes.Code) {
 }
 
 func TestBootstrapAndLogin(t *testing.T) {
+	t.Setenv("MYSQL_DATABASE", "not_an_auth_test_schema")
 	f := setup(t)
+	var database string
+	if err := f.db.Raw("SELECT DATABASE()").Scan(&database).Error; err != nil || !strings.HasPrefix(database, "system_test_") {
+		t.Fatalf("authentication fixture is not isolated: %v", err)
+	}
 	ctx := context.Background()
 	created, err := f.second.Bootstrap(ctx, f.username, "a-different-password", "Replacement")
 	if err != nil || created {

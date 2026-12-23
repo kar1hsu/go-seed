@@ -54,8 +54,14 @@ type (
  tags: "Member management"
 )
 service admin-api {
+ @doc (
+     permission: "member.user.read"
+ )
  @handler ListMemberUsers
  get /users (ListManagementRequest) returns (MemberUserListResponse)
+ @doc (
+     permission: "member.user.read"
+ )
  @handler GetMemberUser
  get /users/:id (MemberUserID) returns (MemberUserResponse)
 }
@@ -66,7 +72,10 @@ service admin-api {
  tags: "Member management"
 )
 service admin-api {
- @doc "Enable or disable a member; disabling revokes all sessions"
+ @doc (
+     summary: "Enable or disable a member; disabling revokes all sessions"
+     permission: "member.user.update_status"
+ )
  @handler SetMemberUserStatus
  put /users/:id/status (SetMemberUserStatusRequest) returns (ActionResponse)
 }

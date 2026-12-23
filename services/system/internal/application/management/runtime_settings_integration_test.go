@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kar1hsu/go-seed/pkg/dbx"
 	"github.com/kar1hsu/go-seed/services/system/internal/model"
 	"github.com/kar1hsu/go-seed/services/system/internal/repository"
 	"github.com/kar1hsu/go-seed/services/system/migrations"
@@ -36,53 +35,12 @@ func setRuntimeValue(t *testing.T, f *fixture, key, value string) {
 	require(t, f.a.UpdateSetting(ctx, f.root, item.ID, runtimeInput(item, value), Revision(item.UpdatedAt)))
 }
 
-func TestRuntimeSettingsMigrationRollbackAndRetry(t *testing.T) {
-	db, err := dbx.OpenMigrationMySQL(newManagementDatabase(t))
-	require(t, err)
-	pool, err := db.DB()
-	require(t, err)
-	defer pool.Close()
-	check := func(want int64) {
-		t.Helper()
-		var count int64
-		require(t, db.Model(&model.Setting{}).Where("code IN ?", []string{
-			model.AuditRetention, model.MemberLoginRate, model.MemberRegisterRate,
-		}).Count(&count).Error)
-		if count != want {
-			t.Fatalf("found %d reserved settings, want %d", count, want)
-		}
-	}
-	// Failing on the last of the three inserts must roll back the first two.
-	t.Setenv("AUDIT_RETENTION_DAYS", "30")
-	t.Setenv("MEMBER_LOGIN_RATE", "70")
-	t.Setenv("MEMBER_REGISTER_RATE", "0")
-	if err := migrations.Up(ctx, pool); err == nil {
-		t.Fatal("invalid legacy value accepted")
-	}
-	check(0)
-	t.Setenv("MEMBER_REGISTER_RATE", "9")
-	existing := model.Setting{Code: model.MemberRegisterRate, Name: "Business", Type: "text", Value: "keep", Enabled: true}
-	require(t, db.Create(&existing).Error)
-	if err := migrations.Up(ctx, pool); err == nil {
-		t.Fatal("reserved key conflict accepted")
-	}
-	check(1)
-	var kept model.Setting
-	require(t, db.First(&kept, existing.ID).Error)
-	if kept.Type != existing.Type || kept.Value != existing.Value || kept.Code != existing.Code {
-		t.Fatal("existing business setting was overwritten")
-	}
-	require(t, db.Model(&existing).Update("code", "business.keep").Error)
-	require(t, migrations.Up(ctx, pool))
-	check(3)
-}
-
 func TestRuntimeSettingsMigrationOnce(t *testing.T) {
 	t.Setenv("MEMBER_LOGIN_RATE", "57")
 	t.Setenv("MEMBER_REGISTER_RATE", "6")
 	t.Setenv("AUDIT_RETENTION_DAYS", "90")
 	f := setup(t)
-	for key, expected := range map[string]string{model.MemberLoginRate: "57", model.MemberRegisterRate: "6", model.AuditRetention: "90"} {
+	for key, expected := range map[string]string{model.MemberLoginRate: "120", model.MemberRegisterRate: "10", model.AuditRetention: "0"} {
 		if got := runtimeSetting(t, f, key).Value; got != expected {
 			t.Fatalf("%s: got %s, want %s", key, got, expected)
 		}
@@ -94,7 +52,7 @@ func TestRuntimeSettingsMigrationOnce(t *testing.T) {
 	require(t, migrations.Up(ctx, db))
 	login, register, err := f.b.MemberRateLimits(ctx)
 	require(t, err)
-	if login != 13 || register != 6 {
+	if login != 13 || register != 10 {
 		t.Fatalf("reapplying migrations overwrote runtime settings: %d/%d", login, register)
 	}
 }

@@ -15,7 +15,7 @@ Vue 3、TypeScript、Vite、Pinia、Vue Router 和 Element Plus。使用 [Compos
 | `/monitor` | 服务状态、Trace ID 筛选和详情 |
 | `/system/administrators` | 列表、新增、编辑、启停和分配角色 |
 | `/system/roles` | 角色、页面和按钮权限、授权范围 |
-| `/system/menus` | 编辑分组、排序、名称、图标和显隐，保存后刷新导航 |
+| `/system/menus` | 维护目录、菜单和按钮，配置路径、组件、权限标识及显示顺序 |
 | `/system/audit-logs` | 操作人、日期、类型和 Trace ID 筛选，查询变更历史 |
 | `/system/dictionaries` | 分类和字典项分栏，维护选项值、标签、顺序和状态 |
 | `/system/settings` | 五种参数类型，字典单选和 JSON 格式化弹窗 |
@@ -27,7 +27,7 @@ Vue 3、TypeScript、Vite、Pinia、Vue Router 和 Element Plus。使用 [Compos
 | `/account/security` | 当前管理员改密，成功后重新登录 |
 | `/forbidden` | 提示当前账号无权访问 |
 
-服务状态页的检查记录只存于 Pinia 内存，保留最近 20 条真实请求，刷新页面后清空。页签跟踪本次打开的页面。工作台固定，关闭当前页签返回此前页签。窄屏使用抽屉式导航。
+服务状态页的检查记录只存于 Pinia 内存，保留最近 20 条真实请求，刷新页面后清空。工作台页签固定，关闭当前页签返回此前页签。页签超出宽度时可用左右箭头或滚轮移动，右键可批量关闭。主内容区独立滚动，顶部和页签保持可见。窄屏导航、编辑和预览使用居中弹窗，长内容只滚动正文。
 
 ## 本地开发
 

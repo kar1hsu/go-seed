@@ -126,12 +126,21 @@ type (
 	tags:       "Dictionaries and settings"
 )
 service admin-api {
+	@doc (
+		permission: "system.dictionary.read"
+	)
 	@handler GetDictionary
 	get /dictionaries/:id (GetDictionaryRequest) returns (DictionaryResponse)
 
+	@doc (
+		permission: "system.dictionary.read"
+	)
 	@handler ListDictionaries
 	get /dictionaries (ListManagementRequest) returns (DictionaryListResponse)
 
+	@doc (
+		permission: "system.setting.read"
+	)
 	@handler ListSettings
 	get /settings (ListManagementRequest) returns (SettingListResponse)
 }
@@ -143,21 +152,41 @@ service admin-api {
 	tags:       "Dictionaries and settings"
 )
 service admin-api {
+	@doc (
+		permission: "system.dictionary.create"
+		respCode: "201"
+	)
 	@handler CreateDictionary
 	post /dictionaries (CreateDictionaryRequest) returns (DictionaryResponse)
 
+	@doc (
+		permission: "system.dictionary.update"
+	)
 	@handler UpdateDictionary
 	put /dictionaries/:id (UpdateDictionaryRequest) returns (ActionResponse)
 
+	@doc (
+		permission: "system.dictionary.delete"
+	)
 	@handler DeleteDictionary
 	delete /dictionaries/:id (DeleteSettingResourceRequest) returns (ActionResponse)
 
+	@doc (
+		permission: "system.setting.create"
+		respCode: "201"
+	)
 	@handler CreateSetting
 	post /settings (CreateSettingRequest) returns (SettingResponse)
 
+	@doc (
+		permission: "system.setting.update"
+	)
 	@handler UpdateSetting
 	put /settings/:id (UpdateSettingRequest) returns (ActionResponse)
 
+	@doc (
+		permission: "system.setting.delete"
+	)
 	@handler DeleteSetting
 	delete /settings/:id (DeleteSettingResourceRequest) returns (ActionResponse)
 }

@@ -1,14 +1,11 @@
 import fs from 'node:fs/promises'
-import { loadResources } from './resources.mjs'
+import { endpointsFor } from './resources.mjs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import converter from 'swagger2openapi'
 import openapiTS, { astToString } from 'openapi-typescript'
 const root = fileURLToPath(new URL('../../../', import.meta.url))
-const resources = await loadResources(root)
 for (const app of ['admin', 'app']) {
-  const endpoints =
-    app === 'admin' ? resources.endpointMap : resources.appEndpointMap
   const bearer = app === 'admin' ? 'AdminBearer' : 'MemberBearer'
   const refresh = app === 'admin' ? 'AdminRefresh' : 'MemberRefresh'
   const cookie = app === 'admin' ? 'mini_admin_refresh' : 'mini_member_refresh'
@@ -16,6 +13,7 @@ for (const app of ['admin', 'app']) {
   const swagger = JSON.parse(
     await fs.readFile(path.join(root, `docs/openapi/${app}.json`), 'utf8'),
   )
+  const endpoints = endpointsFor(app, swagger)
   for (const item of Object.values(swagger.paths)) {
     for (const parameter of item.delete?.parameters || [])
       if (parameter.in === 'formData') parameter.in = 'query'
@@ -81,11 +79,7 @@ for (const app of ['admin', 'app']) {
             },
           },
         }
-      const success = entry.status || 200
-      if (success !== 200) {
-        operation.responses[success] = operation.responses['200']
-        delete operation.responses['200']
-      }
+      const success = entry.respCode || '200'
       if (method !== 'get') {
         operation.parameters ||= []
         operation.parameters.push({

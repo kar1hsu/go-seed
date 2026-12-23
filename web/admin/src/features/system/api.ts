@@ -4,7 +4,6 @@ import type { components } from '../../api/generated/schema'
 type Schemas = components['schemas']
 export type Administrator = Schemas['AdministratorRecord']
 export type Role = Schemas['RoleRecord']
-export type Permission = Schemas['PermissionRecord']
 import type { Query } from '../../lib/list-query'
 export type { Query } from '../../lib/list-query'
 import { unwrap } from '../../lib/api-response'

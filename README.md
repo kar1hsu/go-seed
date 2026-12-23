@@ -69,7 +69,7 @@ make dev
 | 模块 | 能力 |
 | --- | --- |
 | [管理员](docs/framework/authentication.md) | Ed25519 JWT、刷新轮换、会话撤销与改密 |
-| [角色与菜单](docs/framework/authorization.md) | Casbin 授权、菜单和按钮权限、菜单树分组、排序、改名、图标与显隐 |
+| [角色与菜单](docs/framework/authorization.md) | 数据库菜单树、目录与按钮管理、角色授权及 Casbin 策略 |
 | [操作日志](docs/framework/operation-audit.md) | 事务审计、变更快照和 Trace ID 查询 |
 | [字典与配置](docs/framework/system-settings.md) | 会员注册与登录限额、操作日志保留期、字典单选、JSON 预览和并发编辑保护 |
 | [文件与任务](docs/framework/files-and-tasks.md) | 本地或 S3 私有存储、上传预览、字典导出、任务重试和定时清理 |

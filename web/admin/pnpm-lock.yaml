@@ -54,9 +54,6 @@ importers:
       vue-tsc:
         specifier: 3.3.13
         version: 3.3.13(typescript@5.9.3)
-      yaml:
-        specifier: 2.8.1
-        version: 2.8.1
 
 packages:
 
@@ -1882,7 +1879,8 @@ snapshots:
 
   yaml@1.10.3: {}
 
-  yaml@2.8.1: {}
+  yaml@2.8.1:
+    optional: true
 
   yargs-parser@21.1.1: {}
 

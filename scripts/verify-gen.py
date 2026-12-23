@@ -34,9 +34,7 @@ with tempfile.TemporaryDirectory(prefix='goseed-gen-') as temporary:
         raise SystemExit('Generated files are stale (run make gen):\n'+'\n'.join(differences))
     handwritten = {k:v for k,v in after.items() if k.endswith('.go') and ('/logic/' in k or '/svc/' in k or '/config/' in k or '/handler/' in k and not k.endswith('/routes.go') or k in ['apps/admin/api/admin.go','apps/app/api/app.go','services/system/rpc/system.go','services/member/rpc/member.go'])}
     with (target/'apps/admin/api/desc/system/ping.api').open('a') as output:
-        output.write('\ntype GenerationProbeRequest { Value string `json:"value"` }\n@server(prefix: /admin-api/v1\n group: generation)\nservice admin-api {\n @handler GenerationProbe\n post /generation-probe (GenerationProbeRequest) returns (PingResponse)\n}\n')
-    with (target/'apps/admin/api/resources/endpoints.yaml').open('a') as output:
-        output.write('- {method: post, path: /admin-api/v1/generation-probe, access: public}\n')
+        output.write('\ntype GenerationProbeRequest { Value string `json:"value"` }\n@server(prefix: /admin-api/v1\n group: generation\n middleware: BrowserOrigin)\nservice admin-api {\n @doc (access: "public")\n @handler GenerationProbe\n post /generation-probe (GenerationProbeRequest) returns (PingResponse)\n}\n')
     proto = target/'services/system/rpc/system.proto'
     proto.write_text(proto.read_text().replace('service System {','service System {\n rpc GenerationProbe(PingRequest) returns (PingResponse);'))
     proto = target/'services/member/rpc/member.proto'

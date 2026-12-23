@@ -35,8 +35,7 @@ type Service struct {
 	objects    storage.Store
 	store      *repository.RBAC
 	authorizer *authorization.Authorizer
-	menus      menuCatalog
-	catalog    []resources.Permission
+	components map[string]bool
 }
 type Query struct {
 	Page, PageSize   int64
@@ -58,15 +57,11 @@ func New(store *repository.RBAC, authorizer *authorization.Authorizer, objects s
 	if location == nil {
 		return nil, errors.New("management timezone is required")
 	}
-	catalog, err := resources.Catalog()
+	components, err := resources.Components()
 	if err != nil {
 		return nil, err
 	}
-	routes, err := resources.MenuRoutes()
-	if err != nil {
-		return nil, err
-	}
-	return &Service{menus: newMenuCatalog(routes), store: store, authorizer: authorizer, catalog: catalog, objects: objects, location: location}, nil
+	return &Service{components: components, store: store, authorizer: authorizer, objects: objects, location: location}, nil
 }
 func publicError(ctx context.Context, err error) error {
 	if err == nil {
@@ -289,7 +284,11 @@ func (s *Service) AssignRoles(ctx context.Context, raw string, id uint64, ids []
 	})
 }
 func roleView(role model.Role, a *authorization.Access) Role {
-	result := Role{Role: role, Permissions: a.Policy.RolePermissions(role.ID), Manageable: a.CanManageRole(role), Assignable: a.CanAssignRole(role)}
+	permissions := a.Policy.Assigned(role.ID)
+	if role.BuiltIn {
+		permissions = a.Policy.RolePermissions(role.ID)
+	}
+	result := Role{Role: role, Permissions: permissions, Manageable: a.CanManageRole(role), Assignable: a.CanAssignRole(role)}
 	for _, member := range a.Policy.Snapshot.Memberships {
 		if member.RoleID == role.ID {
 			result.MemberCount++
@@ -356,7 +355,7 @@ func (s *Service) UpdateRole(ctx context.Context, raw string, id uint64, name, d
 		return appendAudit(ctx, tx, a, resources.RoleUpdate, "role", id, role.Code, role.Name, before, audit.Role(*role))
 	})
 }
-func (s *Service) GrantRole(ctx context.Context, raw string, id uint64, permissions []string, revision string) error {
+func (s *Service) GrantRole(ctx context.Context, raw string, id uint64, permissions []string, revision, menuRevision string) error {
 	if id == 0 || len(permissions) > 1000 {
 		return xerr.New(codes.InvalidArgument)
 	}
@@ -365,44 +364,54 @@ func (s *Service) GrantRole(ctx context.Context, raw string, id uint64, permissi
 		if err != nil {
 			return err
 		}
-		if !a.CanManageRole(*role) || !a.Covers(permissions) {
+		if !a.CanManageRole(*role) {
 			return xerr.New(codes.PermissionDenied)
 		}
 		if err = revisionMatches(revision, role.UpdatedAt); err != nil {
 			return err
 		}
-		selected := map[string]bool{}
-		known := map[string]resources.Permission{}
-		for _, p := range s.catalog {
-			known[p.Code] = p
+		snapshot := a.Policy.Snapshot
+		if menuRevision != strconv.FormatUint(snapshot.MenuRevision, 10) {
+			return xerr.New(codes.Aborted)
 		}
+		old := a.Policy.Assigned(id)
+		known := map[string]model.Menu{}
+		for _, node := range snapshot.Menus {
+			if node.Permission != "" {
+				known[node.Permission] = node
+			}
+		}
+		selected := map[string]bool{}
+		menuIDs := make([]uint64, 0, len(permissions))
 		for _, code := range permissions {
-			if selected[code] {
+			node, ok := known[code]
+			if !ok || selected[code] {
 				return xerr.New(codes.InvalidArgument)
 			}
-			if _, ok := known[code]; !ok {
-				return xerr.New(codes.InvalidArgument)
+			// An inactive grant can be retained or explicitly revoked, never added.
+			if !a.Has(code) && !(a.SuperAdmin && !node.Active && slices.Contains(old, code)) {
+				return xerr.New(codes.PermissionDenied)
 			}
 			selected[code] = true
+			menuIDs = append(menuIDs, node.ID)
 		}
 		for _, code := range permissions {
-			for _, dependency := range known[code].Requires {
-				if !selected[dependency] {
+			for _, dep := range known[code].Requires {
+				if !selected[dep] {
 					return xerr.New(codes.InvalidArgument)
 				}
 			}
 		}
-		old := assignedPermissions(a.Policy, id)
 		want := append([]string{}, permissions...)
 		slices.Sort(old)
 		slices.Sort(want)
 		if slices.Equal(old, want) {
 			return errNoChange
 		}
-		if err = tx.SetGrants(ctx, id, permissions, nextTime(role.UpdatedAt)); err != nil {
+		if err = tx.SetGrants(ctx, id, menuIDs, nextTime(role.UpdatedAt)); err != nil {
 			return err
 		}
-		return appendAudit(ctx, tx, a, resources.RoleGrant, "role", id, role.Code, role.Name, audit.Permissions(assignedPermissions(a.Policy, id)), audit.Permissions(permissions))
+		return appendAudit(ctx, tx, a, resources.RoleGrant, "role", id, role.Code, role.Name, audit.Permissions(a.Policy.Assigned(id)), audit.Permissions(permissions))
 	})
 }
 func (s *Service) DeleteRole(ctx context.Context, raw string, id uint64, revision string) error {
@@ -428,32 +437,9 @@ func (s *Service) DeleteRole(ctx context.Context, raw string, id uint64, revisio
 		if err = tx.DeleteRole(ctx, id); err != nil {
 			return err
 		}
-		before := append(audit.Role(*role), audit.Permissions(assignedPermissions(a.Policy, id))...)
+		before := append(audit.Role(*role), audit.Permissions(a.Policy.Assigned(id))...)
 		return appendAudit(ctx, tx, a, resources.RoleDelete, "role", id, role.Code, role.Name, before, nil)
 	})
-}
-func (s *Service) Permissions(ctx context.Context, raw string) ([]resources.Permission, error) {
-	result := []resources.Permission{}
-	err := s.run(ctx, raw, resources.RoleRead, false, func(_ *repository.RBAC, a *authorization.Access) error {
-		for _, entry := range s.catalog {
-			for _, p := range a.Policy.Snapshot.Permissions {
-				if p.Active && p.Code == entry.Code {
-					result = append(result, entry)
-				}
-			}
-		}
-		return nil
-	})
-	return result, err
-}
-func (s *Service) SyncResources(ctx context.Context) error {
-	return publicError(ctx, s.store.Transaction(ctx, true, func(tx *repository.RBAC) error {
-		items := []model.Permission{}
-		for _, p := range s.catalog {
-			items = append(items, model.Permission{Code: p.Code, Name: p.Name, GroupName: p.Group, Kind: p.Kind, Active: true})
-		}
-		return tx.SyncPermissions(ctx, items)
-	}))
 }
 
 // BootstrapRoot grants the built-in role only once, never restoring removed memberships on later runs.

@@ -3,7 +3,7 @@ import { validPassword } from '../../../lib/random'
 import { computed, reactive, ref, watch } from 'vue'
 import {
   ElButton,
-  ElDrawer,
+  ElDialog,
   ElForm,
   ElFormItem,
   ElInput,
@@ -26,7 +26,7 @@ import { authMessage, useAuthStore } from '../../auth/store'
 const auth = useAuthStore()
 const { query, filters, items, total, loading, error, load, search, reset } =
   useList(management.administrators)
-const drawer = ref<'create' | 'edit' | 'roles' | ''>('')
+const dialog = ref<'create' | 'edit' | 'roles' | ''>('')
 const selected = ref<Administrator | null>(null)
 const formRef = ref<FormInstance>()
 const form = reactive({
@@ -44,7 +44,7 @@ const rolesLoadFailed = ref(false)
 const title = computed(
   () =>
     ({ create: '新增管理员', edit: '编辑管理员', roles: '分配角色', '': '' })[
-      drawer.value
+      dialog.value
     ],
 )
 const rules: FormRules = {
@@ -91,7 +91,7 @@ async function open(mode: 'create' | 'edit' | 'roles', row?: Administrator) {
   })
   formError.value = ''
   rolesLoadFailed.value = false
-  drawer.value = mode
+  dialog.value = mode
   if (mode !== 'roles') return
   roles.value = []
   rolesLoading.value = true
@@ -122,20 +122,20 @@ async function open(mode: 'create' | 'edit' | 'roles', row?: Administrator) {
 async function save() {
   if (saving.value || rolesLoading.value) return
   if (
-    drawer.value !== 'roles' &&
+    dialog.value !== 'roles' &&
     !(await formRef.value?.validate().catch(() => false))
   )
     return
   saving.value = true
   formError.value = ''
   try {
-    if (drawer.value === 'create')
+    if (dialog.value === 'create')
       await management.createAdministrator({
         username: form.username,
         displayName: form.displayName.trim(),
         password: form.password,
       })
-    else if (selected.value && drawer.value === 'edit')
+    else if (selected.value && dialog.value === 'edit')
       await management.updateAdministrator(selected.value.id, {
         displayName: form.displayName.trim(),
         enabled: form.enabled,
@@ -146,7 +146,7 @@ async function save() {
         roleIds: form.roleIds,
         revision: selected.value.revision,
       })
-    drawer.value = ''
+    dialog.value = ''
     form.password = ''
     ElMessage.success('保存成功')
     await auth.permissionsChanged()
@@ -157,7 +157,7 @@ async function save() {
     saving.value = false
   }
 }
-watch(drawer, (value) => {
+watch(dialog, (value) => {
   if (!value) {
     openSequence++
     form.password = ''
@@ -167,7 +167,7 @@ watch(drawer, (value) => {
 watch(
   () => auth.permissions,
   () => {
-    if (drawer.value) drawer.value = ''
+    if (dialog.value) dialog.value = ''
     if (auth.admin) void load()
   },
 )
@@ -303,19 +303,22 @@ function date(value: string) {
       />
     </div>
   </section>
-  <ElDrawer
-    :model-value="!!drawer"
+  <ElDialog
+    class="admin-dialog"
+    align-center
+    append-to-body
+    :model-value="!!dialog"
     :title="title"
-    size="480px"
+    width="520px"
     :close-on-click-modal="!saving"
     :close-on-press-escape="!saving"
     :show-close="!saving"
     destroy-on-close
-    @update:model-value="drawer = ''"
+    @update:model-value="dialog = ''"
   >
-    <p class="drawer-intro">
+    <p class="dialog-intro">
       {{
-        drawer === 'create'
+        dialog === 'create'
           ? '创建后可为成员分配角色，授予所需的访问权限。'
           : `${selected?.displayName} · ${selected?.username}`
       }}
@@ -331,8 +334,8 @@ function date(value: string) {
       :disabled="saving"
       @submit.prevent="save"
     >
-      <template v-if="drawer !== 'roles'">
-        <ElFormItem v-if="drawer === 'create'" label="登录账号" prop="username"
+      <template v-if="dialog !== 'roles'">
+        <ElFormItem v-if="dialog === 'create'" label="登录账号" prop="username"
           ><ElInput
             v-model="form.username"
             autocomplete="off"
@@ -342,7 +345,7 @@ function date(value: string) {
         <ElFormItem label="姓名" prop="displayName"
           ><ElInput v-model="form.displayName" maxlength="64" show-word-limit
         /></ElFormItem>
-        <ElFormItem v-if="drawer === 'create'" label="初始密码" prop="password"
+        <ElFormItem v-if="dialog === 'create'" label="初始密码" prop="password"
           ><ElInput
             v-model="form.password"
             type="password"
@@ -354,7 +357,7 @@ function date(value: string) {
             请通过安全渠道交付，首次登录后在账户安全页修改。
           </p></ElFormItem
         >
-        <ElFormItem v-if="drawer === 'edit'" label="账户状态"
+        <ElFormItem v-if="dialog === 'edit'" label="账户状态"
           ><ElSwitch
             v-model="form.enabled"
             :disabled="selected?.id === auth.admin?.id"
@@ -387,14 +390,14 @@ function date(value: string) {
       >
     </ElForm>
     <template #footer
-      ><ElButton :disabled="saving" @click="drawer = ''">取消</ElButton
+      ><ElButton :disabled="saving" @click="dialog = ''">取消</ElButton
       ><ElButton
         type="primary"
         :loading="saving"
-        :disabled="rolesLoading || (drawer === 'roles' && rolesLoadFailed)"
+        :disabled="rolesLoading || (dialog === 'roles' && rolesLoadFailed)"
         @click="save"
         >保存</ElButton
       ></template
     >
-  </ElDrawer>
+  </ElDialog>
 </template>

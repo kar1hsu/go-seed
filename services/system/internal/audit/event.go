@@ -21,7 +21,7 @@ type Action struct{ Code, Name string }
 
 func Actions() []Action {
 	return []Action{
-		{resources.MenuUpdate, "调整菜单布局"},
+		{resources.MenuCreate, "新增菜单资源"}, {resources.MenuUpdate, "编辑菜单资源"}, {resources.MenuDelete, "删除菜单资源"},
 		{resources.FileUpload, "上传文件"}, {resources.FileDelete, "删除文件"}, {resources.TaskExport, "提交字典导出"}, {resources.TaskRetry, "重试任务"},
 		{resources.DictionaryCreate, "新增字典"}, {resources.DictionaryUpdate, "编辑与启停字典"}, {resources.DictionaryDelete, "删除字典"},
 		{resources.SettingCreate, "新增系统配置"}, {resources.SettingUpdate, "编辑与启停系统配置"}, {resources.SettingDelete, "删除系统配置"},
@@ -145,15 +145,17 @@ func Task(t model.Task) Snapshot {
 	return Snapshot{{"kind", "任务类型", []string{t.Kind}}, {"status", "状态", []string{t.Status}}, {"generation", "执行批次", []string{strconv.FormatInt(t.Generation, 10)}}}
 }
 
-func Menu(groups []model.MenuGroup) Snapshot {
-	var fields Snapshot
-	for i, g := range groups {
-		name := strconv.Itoa(i+1) + ". " + g.Title
-		values := []string{name + " · " + g.Icon + " · 显示=" + strconv.FormatBool(!g.Hidden)}
-		for _, p := range g.Pages {
-			values = append(values, p.Title+" ("+p.Path+") · "+p.Icon+" · 显示="+strconv.FormatBool(!p.Hidden))
-		}
-		fields = append(fields, Field{g.ID, g.Title, values})
+func Menu(m model.Menu) Snapshot {
+	return Snapshot{
+		{"kind", "类型", []string{m.Kind}},
+		{"parentId", "上级 ID", []string{strconv.FormatUint(m.ParentID, 10)}},
+		{"title", "名称", []string{m.Title}},
+		{"path", "路由", []string{m.Path}},
+		{"component", "组件", []string{m.Component}},
+		{"permission", "权限标识", []string{m.Permission}},
+		{"icon", "图标", []string{m.Icon}},
+		{"sort", "排序", []string{strconv.FormatInt(m.Sort, 10)}},
+		{"hidden", "隐藏", []string{strconv.FormatBool(m.Hidden)}},
+		{"enabled", "状态", []string{state(m.Enabled)}},
 	}
-	return fields
 }

@@ -13,11 +13,12 @@ import (
 
 type RBAC struct{ db *gorm.DB }
 type PolicySnapshot struct {
-	Version     uint64
-	Roles       []model.Role
-	Permissions []model.Permission
-	Memberships []model.AdminRole
-	Grants      []model.RolePermission
+	Version      uint64
+	Roles        []model.Role
+	Menus        []model.Menu
+	MenuRevision uint64
+	Memberships  []model.AdminRole
+	Grants       []model.RoleMenu
 }
 
 func NewRBAC(db *gorm.DB) *RBAC { return &RBAC{db: db} }
@@ -53,10 +54,16 @@ func (r *RBAC) Snapshot(ctx context.Context) (*PolicySnapshot, error) {
 		return nil, err
 	}
 	s.Version = v
-	for _, dest := range []any{&s.Roles, &s.Permissions, &s.Memberships, &s.Grants} {
+	for _, dest := range []any{&s.Roles, &s.Memberships, &s.Grants} {
 		if err = r.db.WithContext(ctx).Find(dest).Error; err != nil {
 			return nil, err
 		}
+	}
+	if s.MenuRevision, err = r.MenuRevision(ctx); err != nil {
+		return nil, err
+	}
+	if s.Menus, err = r.Menus(ctx, s.Grants); err != nil {
+		return nil, err
 	}
 	return s, nil
 }
@@ -133,12 +140,16 @@ func (r *RBAC) SetRoles(ctx context.Context, id uint64, roles []uint64, now time
 	}
 	return r.db.WithContext(ctx).Model(&model.Administrator{}).Where("id = ?", id).Update("updated_at", now).Error
 }
-func (r *RBAC) SetGrants(ctx context.Context, id uint64, permissions []string, now time.Time) error {
-	if err := r.db.WithContext(ctx).Where("role_id = ?", id).Delete(&model.RolePermission{}).Error; err != nil {
+func (r *RBAC) SetGrants(ctx context.Context, id uint64, menus []uint64, now time.Time) error {
+	if err := r.db.WithContext(ctx).Where("role_id = ?", id).Delete(&model.RoleMenu{}).Error; err != nil {
 		return err
 	}
-	for _, code := range permissions {
-		if err := r.db.WithContext(ctx).Create(&model.RolePermission{RoleID: id, PermissionCode: code}).Error; err != nil {
+	grants := make([]model.RoleMenu, 0, len(menus))
+	for _, menuID := range menus {
+		grants = append(grants, model.RoleMenu{RoleID: id, MenuID: menuID})
+	}
+	if len(grants) > 0 {
+		if err := r.db.WithContext(ctx).CreateInBatches(grants, 200).Error; err != nil {
 			return err
 		}
 	}
@@ -148,17 +159,6 @@ func (r *RBAC) EnabledSuperCount(ctx context.Context) (int64, error) {
 	var count int64
 	err := r.db.WithContext(ctx).Table("administrators a").Joins("JOIN admin_roles ar ON ar.admin_id=a.id JOIN roles r ON r.id=ar.role_id").Where("a.enabled = ? AND r.built_in = ? AND r.enabled = ?", true, true, true).Count(&count).Error
 	return count, err
-}
-func (r *RBAC) SyncPermissions(ctx context.Context, items []model.Permission) error {
-	if err := r.db.WithContext(ctx).Model(&model.Permission{}).Where("active = ?", true).Update("active", false).Error; err != nil {
-		return err
-	}
-	for _, item := range items {
-		if err := r.db.WithContext(ctx).Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "code"}}, DoUpdates: clause.AssignmentColumns([]string{"name", "group_name", "kind", "active"})}).Create(&item).Error; err != nil {
-			return err
-		}
-	}
-	return r.Bump(ctx)
 }
 func (r *RBAC) MarkBootstrapped(ctx context.Context) error {
 	return r.db.WithContext(ctx).Model(&model.PolicyState{}).Where("id = 1").Update("bootstrapped", true).Error

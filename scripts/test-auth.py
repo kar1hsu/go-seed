@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run auth integration checks against the project's development database."""
+"""Use disposable schemas for auth tests and named fixtures for live HTTP smoke."""
 from pathlib import Path
 import subprocess
 import sys

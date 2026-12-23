@@ -11,7 +11,7 @@ import (
 
 func TestDisabledRoleIsManageableOnlyWithinExistingAuthority(t *testing.T) {
 	role := model.Role{ID: 1, Enabled: false}
-	policy := &Policy{Snapshot: &repository.PolicySnapshot{Roles: []model.Role{role}, Permissions: []model.Permission{{Code: "example.read", Active: true}}, Grants: []model.RolePermission{{RoleID: 1, PermissionCode: "example.read"}}, Memberships: []model.AdminRole{{AdminID: 2, RoleID: 1}}}}
+	policy := &Policy{Snapshot: &repository.PolicySnapshot{Roles: []model.Role{role}, Menus: []model.Menu{{ID: 1, Permission: "example.read", Active: true}}, Grants: []model.RoleMenu{{RoleID: 1, MenuID: 1}}, Memberships: []model.AdminRole{{AdminID: 2, RoleID: 1}}}}
 	a := &Access{Permissions: []string{"example.read"}, Policy: policy}
 	if !a.CanManageRole(role) || a.CanAssignRole(role) {
 		t.Fatal("disabled role grant/management confused")

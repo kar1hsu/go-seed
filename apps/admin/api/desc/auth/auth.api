@@ -60,15 +60,24 @@ type (
 	middleware: BrowserOrigin
 )
 service admin-api {
-	@doc "Sign in; returns access token and sets HttpOnly refresh cookie"
+	@doc (
+		summary: "Sign in; returns access token and sets HttpOnly refresh cookie"
+		access: "public"
+	)
 	@handler Login
 	post /login (LoginRequest) returns (AuthResponse)
 
-	@doc "Rotate HttpOnly refresh cookie and access token"
+	@doc (
+		summary: "Rotate HttpOnly refresh cookie and access token"
+		access: "cookie"
+	)
 	@handler Refresh
 	post /refresh (RefreshRequest) returns (AuthResponse)
 
-	@doc "Revoke current session and clear refresh cookie"
+	@doc (
+		summary: "Revoke current session and clear refresh cookie"
+		access: "cookie"
+	)
 	@handler Logout
 	post /logout returns (ActionResponse)
 }
@@ -80,7 +89,10 @@ service admin-api {
 	middleware: AdminAccess
 )
 service admin-api {
-	@doc "Read the current administrator; checks live session state"
+	@doc (
+		summary: "Read the current administrator; checks live session state"
+		access: "session"
+	)
 	@handler Current
 	get /me returns (CurrentResponse)
 }
@@ -92,7 +104,10 @@ service admin-api {
 	middleware: BrowserOrigin,AdminAccess
 )
 service admin-api {
-	@doc "Change password and revoke every administrator session"
+	@doc (
+		summary: "Change password and revoke every administrator session"
+		access: "session"
+	)
 	@handler ChangePassword
 	post /password (ChangePasswordRequest) returns (ActionResponse)
 }

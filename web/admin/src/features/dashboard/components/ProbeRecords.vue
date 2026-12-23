@@ -4,7 +4,7 @@ import {
   ElTable,
   ElTableColumn,
   ElButton,
-  ElDrawer,
+  ElDialog,
   ElDescriptions,
   ElDescriptionsItem,
 } from 'element-plus'
@@ -69,7 +69,15 @@ function viewDetail(record: ProbeRecord) {
       ></ElTableColumn
     >
   </ElTable>
-  <ElDrawer v-model="showDetail" title="检查详情" size="min(560px, 100vw)">
+  <ElDialog
+    class="admin-dialog"
+    align-center
+    append-to-body
+    destroy-on-close
+    v-model="showDetail"
+    title="检查详情"
+    width="560px"
+  >
     <template v-if="selected"
       ><ElDescriptions :column="1" border
         ><ElDescriptionsItem label="检查时间">{{
@@ -104,5 +112,5 @@ function viewDetail(record: ProbeRecord) {
         )
       }}</pre>
     </template>
-  </ElDrawer>
+  </ElDialog>
 </template>

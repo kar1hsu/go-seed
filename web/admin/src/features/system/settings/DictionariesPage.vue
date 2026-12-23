@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import {
   ElButton,
-  ElDrawer,
+  ElDialog,
   ElForm,
   ElFormItem,
   ElInput,
@@ -31,7 +31,7 @@ const active = computed(
   () =>
     items.value.find((item) => item.id === activeId.value) ?? items.value[0],
 )
-const drawer = ref(false)
+const dialog = ref(false)
 const selected = ref<Dictionary | null>(null)
 const form = reactive({
   code: '',
@@ -63,7 +63,7 @@ async function open(row?: Dictionary) {
     items: [],
   })
   formError.value = ''
-  drawer.value = true
+  dialog.value = true
   detailReady.value = !row
   detailLoading.value = !!row
   await nextTick()
@@ -145,7 +145,7 @@ async function save() {
       activeId.value = created.record.id
       query.page = 1
     }
-    drawer.value = false
+    dialog.value = false
     ElMessage.success('字典已保存')
     await load()
   } catch (cause) {
@@ -175,7 +175,7 @@ async function remove(row: Dictionary) {
   }
   await load()
 }
-watch(drawer, (value) => {
+watch(dialog, (value) => {
   if (!value) {
     sequence++
     form.items = []
@@ -186,7 +186,7 @@ watch(
   () => auth.permissions,
   () => {
     if (!auth.has('system.dictionary.read') || !editable.value)
-      drawer.value = false
+      dialog.value = false
   },
 )
 onBeforeUnmount(() => {
@@ -305,17 +305,20 @@ onBeforeUnmount(() => {
           : '暂无字典'
     }}
   </div>
-  <ElDrawer
-    :model-value="drawer"
+  <ElDialog
+    class="admin-dialog"
+    align-center
+    append-to-body
+    :model-value="dialog"
     :title="selected ? (editable ? '编辑字典' : '查看字典') : '新增字典'"
-    size="min(840px, 100vw)"
+    width="840px"
     :close-on-click-modal="!saving"
     :close-on-press-escape="!saving"
     :show-close="!saving"
     destroy-on-close
-    @update:model-value="drawer = false"
+    @update:model-value="dialog = false"
   >
-    <p class="drawer-intro">
+    <p class="dialog-intro">
       字典标识创建后不可修改。系统配置引用的字典项可以改标签和排序，不能停用、移除或改值。
     </p>
     <div v-if="formError" class="error-notice" role="alert">
@@ -416,7 +419,7 @@ onBeforeUnmount(() => {
       </ElTable>
     </ElForm>
     <template #footer
-      ><ElButton :disabled="saving" @click="drawer = false">{{
+      ><ElButton :disabled="saving" @click="dialog = false">{{
         editable ? '取消' : '关闭'
       }}</ElButton
       ><ElButton
@@ -428,7 +431,7 @@ onBeforeUnmount(() => {
         >保存字典</ElButton
       ></template
     >
-  </ElDrawer>
+  </ElDialog>
 </template>
 <style scoped>
 .dictionary-browser {
