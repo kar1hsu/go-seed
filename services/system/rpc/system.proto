@@ -211,6 +211,9 @@ message SettingRecord {
   string created_at = 7;
   string type = 8;
   string value = 9;
+  string dictionary_code = 10;
+  string dictionary_name = 11;
+  string value_label = 12;
 }
 message GetDictionaryRequest {
   string id = 1;
@@ -256,6 +259,7 @@ message CreateSettingRequest {
   bool enabled = 4;
   string type = 5;
   string value = 6;
+  string dictionary_code = 7;
 }
 message UpdateSettingRequest {
   string id = 1;
@@ -264,6 +268,7 @@ message UpdateSettingRequest {
   bool enabled = 4;
   string value = 5;
   string revision = 6;
+  string dictionary_code = 7;
 }
 
 message FileRecord {

@@ -12,7 +12,7 @@ import (
 	"google.golang.org/grpc/codes"
 )
 
-const CookieName = "goseed_refresh"
+const CookieName = "goseed_mini_refresh"
 
 type Session struct {
 	Response         *types.AuthResponse

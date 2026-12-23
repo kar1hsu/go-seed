@@ -55,7 +55,7 @@ func setup(t *testing.T) *fixture {
 	port, err := strconv.Atoi(os.Getenv("MYSQL_PORT"))
 	require(t, err)
 	config := dbx.MySQLConfig{Host: os.Getenv("MYSQL_HOST"), Port: port, Database: "mysql", User: "root", Password: os.Getenv("MYSQL_ROOT_PASSWORD"), MaxOpenConns: 12, MaxIdleConns: 2, ConnMaxLifetime: time.Minute}
-	admin, err := dbx.OpenMySQL(config)
+	admin, err := dbx.OpenMigrationMySQL(config)
 	require(t, err)
 	adminPool, _ := admin.DB()
 	t.Cleanup(func() { adminPool.Close() })
@@ -63,19 +63,32 @@ func setup(t *testing.T) *fixture {
 	_, err = rand.Read(suffix)
 	require(t, err)
 	name := "goseed_rbac_test_" + hex.EncodeToString(suffix)
-	require(t, admin.Exec("CREATE DATABASE `"+name+"` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci").Error)
+	ddl, stop := context.WithTimeout(ctx, 90*time.Second)
+	defer stop()
+	// Register cleanup before issuing DDL: a lost response can still create the fixture.
 	t.Cleanup(func() {
-		if err := admin.Exec("DROP DATABASE `" + name + "`").Error; err != nil {
+		cleanup, cancel := context.WithTimeout(ctx, 45*time.Second)
+		defer cancel()
+		if err := admin.WithContext(cleanup).Exec("DROP DATABASE IF EXISTS `" + name + "`").Error; err != nil {
 			t.Error(err)
 		}
 	})
+	require(t, admin.WithContext(ddl).Exec("CREATE DATABASE `"+name+"` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci").Error)
 	config.Database = name
+	// Use the same DDL timeouts as the deployment command. Keep short
+	// socket timeouts for the actual application calls under test.
+	migrator, err := dbx.OpenMigrationMySQL(config)
+	require(t, err)
+	schema, err := migrator.DB()
+	require(t, err)
+	defer schema.Close()
+	require(t, migrations.Up(ddl, schema))
+	require(t, migrations.Up(ddl, schema))
 	db, err := dbx.OpenMySQL(config)
 	require(t, err)
-	pool, _ := db.DB()
+	pool, err := db.DB()
+	require(t, err)
 	t.Cleanup(func() { pool.Close() })
-	require(t, migrations.Up(ctx, pool))
-	require(t, migrations.Up(ctx, pool))
 	tokens, err := identity.NewSigner(testidentity.Config(2, "admin", "test-rbac", "test-api", time.Hour))
 	require(t, err)
 	as, err := auth.New(repository.NewAuth(db), tokens, 24*time.Hour, func(context.Context, string) error { return nil })

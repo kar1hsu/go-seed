@@ -54,7 +54,7 @@ jobs:
           runner=$!
           trap 'kill "$runner"; wait "$runner" || true' EXIT
           for i in $(seq 1 40); do
-            if curl --fail --silent http://127.0.0.1:8081/readyz > /dev/null; then break; fi
+            if curl --fail --silent http://127.0.0.1:8181/readyz > /dev/null; then break; fi
             sleep 1
           done
           make smoke auth-smoke rbac-smoke member-smoke

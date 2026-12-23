@@ -7,7 +7,7 @@
 无参数、无认证要求，仅用于第一阶段非敏感通信探测。调用 `goseed.system.v1.System/Ping`，不会访问业务表。
 
 ```bash
-curl -i http://127.0.0.1:8080/api/v1/system/ping
+curl -i http://127.0.0.1:8180/api/v1/system/ping
 ```
 
 成功示例（time 和 traceId 每次不同）：

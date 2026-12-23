@@ -1,6 +1,6 @@
 # 生产配置
 
-生产进程设置 `GOSEED_MODE=pro`；本地 `.env` 和 Compose 默认为 `dev`。pro 使用 go-zero 生产降载配置，system-rpc 不注册 reflection。公开健康接口仍仅暴露存活/就绪状态；业务 RPC 继续逐方法验证服务凭证和用户身份。
+生产进程设置 `GOSEED_MODE=pro`；本地 `.env.mini` 和 Compose 默认为 `dev`。pro 使用 go-zero 生产降载配置，system-rpc 不注册 reflection。公开健康接口仍仅暴露存活/就绪状态；业务 RPC 继续逐方法验证服务凭证和用户身份。
 
 两个 API 在 pro 启动时强制要求对应 `ADMIN_COOKIE_SECURE=true` / `MEMBER_COOKIE_SECURE=true`，允许来源必须是完整 HTTPS Origin。HTTP 由外层可信 HTTPS 网关终止 TLS；网关到 API 应置于受控网络。禁止把任意私网网段整体当作可信代理。`TRUSTED_PROXY_CIDRS` 只填写真实直接代理的 IP/CIDR；解析从右向左越过已信任跳点，遇到首个不信任地址即停止。
 
@@ -32,11 +32,11 @@ MEMBER_RPC_TLS_CERT=/run/secrets/member.crt
 MEMBER_RPC_TLS_KEY=/run/secrets/member.key
 ```
 
-Compose 的 gateway 使用独立 ingress 网络 `172.30.86.0/28`、固定地址 `172.30.86.2`（动态地址池限定为 `172.30.86.8/29`，避免 API 抢占 gateway 地址），API 只信任这个地址。部署网段冲突时同时调整网络和 API 信任配置。gateway 不与数据库共享网络。直接暴露 API 端口仍只绑定回环地址。
+Compose 的 gateway 使用独立 ingress 网络 `172.30.87.0/28`、固定地址 `172.30.87.2`（动态地址池限定为 `172.30.87.8/29`，避免 API 抢占 gateway 地址），API 只信任这个地址。部署网段冲突时同时调整网络和 API 信任配置。gateway 不与数据库共享网络。直接暴露 API 端口仍只绑定回环地址。
 
 Nginx 参考配置包含 CSP、nosniff、Referrer-Policy 和禁止被嵌入的响应头。Element Plus 运行时样式需要 `style-src 'unsafe-inline'`；脚本仍限定同源。仅在真实 HTTPS 入口添加 `Strict-Transport-Security`，例如 `max-age=31536000`；本地 HTTP 示例不发送 HSTS。多级代理应在边缘覆盖不可信的转发头，并明确每一跳的信任关系。
 
-首次 `make init` 为 MySQL system/root/member 账号、认证与 RPC 生成随机凭证；保留已有 `.env`，不会自动更换正在使用的数据库密码。worker 不需要管理员 JWT 密钥。生产使用独立密码/服务密钥、数据库最小权限、受控 Redis 与私有对象存储。
+首次 `make init` 为 MySQL system/root/member 账号、认证与 RPC 生成随机凭证；保留已有 `.env.mini`，不会自动更换正在使用的数据库密码。worker 不需要管理员 JWT 密钥。生产使用独立密码/服务密钥、数据库最小权限、受控 Redis 与私有对象存储。
 
 升级本次可靠性变更需先应用 system `00006`、`00007` 和 member `00002` 迁移，再更新服务。迁移进程使用独立连接，取消 2 秒读超时，由 10 分钟命令上下文限定 DDL；不自动回滚/截断审计历史。SQL 的 Down 仅用于可容纳原有列宽的数据，生产回滚前须检查 64 字符以上的审计名称。
 
@@ -60,9 +60,9 @@ Nginx 参考配置包含 CSP、nosniff、Referrer-Policy 和禁止被嵌入的�
 | app-api | `MEMBER_TOKEN_PUBLIC_KEY` | 无 |
 | worker、scheduler、领域管理命令、管理端 Vite、Nginx | 无 | 无 |
 
-`make init` 生成缺失的两套密钥，校验并保留已有值；不能只保留公钥再静默替换私钥。初始化还会拒绝跨域共用 JWT 密钥、共用刷新密钥，以及把任一身份域的公钥或私钥 seed 填入刷新密钥的情况；生产自行注入时也应保持这些值独立。初始化程序使用标准库 `crypto/ed25519`，本机无 Go 时使用固定 Go 构建容器，敏感值只经 stdin/stdout 捕获，不出现在命令行或初始化日志。`.env` 原子写入且权限为 0600。已有 `.env` 中的 `ADMIN_TOKEN_SECRET` / `MEMBER_TOKEN_SECRET` 仅作为旧配置保留，服务已不再读取，也不会传给本地子进程或 Compose 服务。
+`make init` 生成缺失的两套密钥，校验并保留已有值；不能只保留公钥再静默替换私钥。初始化还会拒绝跨域共用 JWT 密钥、共用刷新密钥，以及把任一身份域的公钥或私钥 seed 填入刷新密钥的情况；生产自行注入时也应保持这些值独立。初始化程序使用标准库 `crypto/ed25519`，本机无 Go 时使用固定 Go 构建容器，敏感值只经 stdin/stdout 捕获，不出现在命令行或初始化日志。`.env.mini` 原子写入且权限为 0600。已有 `.env.mini` 中的 `ADMIN_TOKEN_SECRET` / `MEMBER_TOKEN_SECRET` 仅作为旧配置保留，服务已不再读取，也不会传给本地子进程或 Compose 服务。
 
-本地 `make dev` 按各服务 YAML 的变量引用筛选环境，Vite 仅接收端口等必要配置；Compose 分别注入上表密钥。生产应由部署系统注入并限制配置读取权限，不把完整 `.env` 注入所有容器。
+本地 `make dev` 按各服务 YAML 的变量引用筛选环境，Vite 仅接收端口等必要配置；Compose 分别注入上表密钥。生产应由部署系统注入并限制配置读取权限，不把完整 `.env.mini` 注入所有容器。
 
 密钥更新采用协调切换：先准备配对密钥，再同步更新签发 RPC 与对应 API 并重启；当前只有单个有效公钥，不提供多 `kid` 过渡或 HS256 降级兼容。只轮换 JWT 密钥时保留 `*_REFRESH_KEY`；有效刷新 Cookie 可换取新 access token。刷新密钥另行轮换会影响正在恢复的刷新请求，应避开恢复窗口或接受这些会话重新登录。
 
@@ -78,4 +78,6 @@ CA 证书与 tzdata 由 static 镜像提供，`TZ` 及 Go 内嵌时区数据继�
 
 ## 可观测性部署
 
-Grafana 查询权限、Docker socket 权限、OTLP 传输和尾部采样的部署边界见[可观测性生产配置](observability.md#生产配置)。
+`GRAFANA_ENABLED=false` 时只需为日志预留宿主机磁盘。`make init` 在项目根创建 `logs/`，按服务设置可写子目录。Go 镜像继续以 UID 65532 运行，Compose 通过 `LOG_GID` 追加宿主机组权限。在 Linux 上迁移目录或更换运行用户时，确保该组仍有读写权限，避免将目录开放给所有人。
+
+启用内置观测时，Alloy 只读挂载这棵目录，采集位置写入独立数据卷。线上应限制日志目录读权限，监控磁盘余量，并按保留要求归档已退出副本的目录。Grafana 查询权限、OTLP 传输和尾部采样见[可观测性生产配置](observability.md#生产配置)。

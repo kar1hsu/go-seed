@@ -6,4 +6,4 @@
 
 每十秒尝试当前小时，稳定 TaskID 减少重复入队，数据库唯一调度键最终去重。部署运行一份，更新时先停止旧实例。队列故障后补当前小时，不回放所有停机小时。
 
-`GET /healthz` 为存活，`GET /readyz` 检查队列 Redis；默认 `http://127.0.0.1:19202/readyz`。配置、业务幂等和测试见[文件与任务](../../../docs/files-and-tasks.md)。
+`GET /healthz` 为存活，`GET /readyz` 检查队列 Redis；默认 `http://127.0.0.1:19302/readyz`。配置、业务幂等和测试见[文件与任务](../../../docs/files-and-tasks.md)。

@@ -2,7 +2,6 @@ package main
 
 import (
 	"flag"
-	"fmt"
 	"github.com/kar1hsu/go-seed/pkg/rpcx"
 	"github.com/kar1hsu/go-seed/pkg/timezone"
 	"github.com/kar1hsu/go-seed/services/member/rpc/internal/config"
@@ -10,6 +9,7 @@ import (
 	"github.com/kar1hsu/go-seed/services/member/rpc/internal/svc"
 	"github.com/kar1hsu/go-seed/services/member/rpc/pb"
 	"github.com/zeromicro/go-zero/core/conf"
+	"github.com/zeromicro/go-zero/core/logx"
 	"github.com/zeromicro/go-zero/zrpc"
 	"google.golang.org/grpc"
 	"log"
@@ -45,7 +45,7 @@ func main() {
 	s.AddOptions(tlsOptions...)
 	defer s.Stop()
 	s.AddUnaryInterceptors(guard)
-	fmt.Printf("Starting member RPC at %s...\n", c.ListenOn)
+	logx.Infow("service starting", logx.Field("service", c.Name))
 	s.Start()
 }
 func serverAdapter(ctx *svc.ServiceContext) pb.MemberServer { return server.NewMemberServer(ctx) }

@@ -220,7 +220,7 @@ export interface operations {
         responses: {
             200: {
                 headers: {
-                    /** @description Host-only goseed_member_refresh cookie; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure over HTTPS. */
+                    /** @description Host-only goseed_mini_member_refresh cookie; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure over HTTPS. */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
@@ -447,7 +447,7 @@ export interface operations {
         responses: {
             200: {
                 headers: {
-                    /** @description Host-only goseed_member_refresh cookie; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure over HTTPS. */
+                    /** @description Host-only goseed_mini_member_refresh cookie; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure over HTTPS. */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };

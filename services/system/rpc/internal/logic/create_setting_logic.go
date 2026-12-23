@@ -27,7 +27,7 @@ func NewCreateSettingLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Cre
 }
 
 func (l *CreateSettingLogic) CreateSetting(in *pb.CreateSettingRequest) (*pb.SettingResponse, error) {
-	input := management.SettingInput{Name: in.Name, Description: in.Description, Enabled: in.Enabled, Value: in.Value}
+	input := management.SettingInput{DictionaryCode: in.DictionaryCode, Name: in.Name, Description: in.Description, Enabled: in.Enabled, Value: in.Value}
 	item, err := l.svcCtx.Management.CreateSetting(l.ctx, identity.RawToken(l.ctx), in.Code, in.Type, input)
 	if err != nil {
 		return nil, err

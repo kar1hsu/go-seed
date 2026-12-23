@@ -11,7 +11,8 @@ for (const app of ['admin', 'app']) {
     app === 'admin' ? resources.endpointMap : resources.appEndpointMap
   const bearer = app === 'admin' ? 'AdminBearer' : 'MemberBearer'
   const refresh = app === 'admin' ? 'AdminRefresh' : 'MemberRefresh'
-  const cookie = app === 'admin' ? 'goseed_refresh' : 'goseed_member_refresh'
+  const cookie =
+    app === 'admin' ? 'goseed_mini_refresh' : 'goseed_mini_member_refresh'
   const prefix = app === 'admin' ? '/admin-api/v1' : '/api/v1'
   const swagger = JSON.parse(
     await fs.readFile(path.join(root, `docs/openapi/${app}.json`), 'utf8'),

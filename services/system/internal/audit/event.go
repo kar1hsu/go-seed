@@ -131,7 +131,11 @@ func Dictionary(d model.Dictionary, items []model.DictionaryItem) Snapshot {
 
 // Only ordinary business parameters belong in settings; deployment credentials stay outside this store.
 func Setting(s model.Setting) Snapshot {
-	return Snapshot{{"code", "配置键", []string{s.Code}}, {"name", "配置名称", []string{s.Name}}, {"description", "说明", []string{s.Description}}, {"type", "值类型", []string{s.Type}}, {"value", "配置值", []string{s.Value}}, {"enabled", "状态", []string{state(s.Enabled)}}}
+	fields := Snapshot{{"code", "配置键", []string{s.Code}}, {"name", "配置名称", []string{s.Name}}, {"description", "说明", []string{s.Description}}, {"type", "值类型", []string{s.Type}}, {"value", "配置值", []string{s.Value}}, {"enabled", "状态", []string{state(s.Enabled)}}}
+	if s.DictionaryCode != nil {
+		fields = append(fields, Field{"dictionaryCode", "关联字典", []string{*s.DictionaryCode}})
+	}
+	return fields
 }
 
 func File(f model.File) Snapshot {

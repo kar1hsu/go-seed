@@ -643,6 +643,7 @@ export interface components {
         CreateSettingRequest: {
             code: string;
             description: string;
+            dictionaryCode?: string;
             enabled: boolean;
             name: string;
             type: string;
@@ -893,12 +894,15 @@ export interface components {
             code: string;
             createdAt: string;
             description: string;
+            dictionaryCode?: string;
+            dictionaryName?: string;
             enabled: boolean;
             id: string;
             name: string;
             revision: string;
             type: string;
             value: string;
+            valueLabel?: string;
         };
         SettingResponse: {
             code: number;
@@ -961,6 +965,7 @@ export interface components {
         };
         UpdateSettingRequest: {
             description: string;
+            dictionaryCode?: string;
             enabled: boolean;
             name: string;
             revision: string;
@@ -1000,7 +1005,7 @@ export interface operations {
         responses: {
             200: {
                 headers: {
-                    /** @description Host-only goseed_refresh cookie; HttpOnly; SameSite=Strict; Path=/admin-api/v1/auth; Secure over HTTPS. */
+                    /** @description Host-only goseed_mini_refresh cookie; HttpOnly; SameSite=Strict; Path=/admin-api/v1/auth; Secure over HTTPS. */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
@@ -1452,7 +1457,7 @@ export interface operations {
         responses: {
             200: {
                 headers: {
-                    /** @description Host-only goseed_refresh cookie; HttpOnly; SameSite=Strict; Path=/admin-api/v1/auth; Secure over HTTPS. */
+                    /** @description Host-only goseed_mini_refresh cookie; HttpOnly; SameSite=Strict; Path=/admin-api/v1/auth; Secure over HTTPS. */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };

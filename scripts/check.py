@@ -16,7 +16,7 @@ for area in ('apps', 'services', 'pkg', 'cmd', 'web'):
         if 'node_modules' not in p.parts:
             raise SystemExit(f'Nested Go module: {p}')
 modules = subprocess.check_output(['go', 'list', '-f', '{{.ImportPath}} {{join .Imports " "}}', './...'], cwd=root, text=True)
-base = 'github.com/kar1hsu/go-seed/'
+base = subprocess.check_output(['go', 'list', '-m', '-f', '{{.Path}}'], cwd=root, text=True).strip() + '/'
 for line in modules.splitlines():
     package, *imports = line.split()
     for dependency in imports:

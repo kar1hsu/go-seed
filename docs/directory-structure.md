@@ -12,6 +12,7 @@ go-seed/
 ├── go.sum
 ├── Makefile                          # 统一开发命令
 ├── .env.example                      # 本地环境变量清单，无真实凭证
+├── logs/                             # make init 创建，按服务挂载，忽略提交
 ├── .gitignore
 ├── .github/workflows/                # 检查、构建与发布
 ├── apps/                             # 面向客户端的 HTTP 入口
@@ -220,13 +221,13 @@ feature 独有状态留在 feature；不要把所有列表筛选和弹窗状态�
 
 ## 命名与配置
 
-- 产品展示名为 GoSeed，仓库名为 `go-seed`，Go module 固定为 `github.com/kar1hsu/go-seed`。
+- 产品展示名为 GoSeed，仓库名为 `go-seed`，Go module 以 `go.mod` 为准，默认值为 `github.com/kar1hsu/go-seed`。
 - Go 包名采用小写简短单词；手写文件使用 `snake_case.go`，类型与方法使用 Go 常规命名。
 - 进程、容器名使用 `admin-api`、`system-rpc` 等短横线形式；目录按 `apps/admin/api`、`services/system/rpc` 表达层级。
 - HTTP 资源使用复数名词，前缀为 `/admin-api/v1` 与 `/api/v1`；JSON 使用 camelCase。
 - Protobuf package 使用 `goseed.<domain>.v1`，字段使用 snake_case，明确完整 `go_package`。
 - SQL 表使用复数 snake_case，迁移由领域拥有；Redis key 同时包含项目、环境、领域。
-- 可提交 YAML 使用环境变量占位；`*.local.yaml`、真实 `.env`、证书、构建产物、日志不提交。
+- 可提交 YAML 使用环境变量占位；`*.local.yaml`、真实 `.env.mini`、证书、构建产物、日志不提交。
 
 每个进程从自身配置构造依赖，不从工作目录隐式寻找一个根级“万能配置”。所有脚本以仓库根目录为入口并使用明确路径，部署命令显式传入配置文件。
 

@@ -2,6 +2,10 @@
 
 开发从契约和数据归属开始，按 HTTP、RPC、业务用例、数据访问、后台页面逐层实现。当前 Makefile 已提供生成、检查、构建、迁移和认证验证入口；实际命令及后续计划在下文分别列出。
 
+## 设置项目的 Go module
+
+在仓库根目录执行 `make new MODULE=go-demo`，也支持 `MODULE=example.com/team/shop`。先安装项目指定的 Go 工具链。生成脚本从 `go.mod` 读取 module，更新内部引用、模板和两个领域的 `go_package`，再用固定工具生成契约代码。生成与依赖检查在隔离目录完成，失败时保留原始文件。命令不会创建新仓库、业务模块、数据库或 Git 提交。安装前端依赖后可运行 `make check test build` 验证整个工程。
+
 ## 以会员样板新增模块
 
 当前可运行样板为 `member`：C 端注册登录和个人资料，后台查询与启停，独立 RPC、数据库账号和跨领域授权。完整文件对照与复制步骤见[新增模块教程](new-module-guide.md)，接口示例见[会员模块](member-module.md)。

@@ -23,5 +23,5 @@ func dictionaryDetail(d *pb.DictionaryResponse) types.DictionaryDetailData {
 	return result
 }
 func settingRecord(s *pb.SettingRecord) types.SettingRecord {
-	return types.SettingRecord{Id: s.Id, Code: s.Code, Name: s.Name, Description: s.Description, Type: s.Type, Value: s.Value, Enabled: s.Enabled, Revision: s.Revision, CreatedAt: s.CreatedAt}
+	return types.SettingRecord{DictionaryCode: s.DictionaryCode, DictionaryName: s.DictionaryName, ValueLabel: s.ValueLabel, Id: s.Id, Code: s.Code, Name: s.Name, Description: s.Description, Type: s.Type, Value: s.Value, Enabled: s.Enabled, Revision: s.Revision, CreatedAt: s.CreatedAt}
 }

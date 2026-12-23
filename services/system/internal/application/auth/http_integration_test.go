@@ -54,7 +54,7 @@ func TestHTTPAuthLifecycle(t *testing.T) {
 			req.Header.Set("X-GoSeed-CSRF", "1")
 		}
 		if cookie != "" {
-			req.AddCookie(&http.Cookie{Name: "goseed_refresh", Value: cookie})
+			req.AddCookie(&http.Cookie{Name: "goseed_mini_refresh", Value: cookie})
 		}
 		if access != "" {
 			req.Header.Set("Authorization", "Bearer "+access)
@@ -89,7 +89,7 @@ func TestHTTPAuthLifecycle(t *testing.T) {
 		}
 		nextCookie := ""
 		for _, item := range resp.Cookies() {
-			if item.Name == "goseed_refresh" {
+			if item.Name == "goseed_mini_refresh" {
 				if !item.HttpOnly || item.Path != "/admin-api/v1/auth" || item.SameSite != http.SameSiteStrictMode || item.Domain != "" {
 					t.Fatal("invalid cookie policy")
 				}

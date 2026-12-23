@@ -12,11 +12,11 @@ package `goseed.system.v1`，service `System`。契约：[system.proto](system.p
 可选安装 grpcurl 后，从已运行的本地服务查询：
 
 ```bash
-grpcurl -plaintext -d '{}' 127.0.0.1:19001 goseed.system.v1.System/Ping
-grpcurl -plaintext -d '{}' 127.0.0.1:19001 goseed.system.v1.System/CheckReady
+grpcurl -plaintext -d '{}' 127.0.0.1:19101 goseed.system.v1.System/Ping
+grpcurl -plaintext -d '{}' 127.0.0.1:19101 goseed.system.v1.System/CheckReady
 ```
 
-不安装 grpcurl 也可以使用项目 `bin/probe -rpc 127.0.0.1:19001 -ready`。标准 gRPC Health 只表示进程服务状态，CheckReady 才代表下游就绪。API 将 CheckReady 的失败统一转换成 HTTP 503。
+不安装 grpcurl 也可以使用项目 `bin/probe -rpc 127.0.0.1:19101 -ready`。标准 gRPC Health 只表示进程服务状态，CheckReady 才代表下游就绪。API 将 CheckReady 的失败统一转换成 HTTP 503。
 
 ## 管理员认证用例
 

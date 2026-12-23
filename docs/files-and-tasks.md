@@ -24,7 +24,7 @@ GoSeed 使用私有文件存储和 Asynq 0.26.0 队列。admin-api 流式收发�
 
 ## 存储配置
 
-`STORAGE_DRIVER=local` 使用 `STORAGE_ROOT`，本地默认 `.data/files`；Compose 使用命名卷 `files-data`，挂载到 admin-api、system-rpc 和 system-worker 的同一路径。不同主机上的独立本地目录不能互通；多主机部署使用共享文件系统或 S3。
+`STORAGE_DRIVER=local` 使用 `STORAGE_ROOT`，本地默认 `.data/mini/files`；Compose 使用命名卷 `files-data`，挂载到 admin-api、system-rpc 和 system-worker 的同一路径。不同主机上的独立本地目录不能互通；多主机部署使用共享文件系统或 S3。
 
 `STORAGE_DRIVER=s3` 使用 S3 兼容协议，MinIO Go SDK 固定为 7.0.95。配置 `S3_ENDPOINT`（host:port，不带协议）、`S3_BUCKET`、`S3_ACCESS_KEY`、`S3_SECRET_KEY`、`S3_SECURE` 和 `S3_REGION`。预先创建私有 bucket，给进程对象读、写、删除与 bucket 检查权限；凭证仅放部署环境。三个进程必须指向同一个 bucket。
 
@@ -62,7 +62,7 @@ scheduler 每 10 秒尝试投递当前 UTC 小时的清理触发消息；同一�
 
 部署默认运行一份 scheduler，更新时先停旧实例。调度与业务均有去重保护；短暂队列故障恢复后补当前小时，长时间停机不会回放全部历史小时。任务清理以当前数据为准，无需逐小时补跑。本批提供代码声明的清理计划，未提供后台编辑任意 cron 或执行命令的能力。
 
-`QUEUE_HOST/PORT/PASSWORD/DB/NAME` 配置 Asynq，默认开发 Redis DB 1、队列 `goseed_dev_system`。其他环境使用不同名称与凭证；生产队列使用独立 Redis、持久化和 `noeviction`。`make dev` 启动六个 Go 进程和 Vite；`make compose-up` 启动包含 worker/scheduler 的完整环境。worker 与 scheduler 的健康端口默认 19201 / 19202，Compose 只发布到回环地址。停止时先退出投递循环、关闭接收与在途任务，再关闭连接；超时工作由持久化租约恢复。
+`QUEUE_HOST/PORT/PASSWORD/DB/NAME` 配置 Asynq，默认开发 Redis DB 1、队列 `goseed_mini_dev_system`。其他环境使用不同名称与凭证；生产队列使用独立 Redis、持久化和 `noeviction`。`make dev` 启动六个 Go 进程和 Vite；`make compose-up` 启动包含 worker/scheduler 的完整环境。worker 与 scheduler 的健康端口默认 19301 / 19302，Compose 只发布到回环地址。停止时先退出投递循环、关闭接收与在途任务，再关闭连接；超时工作由持久化租约恢复。
 
 新增环境先执行 `make init`，再迁移、同步权限目录。新增权限不会自动授予普通角色。迁移文件为 `00005_files_tasks.sql`，不在服务启动时自动执行。
 

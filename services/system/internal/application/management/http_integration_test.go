@@ -67,10 +67,10 @@ func TestHTTPManagement(t *testing.T) {
 			if err := cleanup.Where("code = ?", prefix+"_role").Delete(&model.Role{}).Error; err != nil {
 				return err
 			}
-			if err := cleanup.Where("code = ?", prefix+"_dict").Delete(&model.Dictionary{}).Error; err != nil {
+			if err := cleanup.Where("code IN ?", []string{prefix + "_setting", prefix + "_choice"}).Delete(&model.Setting{}).Error; err != nil {
 				return err
 			}
-			if err := cleanup.Where("code = ?", prefix+"_setting").Delete(&model.Setting{}).Error; err != nil {
+			if err := cleanup.Where("code = ?", prefix+"_dict").Delete(&model.Dictionary{}).Error; err != nil {
 				return err
 			}
 			// Only this random fixture's jobs/files, after the HTTP worker checks have completed.

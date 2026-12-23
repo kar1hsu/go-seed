@@ -34,11 +34,13 @@ func run() error {
 	if err := c.SetUp(); err != nil {
 		return err
 	}
+	defer logx.Close()
 	s, err := svc.New(c)
 	if err != nil {
 		return err
 	}
 	defer s.Close()
+	logx.Infow("service starting", logx.Field("service", c.Name))
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer cancel()
 	health := taskx.HealthServer(c.ListenOn, s.Ready)

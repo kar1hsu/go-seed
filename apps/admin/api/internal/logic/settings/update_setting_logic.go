@@ -30,7 +30,7 @@ func NewUpdateSettingLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Upd
 }
 
 func (l *UpdateSettingLogic) UpdateSetting(req *types.UpdateSettingRequest) (resp *types.ActionResponse, err error) {
-	_, err = l.svcCtx.System.UpdateSetting(l.ctx, &pb.UpdateSettingRequest{Name: req.Name, Description: req.Description, Enabled: req.Enabled, Value: req.Value, Id: req.Id, Revision: req.Revision})
+	_, err = l.svcCtx.System.UpdateSetting(l.ctx, &pb.UpdateSettingRequest{DictionaryCode: req.DictionaryCode, Name: req.Name, Description: req.Description, Enabled: req.Enabled, Value: req.Value, Id: req.Id, Revision: req.Revision})
 	if err != nil {
 		return nil, err
 	}

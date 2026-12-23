@@ -5,8 +5,14 @@ Shutdown:
 ListenOn: ${TASK_HOST}:${SYSTEM_WORKER_PORT}
 Log:
   ServiceName: system-worker
-  Mode: console
+  Mode: ${LOG_MODE}
   Encoding: json
+  Path: logs/system-worker/${HOSTNAME}
+  Rotation: size
+  MaxSize: 20
+  MaxBackups: 4
+  KeepDays: 7
+  FileTimeFormat: "20060102-150405.000"
 Queue:
   Addr: ${QUEUE_HOST}:${QUEUE_PORT}
   Password: "${QUEUE_PASSWORD}"

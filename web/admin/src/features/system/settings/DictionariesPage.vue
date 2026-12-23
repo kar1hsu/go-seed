@@ -22,6 +22,7 @@ import { useList } from '../use-list'
 import ListFilters from '../components/ListFilters.vue'
 import DictionaryItemList from './DictionaryItemList.vue'
 import { authMessage, useAuthStore } from '../../auth/store'
+import { APIError } from '../../../lib/http'
 const auth = useAuthStore()
 const { query, filters, items, total, loading, error, load, search, reset } =
   useList(settings.dictionaries)
@@ -148,7 +149,10 @@ async function save() {
     ElMessage.success('字典已保存')
     await load()
   } catch (cause) {
-    formError.value = authMessage(cause)
+    formError.value =
+      selected.value && cause instanceof APIError && cause.code === 100409
+        ? '字典已被修改，或系统配置仍在引用该字典或选项。请刷新后重试，或先调整关联配置。'
+        : authMessage(cause)
   } finally {
     saving.value = false
   }
@@ -312,7 +316,7 @@ onBeforeUnmount(() => {
     @update:model-value="drawer = false"
   >
     <p class="drawer-intro">
-      字典标识创建后不可修改；字典项按排序值从小到大排列。
+      字典标识创建后不可修改。系统配置引用的字典项可以改标签和排序，不能停用、移除或改值。
     </p>
     <div v-if="formError" class="error-notice" role="alert">
       {{ formError }}

@@ -47,7 +47,7 @@ API 操作人取自 RPC 验证后的会话，客户端身份头无效。运维�
 ```bash
 # TOKEN 为当前管理员 access token，仅用于示意，不写入脚本或日志。
 curl -H "Authorization: Bearer $TOKEN" \
-  'http://127.0.0.1:8081/admin-api/v1/system/audit-logs?page=1&pageSize=20&action=system.role.grant'
+  'http://127.0.0.1:8181/admin-api/v1/system/audit-logs?page=1&pageSize=20&action=system.role.grant'
 ```
 
 ## 验证入口

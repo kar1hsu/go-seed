@@ -2,7 +2,6 @@ package main
 
 import (
 	"flag"
-	"fmt"
 	"github.com/kar1hsu/go-seed/pkg/timezone"
 	"log"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/kar1hsu/go-seed/services/system/rpc/internal/svc"
 	"github.com/kar1hsu/go-seed/services/system/rpc/pb"
 	"github.com/zeromicro/go-zero/core/conf"
+	"github.com/zeromicro/go-zero/core/logx"
 	"github.com/zeromicro/go-zero/core/service"
 	"github.com/zeromicro/go-zero/zrpc"
 	"google.golang.org/grpc"
@@ -107,6 +107,6 @@ func main() {
 	defer s.Stop()
 	s.AddUnaryInterceptors(guard)
 
-	fmt.Printf("Starting rpc server at %s...\n", c.ListenOn)
+	logx.Infow("service starting", logx.Field("service", c.Name))
 	s.Start()
 }

@@ -37,7 +37,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "Host-only goseed_member_refresh cookie; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure over HTTPS."
+                "description": "Host-only goseed_mini_member_refresh cookie; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure over HTTPS."
               }
             }
           },
@@ -341,7 +341,7 @@
                 "schema": {
                   "type": "string"
                 },
-                "description": "Host-only goseed_member_refresh cookie; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure over HTTPS."
+                "description": "Host-only goseed_mini_member_refresh cookie; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure over HTTPS."
               }
             }
           },
@@ -1426,7 +1426,7 @@
       "MemberRefresh": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "goseed_member_refresh"
+        "name": "goseed_mini_member_refresh"
       }
     }
   }

@@ -159,12 +159,13 @@ type CreateRoleRequest struct {
 }
 
 type CreateSettingRequest struct {
-	Code        string `json:"code"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Enabled     bool   `json:"enabled"`
-	Value       string `json:"value"`
-	Type        string `json:"type"`
+	Code           string `json:"code"`
+	Name           string `json:"name"`
+	Description    string `json:"description"`
+	Enabled        bool   `json:"enabled"`
+	Value          string `json:"value"`
+	Type           string `json:"type"`
+	DictionaryCode string `json:"dictionaryCode,optional"`
 }
 
 type CurrentData struct {
@@ -494,15 +495,18 @@ type SettingListResponse struct {
 }
 
 type SettingRecord struct {
-	Id          string `json:"id"`
-	Code        string `json:"code"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Enabled     bool   `json:"enabled"`
-	Revision    string `json:"revision"`
-	CreatedAt   string `json:"createdAt"`
-	Type        string `json:"type"`
-	Value       string `json:"value"`
+	Id             string `json:"id"`
+	Code           string `json:"code"`
+	Name           string `json:"name"`
+	Description    string `json:"description"`
+	Enabled        bool   `json:"enabled"`
+	Revision       string `json:"revision"`
+	CreatedAt      string `json:"createdAt"`
+	Type           string `json:"type"`
+	Value          string `json:"value"`
+	DictionaryCode string `json:"dictionaryCode,optional"`
+	DictionaryName string `json:"dictionaryName,optional"`
+	ValueLabel     string `json:"valueLabel,optional"`
 }
 
 type SettingResponse struct {
@@ -577,10 +581,11 @@ type UpdateRoleRequest struct {
 }
 
 type UpdateSettingRequest struct {
-	Id          string `path:"id"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Enabled     bool   `json:"enabled"`
-	Value       string `json:"value"`
-	Revision    string `json:"revision"`
+	Id             string `path:"id"`
+	Name           string `json:"name"`
+	Description    string `json:"description"`
+	Enabled        bool   `json:"enabled"`
+	Value          string `json:"value"`
+	Revision       string `json:"revision"`
+	DictionaryCode string `json:"dictionaryCode,optional"`
 }

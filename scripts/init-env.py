@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import tempfile
 
+from env import ENV_FILE, prepare_logs
+
 ROOT = Path(__file__).resolve().parents[1]
 
 def entries(text):
@@ -19,10 +21,10 @@ def entries(text):
             continue
         key, sep, value = line.partition('=')
         if not sep:
-            raise ValueError('Invalid .env entry')
+            raise ValueError(f'Invalid {ENV_FILE} entry')
         parts = shlex.split(value, comments=True)
         if len(parts) > 1:
-            raise ValueError(f'Quote spaces in .env value: {key}')
+            raise ValueError(f'Quote spaces in {ENV_FILE} value: {key}')
         result[key] = parts[0] if parts else ''
     return result
 
@@ -36,7 +38,7 @@ def key_command():
             'golang:1.25.11-bookworm', 'go', 'run', '/keygen.go']
 
 def initialize(root=ROOT):
-    path = root / '.env'
+    path = root / ENV_FILE
     template = (root / '.env.example').read_text()
     text = path.read_text() if path.exists() else template
     lines, existing = text.splitlines(), entries(text)
@@ -45,15 +47,16 @@ def initialize(root=ROOT):
         **{key: secrets.token_urlsafe(32) for key in ('MYSQL_PASSWORD', 'MYSQL_ROOT_PASSWORD', 'MEMBER_MYSQL_PASSWORD')},
         **{key: secrets.token_urlsafe(48) for key in ('MEMBER_ADMIN_RPC_SECRET', 'MEMBER_APP_RPC_SECRET', 'MEMBER_SYSTEM_RPC_SECRET', 'ADMIN_RPC_SECRET')},
         'ADMIN_BOOTSTRAP_PASSWORD': secrets.token_urlsafe(24),
+        'LOG_GID': str(os.getgid() or 65532),
         'GRAFANA_ADMIN_PASSWORD': secrets.token_urlsafe(24),
         'ADMIN_COOKIE_SECURE': 'false',
-        'MEMBER_ALLOWED_ORIGINS': ','.join(f'http://{host}:{existing.get(key, default)}' for host in ('127.0.0.1', 'localhost') for key, default in [('GATEWAY_PORT','8088'),('APP_API_PORT','8080')]),
-        'ADMIN_ALLOWED_ORIGINS': ','.join(f'http://{host}:{existing.get(key, default)}' for host in ('127.0.0.1', 'localhost') for key, default in [('WEB_PORT','5173'),('GATEWAY_PORT','8088'),('ADMIN_API_PORT','8081')]),
+        'MEMBER_ALLOWED_ORIGINS': ','.join(f'http://{host}:{existing.get(key) or defaults[key]}' for host in ('127.0.0.1', 'localhost') for key in ('GATEWAY_PORT','APP_API_PORT')),
+        'ADMIN_ALLOWED_ORIGINS': ','.join(f'http://{host}:{existing.get(key) or defaults[key]}' for host in ('127.0.0.1', 'localhost') for key in ('WEB_PORT','GATEWAY_PORT','ADMIN_API_PORT')),
     }
     fields = {'PublicKey': 'TOKEN_PUBLIC_KEY', 'PrivateKey': 'TOKEN_PRIVATE_KEY', 'RefreshKey': 'REFRESH_KEY'}
     domains = ('ADMIN', 'MEMBER')
     supplied = [{field: existing.get(f'{domain}_{suffix}', '') for field, suffix in fields.items()} for domain in domains]
-    # Keys stay off argv and logs. A validation failure leaves .env untouched.
+    # Keys stay off argv and logs. A validation failure leaves local settings untouched.
     result = subprocess.run(key_command(), input=json.dumps(supplied), text=True, capture_output=True)
     if result.returncode:
         raise SystemExit('Identity key initialization failed: ' + result.stderr.strip())
@@ -66,6 +69,7 @@ def initialize(root=ROOT):
             continue
         lines = [line for line in lines if not line.strip().startswith(key + '=')]
         lines.append(f'{key}={value}')
+    prepare_logs(root, int(existing.get('LOG_GID') or settings['LOG_GID']))
     descriptor, temporary = tempfile.mkstemp(prefix='.env.', dir=root)
     try:
         with os.fdopen(descriptor, 'w') as output:
@@ -78,4 +82,4 @@ def initialize(root=ROOT):
 
 if __name__ == '__main__':
     initialize()
-    print('Local .env is ready; existing settings preserved. Initial password: ADMIN_BOOTSTRAP_PASSWORD in .env.')
+    print(f'Local {ENV_FILE} is ready. See ADMIN_BOOTSTRAP_PASSWORD for the initial admin password.')

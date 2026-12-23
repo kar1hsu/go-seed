@@ -19,7 +19,7 @@ cmd/member/                      显式迁移命令
 
 从仓库根运行 `make init infra-up migrate bootstrap`、`make dev`。`infra-up` 只在 GoSeed 开发 MySQL 中准备 `goseed_member` 数据库与独立账号；生产数据库及权限由部署人员显式配置。启动服务不会自动建表。完整容器启动见[根 README](../../README.md)。
 
-`member-rpc` 本地监听 `127.0.0.1:19002`，Compose 内部监听 `9002`，不映射到宿主机。依赖自己的 MySQL、Redis 和 system-rpc。没有异步业务，因此不创建空的 worker/scheduler。
+`member-rpc` 本地监听 `127.0.0.1:19102`，Compose 内部监听 `9002`，不映射到宿主机。依赖自己的 MySQL、Redis 和 system-rpc。没有异步业务，因此不创建空的 worker/scheduler。
 
 ## 接口与配置
 

@@ -12,7 +12,7 @@ make bootstrap
 make dev
 ```
 
-`make init` 保留已有 `.env` 值，为空缺的管理员 Ed25519 密钥对、独立 `ADMIN_REFRESH_KEY`、`ADMIN_RPC_SECRET` 和 `ADMIN_BOOTSTRAP_PASSWORD` 生成随机值；已有密钥会校验配对关系，不自动轮换；文件权限为 0600。初始账号为 `admin`，密码在本地 `.env` 中查看。bootstrap 只创建缺失账号，不覆盖密码、显示名或启用状态；首次初始化还会授予超级管理员角色，之后不恢复被移除的角色关联。
+`make init` 保留已有 `.env.mini` 值，为空缺的管理员 Ed25519 密钥对、独立 `ADMIN_REFRESH_KEY`、`ADMIN_RPC_SECRET` 和 `ADMIN_BOOTSTRAP_PASSWORD` 生成随机值；已有密钥会校验配对关系，不自动轮换；文件权限为 0600。初始账号为 `admin`，密码在本地 `.env.mini` 中查看。bootstrap 只创建缺失账号，不覆盖密码、显示名或启用状态；首次初始化还会授予超级管理员角色，之后不恢复被移除的角色关联。
 
 只使用容器时：
 
@@ -52,13 +52,13 @@ API 契约为 [auth.api](../apps/admin/api/desc/auth/auth.api)，RPC 契约为 [
 
 HTTP 成功响应保持 `{code,message,data,traceId}`。登录与刷新返回 accessToken、expiresAt 和 admin，refresh token 仅通过 `Set-Cookie` 发给浏览器。
 
-Cookie 为 `goseed_refresh`，HttpOnly、SameSite=Strict、host-only、Path=`/admin-api/v1/auth`。所有认证 POST 要求 `X-GoSeed-CSRF: 1`；有 Origin 时须匹配 `ADMIN_ALLOWED_ORIGINS`，跨站请求被拒绝。GET `/me` 和 POST `/password` 使用 Bearer token，不信任客户端的用户 ID 或角色头。
+Cookie 为 `goseed_mini_refresh`，HttpOnly、SameSite=Strict、host-only、Path=`/admin-api/v1/auth`。所有认证 POST 要求 `X-GoSeed-CSRF: 1`；有 Origin 时须匹配 `ADMIN_ALLOWED_ORIGINS`，跨站请求被拒绝。GET `/me` 和 POST `/password` 使用 Bearer token，不信任客户端的用户 ID 或角色头。
 
 API 和 RPC 都验证管理员 token 的签名、EdDSA（Ed25519）算法、issuer、audience、有效期和主体类型。RPC 对认证方法额外校验 `admin-api` 服务凭证和方法白名单；未知方法默认拒绝。公开 Ping/CheckReady 只提供非敏感健康信息。
 
 登录使用 Redis 分层限流：每个可信客户端 IP 每分钟 60 次、每个 IP + 账号每分钟 10 次。改密按已认证账号每分钟 5 次；认证服务最多并发执行 4 个密码操作，满载直接返回 429。Redis 不可用时失败关闭。默认只信任 HTTP 连接的源地址；仅当直连代理命中 `TRUSTED_PROXY_CIDRS` 时从右向左解析 X-Forwarded-For，不能用客户端自填的 IP 或账号锁死另一来源的配额。Compose 只信任独立 ingress 网络上的 gateway 地址；直接访问 API 不信任转发头。
 
-`GOSEED_MODE=pro` 时要求 Secure Cookie、HTTPS Origin 和经过 CA/主机名验证的 RPC TLS；参考[生产配置](production.md)。密钥由部署系统注入，不复用开发 `.env`。
+`GOSEED_MODE=pro` 时要求 Secure Cookie、HTTPS Origin 和经过 CA/主机名验证的 RPC TLS；参考[生产配置](production.md)。密钥由部署系统注入，不复用开发 `.env.mini`。
 
 API 关闭包含正文的默认请求日志，RPC 关闭认证方法的正文记录，API 的 RPC 客户端关闭可能输出完整请求和响应的 Duration 日志。监控指标和 Trace 仍可用。
 
@@ -76,7 +76,7 @@ make test-auth   # MySQL 上的认证用例，包含 race 与两个服务实例�
 make auth-smoke  # 运行中的 admin-api HTTP 登录/刷新/退出/改密链路
 ```
 
-测试创建随机账号并在结束后删除自身记录，不修改初始管理员。`AUTH_SMOKE_URL` 可以指向同源 gateway，例如 `http://127.0.0.1:8088`。迁移重复执行、bootstrap 不覆盖、旧刷新令牌重用、会话撤销和非管理员 token 拒绝均有检查。
+测试创建随机账号并在结束后删除自身记录，不修改初始管理员。`AUTH_SMOKE_URL` 可以指向同源 gateway，例如 `http://127.0.0.1:8188`。迁移重复执行、bootstrap 不覆盖、旧刷新令牌重用、会话撤销和非管理员 token 拒绝均有检查。
 
 登录频率限制覆盖客户端 IP 和 IP + 账号维度。过期会话及刷新历史目前保留以支持重用检测，尚未实现其定时清理；当前 Asynq 清理任务处理文件、临时上传目录及按配置过期的审计记录。
 
@@ -89,7 +89,7 @@ make auth-smoke  # 运行中的 admin-api HTTP 登录/刷新/退出/改密链路
 | `make test-auth` | MySQL 集成与 race 通过，覆盖两个独立服务实例、并发刷新、重用撤销、改密、禁用和过期 |
 | `make smoke` | 两个真实 API → RPC → MySQL/Redis 链路通过 |
 | `make compose-migrate compose-bootstrap` | 容器内迁移可重复执行，已有管理员保持不变 |
-| `AUTH_SMOKE_URL=http://127.0.0.1:8088 make auth-smoke` | HTTP 登录、Cookie、当前用户、刷新、退出、改密、来源和主体类型校验通过 |
+| `AUTH_SMOKE_URL=http://127.0.0.1:8188 make auth-smoke` | HTTP 登录、Cookie、当前用户、刷新、退出、改密、来源和主体类型校验通过 |
 | 浏览器 | 错误密码提示、登录、页面刷新恢复、账户安全页面、双标签页同时刷新及退出同步通过 |
 
 HTTP 集成测试使用临时账号验证改密，浏览器检查未修改初始管理员密码。日志抽查未发现认证密钥、初始密码及测试密码样本。
