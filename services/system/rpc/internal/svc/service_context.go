@@ -56,7 +56,17 @@ func NewServiceContext(c config.Config) (*ServiceContext, error) {
 		_ = pool.Close()
 		return nil, err
 	}
-	healthSvc := health.New(pool.PingContext, func(ctx context.Context) error {
+	healthSvc := health.New(func(ctx context.Context) error {
+		// A new MySQL volume accepts pings before the first administrator is usable.
+		var initialized bool
+		if err := pool.QueryRowContext(ctx, "SELECT bootstrapped FROM policy_states WHERE id = 1").Scan(&initialized); err != nil {
+			return err
+		}
+		if !initialized {
+			return errors.New("administrator bootstrap pending")
+		}
+		return nil
+	}, func(ctx context.Context) error {
 		if err := objects.Check(ctx); err != nil {
 			return err
 		}
@@ -65,7 +75,7 @@ func NewServiceContext(c config.Config) (*ServiceContext, error) {
 		}
 		return nil
 	})
-	limiter := authlimit.New(cache, "goseed:"+c.Mode+":system:auth:", 60, 10)
+	limiter := authlimit.New(cache, c.Tokens.Issuer+":"+c.Mode+":auth:", 60, 10)
 	authSvc, err := auth.New(repository.NewAuth(db), tokens, c.RefreshTTL, limiter.Allow)
 	if err != nil {
 		_ = pool.Close()

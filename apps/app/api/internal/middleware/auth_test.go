@@ -30,7 +30,7 @@ func TestOriginGuard(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			req := httptest.NewRequest("POST", "/api/v1/auth/refresh", nil)
 			req.Header.Set("Origin", tt.origin)
-			req.Header.Set("X-GoSeed-CSRF", tt.csrf)
+			req.Header.Set("X-CSRF", tt.csrf)
 			req.Header.Set("Sec-Fetch-Site", tt.site)
 			recorder := httptest.NewRecorder()
 			handler(recorder, req)

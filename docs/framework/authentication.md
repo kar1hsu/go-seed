@@ -4,7 +4,7 @@
 
 按[快速启动](../../README.md#快速启动)或[本地开发](../../README.md#本地开发)完成迁移与首次初始化。`make init` 为 `.env` 补齐缺失的密钥和初始密码，保留已有配置。已有数据先看[升级与备份](deployment.md#已有环境升级)。
 
-自定义管理员或禁用账号可用以下运维命令。
+仅在 `ENV_MODE=dev` 首次初始化 `admin` 时允许本地默认密码 `admin`。自定义管理员前，将 `ADMIN_BOOTSTRAP_PASSWORD` 设置为 12–72 字节的独立密码。
 
 ```bash
 python3 scripts/system.py -username operator -name 运维管理员 bootstrap
@@ -16,10 +16,10 @@ python3 scripts/system.py -username operator disable
 
 ## 数据与会话
 
-- `administrators` 保存规范化小写账号、bcrypt 密码摘要、启用状态和 token version。用户名为 3–32 位小写字母、数字、点、下划线或连字符，以字母开头。初始密码和新密码为 12–72 字节。
-- `admin_sessions` 保存管理员会话，默认绝对有效期 7 天。access token 默认有效期 15 分钟。
+- `administrators` 保存规范化小写账号、bcrypt 密码摘要、启用状态和 token version。用户名为 3–32 位小写字母、数字、点、下划线或连字符，以字母开头。新建管理员与改密均要求 12–72 字节。
+- `admin_sessions` 保存管理员会话，默认绝对有效期 7 天。access token 默认有效期 15 分钟，issuer 为 `${APP_NAMESPACE}-admin`，audience 为 `${APP_NAMESPACE}-admin-api`。
 - `admin_refresh_tokens` 仅保存 refresh token 的 SHA-256 摘要、所属会话、使用时间，以及重试标识和后继令牌的摘要。原始值不入库。
-- 刷新在数据库事务中串行轮换。刷新可携带 `X-GoSeed-Refresh-Key`（32 字节随机数的无 padding base64url，43 字符）：相同标识在 60 秒内重试，且后继 token 尚未消费时，返回同一后继 refresh token。其他已消费 token 重用仍提交会话撤销并返回 401。伪造的随机值不会撤销其他有效会话。
+- 刷新在数据库事务中串行轮换。刷新可携带 `X-Refresh-Key`（32 字节随机数的无 padding base64url，43 字符）：相同标识在 60 秒内重试，且后继 token 尚未消费时，返回同一后继 refresh token。其他已消费 token 重用仍提交会话撤销并返回 401。伪造的随机值不会撤销其他有效会话。
 - 退出撤销当前会话。改密和禁用撤销全部会话。新授权检查读取主库，检查账号、版本、session 到期及撤销状态，不缓存允许结果。过期会话和刷新历史保留用于重用检测，文件清理任务不会删除这些记录。
 - 两个 RPC 实例共享数据库即可保持上述语义，不依赖进程内锁或 Redis 通知。已经通过校验的在途请求不追溯取消。
 
@@ -29,13 +29,13 @@ API 契约为 [auth.api](../../apps/admin/api/desc/auth/auth.api)，RPC 契约�
 
 HTTP 成功响应保持 `{code,message,data,traceId}`。登录与刷新返回 accessToken、expiresAt 和 admin，refresh token 仅通过 `Set-Cookie` 发给浏览器。
 
-Cookie 为 `goseed_refresh`，HttpOnly、SameSite=Strict、host-only、Path=`/admin-api/v1/auth`。所有认证 POST 要求 `X-GoSeed-CSRF: 1`。有 Origin 时须匹配 `ADMIN_ALLOWED_ORIGINS`，跨站请求被拒绝。GET `/me` 和 POST `/password` 使用 Bearer token，不信任客户端的用户 ID 或角色头。
+Cookie 为 `admin_refresh`，HttpOnly、SameSite=Strict、host-only、Path=`/admin-api/v1/auth`。所有认证 POST 要求 `X-CSRF: 1`。有 Origin 时须匹配 `ADMIN_ALLOWED_ORIGINS`，跨站请求被拒绝。GET `/me` 和 POST `/password` 使用 Bearer token，不信任客户端的用户 ID 或角色头。
 
 API 和 RPC 都验证管理员 token 的签名、EdDSA（Ed25519）算法、issuer、audience、有效期和主体类型。RPC 对认证方法额外校验 `admin-api` 服务凭证和方法白名单。未知方法默认拒绝。公开 Ping/CheckReady 只提供非敏感健康信息。
 
 登录使用 Redis 分层限流：每个可信客户端 IP 每分钟 60 次、每个 IP + 账号每分钟 10 次。改密按已认证账号每分钟 5 次。认证服务最多并发执行 4 个密码操作，满载直接返回 429。Redis 不可用时失败关闭。默认只信任 HTTP 连接的源地址。仅当直连代理命中 `TRUSTED_PROXY_CIDRS` 时从右向左解析 X-Forwarded-For，不能用客户端自填的 IP 或账号锁死另一来源的配额。Compose 只信任独立 ingress 网络上的 gateway 地址。直接访问 API 不信任转发头。
 
-`GOSEED_MODE=pro` 时要求 Secure Cookie、HTTPS Origin 和经过 CA/主机名验证的 RPC TLS。参考[生产配置](production.md)。密钥由部署系统注入，不复用开发 `.env`。
+`ENV_MODE=pro` 时要求 Secure Cookie、HTTPS Origin 和经过 CA/主机名验证的 RPC TLS。参考[生产配置](production.md)。密钥由部署系统注入，不复用开发 `.env`。
 
 `system-rpc` 使用 `ADMIN_TOKEN_PRIVATE_KEY` 签发，`admin-api` 仅持验签公钥。刷新恢复使用独立的 `ADMIN_REFRESH_KEY`。各进程的密钥分配及轮换见[生产配置](production.md#身份密钥)。
 

@@ -30,19 +30,15 @@ import (
 )
 
 type Service struct {
-	store         *repository.FilesTasks
-	rbac          *repository.RBAC
-	auth          *authorization.Authorizer
-	objects       storage.Store
-	retentionDays int
+	store   *repository.FilesTasks
+	rbac    *repository.RBAC
+	auth    *authorization.Authorizer
+	objects storage.Store
 }
 
 func New(store *repository.FilesTasks, rbac *repository.RBAC, auth *authorization.Authorizer, objects storage.Store) *Service {
 	return &Service{store: store, rbac: rbac, auth: auth, objects: objects}
 }
-
-// SetAuditRetention is applied once during explicit process assembly; 0 retains all logs.
-func (s *Service) SetAuditRetention(days int) { s.retentionDays = days }
 
 // Dispatch publishes only a reserved snapshot. The terminal state and outbox
 // deletion are committed together, independently of broker acknowledgements.

@@ -31,6 +31,9 @@ func dictionaryResponse(d *management.DictionaryDetail) *pb.DictionaryResponse {
 }
 func settingRecord(s model.Setting) *pb.SettingRecord {
 	record := &pb.SettingRecord{DictionaryName: s.DictionaryName, ValueLabel: s.ValueLabel, Id: strconv.FormatUint(s.ID, 10), Code: s.Code, Name: s.Name, Description: s.Description, Type: s.Type, Value: s.Value, Enabled: s.Enabled, Revision: management.Revision(s.UpdatedAt), CreatedAt: management.Revision(s.CreatedAt)}
+	if rule, ok := model.RuntimeRule(s.Code); ok {
+		record.Rule = &pb.SettingRule{Min: int32(rule.Min), Max: int32(rule.Max), Permission: rule.Permission}
+	}
 	if s.DictionaryCode != nil {
 		record.DictionaryCode = *s.DictionaryCode
 	}

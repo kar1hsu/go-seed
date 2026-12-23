@@ -32,7 +32,7 @@ func New(c config.Config) (*ServiceContext, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &ServiceContext{db: pool, cache: cache, Runner: schedule.New(repository.NewSchedules(db), cache, c.Mode, c.MySQL.Database, time.Local)}, nil
+	return &ServiceContext{db: pool, cache: cache, Runner: schedule.New(repository.NewSchedules(db), cache, c.Namespace, c.Mode, c.MySQL.Database, time.Local)}, nil
 }
 func (s *ServiceContext) Ready(ctx context.Context) error {
 	if !s.cache.PingCtx(ctx) {

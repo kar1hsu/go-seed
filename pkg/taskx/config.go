@@ -21,7 +21,7 @@ type Config struct {
 
 func (c Config) Validate() error {
 	host, port, err := net.SplitHostPort(c.Addr)
-	if err != nil || host == "" || port == "" || c.User == "" || c.Password == "" || c.Vhost == "" || !regexp.MustCompile(`^goseed_[a-z0-9_]{1,100}_system$`).MatchString(c.Name) {
+	if err != nil || host == "" || port == "" || c.User == "" || c.Password == "" || c.Vhost == "" || !regexp.MustCompile(`^[a-z][a-z0-9_-]{0,106}_system$`).MatchString(c.Name) {
 		return errors.New("invalid RabbitMQ configuration")
 	}
 	return nil

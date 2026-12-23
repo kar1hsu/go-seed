@@ -21,8 +21,8 @@ type Runner struct {
 	location *time.Location
 }
 
-func New(store *repository.Schedules, cache *redis.Redis, mode, database string, location *time.Location) *Runner {
-	return &Runner{store: store, cache: cache, prefix: "goseed:" + mode + ":system:schedule:" + database + ":", location: location}
+func New(store *repository.Schedules, cache *redis.Redis, namespace, mode, database string, location *time.Location) *Runner {
+	return &Runner{store: store, cache: cache, prefix: namespace + ":" + mode + ":system:schedule:" + database + ":", location: location}
 }
 
 func (r *Runner) Scan(ctx context.Context) error {

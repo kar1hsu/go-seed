@@ -59,12 +59,31 @@ func verifySettingsHTTP(t *testing.T, call func(string, string, string, any, boo
 	call("DELETE", path+"?revision="+url.QueryEscape(current["revision"].(string)), root, nil, true, 200)
 	call("GET", path, root, nil, false, 404)
 	call("GET", "/system/settings", reader, nil, false, 403)
+	for _, key := range []string{model.MemberRegisterRate, model.MemberLoginRate, model.AuditRetention} {
+		rule, _ := model.RuntimeRule(key)
+		rows := call("GET", "/system/settings?keyword="+url.QueryEscape(key), root, nil, false, 200)["items"].([]any)
+		found := false
+		for _, row := range rows {
+			item := row.(map[string]any)
+			if item["code"] != key {
+				continue
+			}
+			found = true
+			meta, ok := item["rule"].(map[string]any)
+			if !ok || meta["min"] != float64(rule.Min) || meta["max"] != float64(rule.Max) || meta["permission"] != rule.Permission {
+				t.Fatalf("missing or incorrect HTTP rule for %s", key)
+			}
+		}
+		if !found {
+			t.Fatalf("built-in setting missing from HTTP list: %s", key)
+		}
+	}
 	body := map[string]any{"code": prefix + "_setting", "name": "HTTP配置", "description": "Smoke fixture", "enabled": true, "type": "json", "value": `{"count":9007199254740993}`}
 	call("POST", "/system/settings", reader, body, true, 403)
 	setting := call("POST", "/system/settings", root, body, true, 201)
 	path = "/system/settings/" + setting["id"].(string)
-	if setting["value"] != body["value"] {
-		t.Fatal("JSON number precision lost")
+	if setting["value"] != body["value"] || setting["rule"] != nil {
+		t.Fatal("unexpected JSON value or built-in rule on an ordinary setting")
 	}
 	update = map[string]any{"name": "HTTP配置", "description": "Smoke fixture", "enabled": false, "revision": setting["revision"], "value": "invalid"}
 	call("PUT", path, root, update, true, 400)

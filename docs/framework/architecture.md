@@ -6,15 +6,16 @@
 
 ```mermaid
 flowchart TB
-  Admin[Vue 管理端] -->|/admin-api/| Edge[Nginx]
-  App[C 端调用方] -->|/api/| Edge
-  Edge --> AdminAPI[admin-api]
-  Edge --> AppAPI[app-api]
+  Admin[浏览器] --> Edge[gateway]
+  App[C 端调用方] --> Edge
+  Edge -->|页面与静态资源| Web[admin-web]
+  Edge -->|/admin-api/| AdminAPI[admin-api]
+  Edge -->|/api/| AppAPI[app-api]
   AdminAPI --> System[system-rpc]
   AdminAPI --> Member[member-rpc]
   AppAPI --> Member
   AppAPI -->|Ping 和就绪检查| System
-  Member -->|管理员 CheckAccess 与就绪检查| System
+  Member -->|授权、会员限额与就绪检查| System
   Member --> MemberDB[(member 数据库)]
   Member --> Cache[(Redis)]
   System --> Cache
@@ -29,16 +30,20 @@ flowchart TB
   Queue -->|业务消息| Worker
 ```
 
-Compose 在根路径 `/` 提供管理端静态资源。两套 API 都能探测 system 与 member 就绪状态。`/healthz` 表示进程存活，`/readyz` 检查依赖。`GET /admin-api/v1/system/ping` 与 `GET /api/v1/system/ping` 测试 RPC 连通性，不能据此判断数据库是否迁移完毕。
+[网关](../../deploy/nginx/default.conf)统一接收同源请求。后台默认挂载在 `/admin/`，可通过 `ADMIN_WEB_PATH` 调整。页面和静态资源由独立内网的 [admin-web](../../deploy/nginx/admin-web.conf) 提供，更新 Vue 可[独立发布](deployment.md#仅发布后台页面)。两套 API 使用服务地址连接 RPC。默认 Compose 通过 Docker DNS 查找容器，无需 etcd。
+
+API 的 `/healthz` 检查进程，`/readyz` 检查下游依赖，停机时提前返回 503。system 检查管理员初始化状态，member 检查会员表和会员限额读取。Ping 验证 RPC 连通性，完整迁移版本由启动流程另行核对。
 
 ## 服务边界
 
 | 进程 | 职责 | 依赖 |
 | --- | --- | --- |
+| gateway | 分流同源请求、设置响应头、记录访问日志 | admin-web、admin-api、app-api |
+| admin-web | 提供 Vue 页面、静态资源及前端路由回退 | 只读挂载的前端版本目录 |
 | [admin-api](../../apps/admin/api/README.md) | 管理员入口、会话 Cookie、后台接口、授权后的文件流 | system 与 member RPC、文件存储 |
 | [app-api](../../apps/app/api/README.md) | 会员注册登录、个人资料、会话与基础探测 | member RPC、system 探测 |
 | [system-rpc](../../services/system/README.md#rpc-调用范围) | 管理员、策略、菜单、审计、字典、配置、文件和任务 | system 数据库、Redis、存储 |
-| [member-rpc](../../services/member/README.md#rpc-调用范围) | 会员身份、会话、后台管理与本域变更事件 | member 数据库、Redis、system 授权 RPC |
+| [member-rpc](../../services/member/README.md#rpc-调用范围) | 会员身份、会话、后台管理与本域变更事件 | member 数据库、Redis、system 授权与限额 RPC |
 | [system-worker](../../services/system/README.md#任务进程) | 扫描 outbox、消费任务、导出、删除和清理 | system 数据库、RabbitMQ、存储 |
 | [system-scheduler](../../services/system/README.md#任务进程) | 按五段 Cron 登记到期计划 | system 数据库、Redis 锁 |
 
@@ -70,7 +75,7 @@ HTTP handler → API logic → RPC client
 - [管理员认证](authentication.md)由 system 签发令牌，[会员认证](member-module.md#身份与会话)由 member 签发。API 验签后使用服务凭证调用 RPC，同时传递原始令牌。RPC 在主库核对账号、会话和版本，按用例做最终授权。
 - system 按当前策略版本使用 [Casbin 快照](authorization.md#一致性与撤销)。member 的后台用例调用 system 的 `CheckAccess`，再检查本域数据。隐藏菜单只改变导航。
 - 每个领域使用独立的 MySQL 数据库、账号和 goose 迁移。跨域仅传业务 ID，不建立跨库外键或执行跨域 Join。API/RPC 通过公开契约组合数据，GORM 事务只覆盖本领域写入。
-- [字典和配置](system-settings.md)存放普通业务参数。进程从环境读取凭据、端口、时区和日志选项。Redis 用于限流和调度锁。数据库唯一键与事务保证最终的任务去重。
+- [字典和配置](system-settings.md)存放普通业务参数、会员限额和操作日志保留天数。进程从环境读取凭据、端口、时区和日志选项。Redis 用于限流和调度锁。数据库唯一键与事务保证最终的任务去重。
 
 ## 异步任务与审计
 

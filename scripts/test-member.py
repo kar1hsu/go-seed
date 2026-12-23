@@ -10,4 +10,7 @@ args = ['go','test','-race','-count=1','-tags=integration']
 if '--http' in sys.argv:
     env['MEMBER_SMOKE'] = '1'
     args += ['-run','^TestHTTPMember$']
-subprocess.run(args + ['./services/member/internal/application/account'], cwd=root, env=env, check=True)
+packages = ['./services/member/internal/application/account']
+if '--http' not in sys.argv:
+    packages.append('./pkg/authlimit')
+subprocess.run(args + packages, cwd=root, env=env, check=True)

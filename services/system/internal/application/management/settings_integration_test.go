@@ -86,6 +86,7 @@ func TestSettingsCRUDPermissionsAndAudit(t *testing.T) {
 	code(t, f.b.UpdateSetting(ctx, f.root, setting.ID, SettingInput{Name: "数量", Value: "wrong"}, Revision(setting.UpdatedAt)), codes.InvalidArgument)
 	code(t, f.b.DeleteSetting(ctx, f.root, setting.ID, Revision(setting.UpdatedAt)), codes.FailedPrecondition)
 	require(t, f.b.UpdateSetting(ctx, f.root, setting.ID, SettingInput{Name: "每页数量", Value: "50", Enabled: false}, Revision(setting.UpdatedAt)))
+	query.Keyword = setting.Code
 	list, total, err := f.a.ListSettings(ctx, f.root, query)
 	require(t, err)
 	if len(list) != 1 || total != 1 || list[0].Value != "50" || list[0].Type != "integer" {
@@ -198,7 +199,7 @@ func TestSettingsConcurrentRevisionAndAuditRollback(t *testing.T) {
 	if unchanged.Record.Name != current.Record.Name || len(unchanged.Items) != 2 || Revision(unchanged.Record.UpdatedAt) != Revision(current.Record.UpdatedAt) {
 		t.Fatal("dictionary audit failure did not roll back")
 	}
-	list, total, err := f.a.ListSettings(ctx, f.root, Query{Page: 1, PageSize: 20, Enabled: "all"})
+	list, total, err := f.a.ListSettings(ctx, f.root, Query{Page: 1, PageSize: 20, Enabled: "all", Keyword: "site.title"})
 	require(t, err)
 	if total != 1 || list[0].Value != "GoSeed" || list[0].Name != "站点" {
 		t.Fatal("setting audit failure did not roll back")

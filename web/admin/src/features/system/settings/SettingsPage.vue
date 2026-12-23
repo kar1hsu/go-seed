@@ -20,7 +20,7 @@ import {
 } from 'element-plus'
 import { Plus, RefreshRight } from '@element-plus/icons-vue'
 import { settings, type Setting } from './api'
-import { resourceRules, validateSettingValue } from './form'
+import { resourceRules, validateSettingValue, shortensRetention } from './form'
 import { formatSettingJson } from './format-json'
 import DictionarySettingFields from './DictionarySettingFields.vue'
 import { useList } from '../use-list'
@@ -45,13 +45,20 @@ const formRef = ref<FormInstance>()
 const saving = ref(false),
   formError = ref('')
 const canReadDictionary = computed(() => auth.has('system.dictionary.read'))
-const editable = computed(
-  () =>
-    auth.has(
-      selected.value ? 'system.setting.update' : 'system.setting.create',
-    ) &&
-    (form.type !== 'dictionary' || canReadDictionary.value),
+function canEdit(row: Setting) {
+  return (
+    auth.has('system.setting.update') &&
+    auth.has(row.rule?.permission) &&
+    (row.type !== 'dictionary' || canReadDictionary.value)
+  )
+}
+const editable = computed(() =>
+  selected.value
+    ? canEdit(selected.value)
+    : auth.has('system.setting.create') &&
+      (form.type !== 'dictionary' || canReadDictionary.value),
 )
+const rule = computed(() => selected.value?.rule)
 const dictionaryReady = ref(false)
 const types = [
   { value: 'text', label: '文本' },
@@ -98,7 +105,7 @@ async function save() {
     formError.value = '请选择启用的字典和字典项'
     return
   }
-  formError.value = validateSettingValue(form.type, form.value)
+  formError.value = validateSettingValue(form.type, form.value, rule.value)
   if (formError.value) return
   saving.value = true
   try {
@@ -110,6 +117,21 @@ async function save() {
       ...(form.type === 'dictionary'
         ? { dictionaryCode: form.dictionaryCode }
         : {}),
+    }
+    if (selected.value && shortensRetention(selected.value, body.value)) {
+      try {
+        await ElMessageBox.confirm(
+          `下次清理任务将删除超过 ${body.value} 天的操作日志，删除后无法恢复。确定缩短保留期吗？`,
+          '缩短操作日志保留期',
+          {
+            type: 'warning',
+            confirmButtonText: '确认保存',
+            cancelButtonText: '取消',
+          },
+        )
+      } catch {
+        return
+      }
     }
     if (selected.value)
       await settings.updateSetting(selected.value.id, {
@@ -162,7 +184,7 @@ watch(
   <div class="page-heading">
     <div>
       <h1>系统配置</h1>
-      <p>维护普通业务参数。密码、令牌及连接密钥请使用部署环境配置。</p>
+      <p>管理内置配置和业务参数。密码、令牌及连接密钥请使用部署环境配置。</p>
     </div>
   </div>
   <ListFilters
@@ -202,8 +224,13 @@ watch(
         <ElTableColumn label="配置" min-width="220"
           ><template #default="{ row }"
             ><div class="role-cell">
-              <strong>{{ row.name }}</strong
-              ><small>{{ row.code }}</small>
+              <strong
+                >{{ row.name }}
+                <ElTag v-if="row.rule" type="info" effect="plain" size="small"
+                  >内置</ElTag
+                ></strong
+              >
+              <small>{{ row.code }}</small>
             </div></template
           ></ElTableColumn
         >
@@ -232,6 +259,10 @@ watch(
                 ></small
               >
             </div>
+            <span v-else-if="row.rule && row.code === 'audit.retention_days'">{{
+              row.value === '0' ? '永久保留' : `${row.value} 天`
+            }}</span>
+            <span v-else-if="row.rule">{{ row.value }} 次 / 分钟 / IP</span>
             <span v-else>{{ row.value }}</span>
           </template>
         </ElTableColumn>
@@ -250,13 +281,10 @@ watch(
         <ElTableColumn label="操作" width="140" fixed="right"
           ><template #default="{ row }"
             ><ElButton link type="primary" @click="open(row as Setting)">{{
-              auth.has('system.setting.update') &&
-              (row.type !== 'dictionary' || canReadDictionary)
-                ? '编辑'
-                : '查看'
+              canEdit(row as Setting) ? '编辑' : '查看'
             }}</ElButton
             ><ElButton
-              v-if="auth.has('system.setting.delete')"
+              v-if="!row.rule && auth.has('system.setting.delete')"
               link
               type="danger"
               :disabled="row.enabled"
@@ -298,7 +326,15 @@ watch(
   </ElDialog>
   <ElDrawer
     :model-value="drawer"
-    :title="selected ? (editable ? '编辑配置' : '查看配置') : '新增配置'"
+    :title="
+      rule
+        ? form.name
+        : selected
+          ? editable
+            ? '编辑配置'
+            : '查看配置'
+          : '新增配置'
+    "
     size="min(560px, 100vw)"
     :close-on-click-modal="!saving"
     :close-on-press-escape="!saving"
@@ -306,7 +342,8 @@ watch(
     destroy-on-close
     @update:model-value="drawer = false"
   >
-    <p class="drawer-intro">
+    <p v-if="rule" class="drawer-intro">{{ form.description }}</p>
+    <p v-else class="drawer-intro">
       配置键和值类型创建后不可修改，变更会记录到操作日志。
     </p>
     <div v-if="formError" class="error-notice" role="alert">
@@ -327,10 +364,10 @@ watch(
           maxlength="64"
           placeholder="例如 site.title"
       /></ElFormItem>
-      <ElFormItem label="配置名称" prop="name"
+      <ElFormItem v-if="!rule" label="配置名称" prop="name"
         ><ElInput v-model="form.name" maxlength="64"
       /></ElFormItem>
-      <ElFormItem label="值类型"
+      <ElFormItem v-if="!rule" label="值类型"
         ><ElSelect
           v-model="form.type"
           :disabled="!!selected"
@@ -381,26 +418,36 @@ watch(
           maxlength="4096"
           aria-label="配置值"
           :placeholder="
-            form.type === 'json'
-              ? '请输入有效的 JSON'
-              : form.type === 'integer'
-                ? '请输入整数，例如 100'
-                : '请输入文本'
+            rule
+              ? `${rule.min}–${rule.max}`
+              : form.type === 'json'
+                ? '请输入有效的 JSON'
+                : form.type === 'integer'
+                  ? '请输入整数，例如 100'
+                  : '请输入文本'
           "
           :class="{ 'code-value': form.type === 'json' }"
         />
-        <div class="field-hint">
-          最多 4096 字节；文本允许为空，整数支持完整的 64 位范围。
+        <div v-if="rule" class="field-hint">
+          请输入 {{ rule.min }}–{{ rule.max }} 的整数。
+          {{
+            form.code === 'audit.retention_days'
+              ? '保存后从下次清理任务开始执行。'
+              : '保存后从下一次请求生效，当前计数保留。'
+          }}
+        </div>
+        <div v-else class="field-hint">
+          最多 4096 字节。文本允许为空，整数支持完整的 64 位范围。
         </div>
       </ElFormItem>
-      <ElFormItem label="说明" prop="description"
+      <ElFormItem v-if="!rule" label="说明" prop="description"
         ><ElInput
           v-model="form.description"
           type="textarea"
           :rows="2"
           maxlength="256"
       /></ElFormItem>
-      <ElFormItem label="状态"
+      <ElFormItem v-if="!rule" label="状态"
         ><ElSwitch
           v-model="form.enabled"
           active-text="启用"

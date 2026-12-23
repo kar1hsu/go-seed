@@ -94,7 +94,7 @@
         "parameters": [
           {
             "type": "string",
-            "name": "X-GoSeed-Refresh-Key",
+            "name": "X-Refresh-Key",
             "in": "header"
           }
         ],

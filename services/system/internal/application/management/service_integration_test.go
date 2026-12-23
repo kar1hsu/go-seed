@@ -50,7 +50,7 @@ func code(t *testing.T, err error, want codes.Code) {
 		t.Fatalf("got %v, want %v", err, want)
 	}
 }
-func setup(t *testing.T) *fixture {
+func newManagementDatabase(t *testing.T) dbx.MySQLConfig {
 	t.Helper()
 	port, err := strconv.Atoi(os.Getenv("MYSQL_PORT"))
 	require(t, err)
@@ -75,6 +75,14 @@ func setup(t *testing.T) *fixture {
 	})
 	require(t, admin.WithContext(ddl).Exec("CREATE DATABASE `"+name+"` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci").Error)
 	config.Database = name
+	return config
+}
+
+func setup(t *testing.T) *fixture {
+	t.Helper()
+	config := newManagementDatabase(t)
+	ddl, stop := context.WithTimeout(ctx, 90*time.Second)
+	defer stop()
 	// Use the same DDL timeouts as the deployment command. Keep short
 	// socket timeouts for the actual application calls under test.
 	migrator, err := dbx.OpenMigrationMySQL(config)

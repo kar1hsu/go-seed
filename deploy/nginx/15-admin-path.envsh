@@ -1,0 +1,12 @@
+#!/bin/sh
+# The nginx entrypoint sources this before envsubst. Only literal path segments are allowed.
+path=${ADMIN_WEB_PATH:-/admin}
+case "$path" in
+    /) ;;
+    /api|/api/*|/admin-api|/admin-api/*|/healthz|/healthz/*|/readyz|/readyz/*|*[!A-Za-z0-9_/-]*|*//*)
+        echo "Invalid ADMIN_WEB_PATH" >&2
+        exit 1 ;;
+    /*) ;;
+    *) echo "Invalid ADMIN_WEB_PATH" >&2; exit 1 ;;
+esac
+export ADMIN_WEB_PREFIX=${path%/}

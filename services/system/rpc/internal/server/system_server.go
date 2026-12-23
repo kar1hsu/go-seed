@@ -58,6 +58,12 @@ func (s *SystemServer) SaveMenuTree(ctx context.Context, in *pb.MenuTree) (*pb.M
 	return l.SaveMenuTree(in)
 }
 
+// Restricted to member-rpc. Only IP quotas are exposed, never arbitrary settings.
+func (s *SystemServer) GetMemberRateLimits(ctx context.Context, in *pb.GetMemberRateLimitsRequest) (*pb.GetMemberRateLimitsResponse, error) {
+	l := logic.NewGetMemberRateLimitsLogic(ctx, s.svcCtx)
+	return l.GetMemberRateLimits(in)
+}
+
 func (s *SystemServer) CheckAccess(ctx context.Context, in *pb.CheckAccessRequest) (*pb.CheckAccessResponse, error) {
 	l := logic.NewCheckAccessLogic(ctx, s.svcCtx)
 	return l.CheckAccess(in)

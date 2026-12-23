@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import tempfile
 
-from env import ENV_FILE, prepare_logs
+from env import ENV_FILE, admin_web_path, app_namespace, prepare_logs
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -41,12 +41,17 @@ def initialize(root=ROOT):
     path = root / ENV_FILE
     template = (root / '.env.example').read_text()
     text = path.read_text() if path.exists() else template
-    lines, existing = text.splitlines(), entries(text)
+    existing = entries(text)
     defaults = entries(template)
+    app_namespace(existing.get('APP_NAMESPACE', defaults['APP_NAMESPACE']))
+    admin_web_path(existing.get('ADMIN_WEB_PATH', defaults['ADMIN_WEB_PATH']))
+    if existing.get('ENV_MODE', defaults['ENV_MODE']) != 'dev':
+        for key, development in (('ADMIN_BOOTSTRAP_PASSWORD', 'admin'), ('MYSQL_ROOT_PASSWORD', 'root')):
+            if not existing.get(key) or existing[key] == development:
+                raise SystemExit(f'Set a private {key} outside development before running make init.')
     settings = {**defaults,
-        **{key: secrets.token_urlsafe(32) for key in ('MYSQL_PASSWORD', 'MYSQL_ROOT_PASSWORD', 'MEMBER_MYSQL_PASSWORD')},
+        **{key: secrets.token_urlsafe(32) for key in ('MYSQL_PASSWORD', 'MEMBER_MYSQL_PASSWORD')},
         **{key: secrets.token_urlsafe(48) for key in ('MEMBER_ADMIN_RPC_SECRET', 'MEMBER_APP_RPC_SECRET', 'MEMBER_SYSTEM_RPC_SECRET', 'ADMIN_RPC_SECRET')},
-        'ADMIN_BOOTSTRAP_PASSWORD': secrets.token_urlsafe(24),
         'LOG_GID': str(os.getgid() or 65532),
         'GRAFANA_ADMIN_PASSWORD': secrets.token_urlsafe(24),
         'RABBITMQ_PASSWORD': secrets.token_urlsafe(32),
@@ -65,12 +70,19 @@ def initialize(root=ROOT):
     for domain, keys in zip(domains, generated, strict=True):
         for field, suffix in fields.items():
             settings[f'{domain}_{suffix}'] = keys[field]
-    for key, value in settings.items():
-        if existing.get(key, '') or key in existing and value == '':
-            continue
-        lines = [line for line in lines if not line.strip().startswith(key + '=')]
-        lines.append(f'{key}={value}')
+    # Fill missing values in place, so generated secrets stay in their sections.
+    lines, seen = [], set()
+    for line in text.splitlines():
+        key = line.strip().partition('=')[0]
+        if key in settings:
+            seen.add(key)
+            if not existing.get(key) and settings[key]:
+                line = f'{key}={settings[key]}'
+        lines.append(line)
+    lines.extend(f'{key}={value}' for key, value in settings.items() if key not in seen)
     prepare_logs(root, int(existing.get('LOG_GID') or settings['LOG_GID']))
+    if path.exists() and text == '\n'.join(lines) + '\n' and path.stat().st_mode & 0o777 == 0o600:
+        return
     descriptor, temporary = tempfile.mkstemp(prefix='.env.', dir=root)
     try:
         with os.fdopen(descriptor, 'w') as output:

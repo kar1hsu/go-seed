@@ -10,7 +10,7 @@ export type Query = {
   keyword: string
   status: string
 }
-const header = { 'X-GoSeed-CSRF': '1' as const }
+const header = { 'X-CSRF': '1' as const }
 export const files = {
   list: (query: Query) =>
     unwrap(api.GET('/admin-api/v1/system/files', { params: { query } })),

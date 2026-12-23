@@ -1,5 +1,6 @@
 Name: system-scheduler
-Mode: ${GOSEED_MODE}
+Mode: ${ENV_MODE}
+Namespace: "${APP_NAMESPACE}"
 Shutdown:
   WaitTime: 20s
 ListenOn: ${TASK_HOST}:${SYSTEM_SCHEDULER_PORT}

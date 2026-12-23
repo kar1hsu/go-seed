@@ -10,12 +10,12 @@
 | `/system/tasks` | 查询执行结果、申请字典导出、重试失败任务 |
 | `/system/schedules` | 管理已注册类型的定时计划，查看最近任务 |
 
-文件及任务 HTTP 路径以 `/admin-api/v1` 开头。下文省略该前缀时，从 `/system/` 开始。所有写请求都需要管理员身份和 `X-GoSeed-CSRF: 1`。授权说明见[角色管理](authorization.md)，完整请求结构见[管理端契约](../../apps/admin/api/desc/system/files.api)。
+文件及任务 HTTP 路径以 `/admin-api/v1` 开头。下文省略该前缀时，从 `/system/` 开始。所有写请求都需要管理员身份和 `X-CSRF: 1`。授权说明见[角色管理](authorization.md)，完整请求结构见[管理端契约](../../apps/admin/api/desc/system/files.api)。
 
 ## 文件上传与下载
 
 1. `POST /admin-api/v1/system/files` 提交 `{ "name": "notes.txt", "size": 5, "contentType": "text/plain" }`，返回 201 与 `data.record.id`。
-2. `PUT /admin-api/v1/system/files/{id}/content` 以 `application/octet-stream` 上传原始字节。请求必须带 Bearer 和 `X-GoSeed-CSRF: 1`。
+2. `PUT /admin-api/v1/system/files/{id}/content` 以 `application/octet-stream` 上传原始字节。请求必须带 Bearer 和 `X-CSRF: 1`。
 3. API 通过 RPC 校验上传人的当前会话、权限、文件归属及有效期，随后写入不可覆盖的存储对象。RPC 从存储重新读取大小、实际类型和 SHA-256，原子提交可用状态与上传审计。
 4. `GET /admin-api/v1/system/files/{id}/content` 校验当前登录和归属后返回 attachment。成功响应是二进制，不套 JSON envelope。内容强制 `application/octet-stream`、`nosniff` 与 `private, no-store`。
 5. `DELETE /admin-api/v1/system/files/{id}` 返回 202。在同一事务标记不可下载、创建删除任务、写 outbox 与审计。物理对象由 worker 幂等删除。
@@ -87,7 +87,7 @@ worker 分别维护发布、消费连接，两路都就绪才通过探针。发�
 
 修改、删除和手动执行校验 `revision`，旧版本返回 409。人工操作和审计在同一事务提交。手动执行不改变下次时间，自动触发不改变编辑版本。查看任务详情另需 `system.task.read`。
 
-- Cron 使用 robfig/cron 的五段格式（分、时、日、月、星期），如 `0 2 * * *` 表示服务时区每天 02 点。禁止秒字段、`@every` 和单独指定时区。仅允许注册的无用户参数任务，当前提供 `system.upload_cleanup.v1`，包括过期文件清理及按 `AUDIT_RETENTION_DAYS` 配置的审计保留策略。字典导出、删除文件仍由业务入口发起。
+- Cron 使用 robfig/cron 的五段格式（分、时、日、月、星期），如 `0 2 * * *` 表示服务时区每天 02 点。禁止秒字段、`@every` 和单独指定时区。仅允许注册的无用户参数任务，当前提供 `system.upload_cleanup.v1`，包括过期文件清理及[操作日志保留策略](system-settings.md#内置配置)。字典导出、删除文件仍由业务入口发起。
 - 所有 scheduler 启动时立即扫描，此后每 5 秒按数据库 UTC 时钟扫描最多 100 条到期记录。按环境、库、计划 ID 和计划时刻竞争 Redis 锁，租期 10 秒，扫描超时 4 秒。获锁后以 `FOR UPDATE` 重新读取计划，核对启用状态和游标，在一个事务中写入唯一任务、outbox、最近任务 ID 和下次时间。过期持有者不能释放新锁，Redis 不可用时不绕过锁执行。
 - 计划类型不受支持、Cron 无效等登记错误会保留原计划时刻，记录 `lastError` 和 `retryAfter`，一分钟后再试。退避期间不占用扫描名额。管理端显示原因和重试时间。保存修改、停用或成功推进游标会清除错误，旧副本无法覆盖较新的编辑。
 - 错过的分钟按 `once` 合并补跑一次或按 `skip` 跳过。如果恢复当分钟也到期，执行当分钟一次。重新启用或改期从新的下次时间开始。所有进程共享 `TZ`，数据库和接口时间均为 UTC。相同计划时刻只登记一次，执行端仍须允许重复投递。不同计划、不同时间或手动触发的任务允许并发。
@@ -103,7 +103,7 @@ SYSTEM_WORKER_REPLICAS=2
 SYSTEM_SCHEDULER_REPLICAS=2
 ```
 
-运行 `make compose-up` 即可应用副本配置和 `GRAFANA_ENABLED` 开关。临时执行 `make observability-up` 也读取相同副本配置。临时指定 `--scale` 只影响当次命令。运行 `make smoke` 核对数量及每个副本的健康状态。仅更新任务进程时也可执行以下命令。
+运行 `make up` 即可应用副本配置和 `GRAFANA_ENABLED` 开关。临时执行 `make observability-up` 也读取相同副本配置。临时指定 `--scale` 只影响当次命令。运行 `make smoke` 核对数量及每个副本的健康状态。仅更新任务进程时也可执行以下命令。
 
 ```bash
 docker compose --env-file .env -p goseed -f deploy/compose/compose.yaml up -d --no-deps --wait system-worker system-scheduler

@@ -1,7 +1,10 @@
 Name: admin-api
 Host: ${API_HOST}
 Port: ${ADMIN_API_PORT}
-Mode: ${GOSEED_MODE}
+Mode: ${ENV_MODE}
+Shutdown:
+  WrapUpTime: 2s
+  WaitTime: 70s
 Timeout: 3000
 TraceIgnorePaths: [/healthz, /readyz]
 Telemetry:
@@ -26,8 +29,8 @@ SystemRPC:
 MaxBytes: 16384
 Tokens:
   PublicKey: "${ADMIN_TOKEN_PUBLIC_KEY}"
-  Issuer: go-seed-admin
-  Audience: go-seed-admin-api
+  Issuer: "${APP_NAMESPACE}-admin"
+  Audience: "${APP_NAMESPACE}-admin-api"
 RPCCredential:
   Name: admin-api
   Secret: "${ADMIN_RPC_SECRET}"

@@ -1,5 +1,5 @@
 Name: system-worker
-Mode: ${GOSEED_MODE}
+Mode: ${ENV_MODE}
 Shutdown:
   WaitTime: 20s
 ListenOn: ${TASK_HOST}:${SYSTEM_WORKER_PORT}
@@ -36,5 +36,3 @@ Storage:
   Secure: ${S3_SECURE}
   Region: "${S3_REGION}"
 Concurrency: 4
-
-AuditRetentionDays: ${AUDIT_RETENTION_DAYS}

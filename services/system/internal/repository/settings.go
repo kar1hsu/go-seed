@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 
 	"github.com/kar1hsu/go-seed/services/system/internal/model"
 	"gorm.io/gorm"
@@ -111,4 +112,30 @@ func (r *Settings) ReferencedValues(ctx context.Context, code string) ([]string,
 	err := r.db.WithContext(ctx).Model(&model.Setting{}).Where("dictionary_code = ?", code).
 		Select("DISTINCT value COLLATE utf8mb4_bin").Scan(&values).Error
 	return values, err
+}
+
+// MemberRates reads both quotas in one statement on the primary. Do not share
+// a cached result across requests that may straddle an administrator's commit.
+func (r *Settings) MemberRates(ctx context.Context) (login, register int, err error) {
+	var settings []model.Setting
+	if err := r.db.WithContext(ctx).Select("code", "type", "value", "enabled", "dictionary_code").
+		Where("code IN ?", []string{model.MemberLoginRate, model.MemberRegisterRate}).Find(&settings).Error; err != nil {
+		return 0, 0, err
+	}
+	for _, setting := range settings {
+		n, err := setting.RuntimeValue()
+		if err != nil {
+			return 0, 0, err
+		}
+		switch setting.Code {
+		case model.MemberLoginRate:
+			login = n
+		case model.MemberRegisterRate:
+			register = n
+		}
+	}
+	if login == 0 || register == 0 {
+		return 0, 0, errors.New("missing member rate limit")
+	}
+	return login, register, nil
 }

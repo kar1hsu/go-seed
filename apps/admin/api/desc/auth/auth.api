@@ -1,9 +1,9 @@
 syntax = "v1"
 
 type (
- RefreshRequest {
- RetryKey string `header:"X-GoSeed-Refresh-Key,optional"`
- }
+	RefreshRequest {
+		RetryKey string `header:"X-Refresh-Key,optional"`
+	}
 	LoginRequest {
 		Username string `json:"username"`
 		Password string `json:"password"`

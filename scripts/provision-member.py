@@ -7,9 +7,9 @@ from env import COMPOSE, environment
 root = Path(__file__).resolve().parents[1]
 env = environment()
 database, user, password = (env[key] for key in ('MEMBER_MYSQL_DATABASE','MEMBER_MYSQL_USER','MEMBER_MYSQL_PASSWORD'))
-if not re.fullmatch(r'goseed_[a-z0-9_]+', database) or not re.fullmatch(r'goseed_[a-z0-9_]+', user):
-    raise SystemExit('Development database and user must use goseed_ identifiers')
-if database == env['MYSQL_DATABASE'] or user == env['MYSQL_USER'] or len(password) < 20:
+if not re.fullmatch(r'[a-z][a-z0-9_]{0,56}_member', database) or not re.fullmatch(r'[a-z][a-z0-9_]{0,24}_member', user):
+    raise SystemExit('Use lower-case <project>_member identifiers for the member database and user')
+if database == env['MYSQL_DATABASE'].lower() or user == env['MYSQL_USER'].lower() or len(password) < 20:
     raise SystemExit('Member requires its own database, user and password; run make init')
 def quote(value):
     return "'" + value.replace('\\', '\\\\').replace("'", "''") + "'"

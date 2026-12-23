@@ -23,7 +23,7 @@ func TestSlotLeaseAcrossReplicas(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return New(nil, cache, "test", db, time.UTC)
+		return New(nil, cache, "shop", "test", db, time.UTC)
 	}
 	a, b := replica(), replica()
 	slot := time.Now().Truncate(time.Minute)
@@ -36,6 +36,11 @@ func TestSlotLeaseAcrossReplicas(t *testing.T) {
 	if err := b.register(context.Background(), row); err != nil {
 		t.Fatal(err)
 	}
+	independent := New(nil, a.cache, "other-shop", "test", db, time.UTC).lock(row)
+	if ok, err := independent.Acquire(); err != nil || !ok {
+		t.Fatal("another project blocked by the same schedule ID", err)
+	}
+	_, _ = independent.Release()
 	next := slot.Add(time.Minute)
 	other := b.lock(model.Schedule{ID: row.ID, NextRunAt: &next})
 	if ok, err := other.Acquire(); err != nil || !ok {

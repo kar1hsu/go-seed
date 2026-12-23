@@ -25,12 +25,12 @@ Member 是独立业务领域。后台账号用于管理，会员账号用于 C �
 
 ## 身份与会话
 
-- 会员 access JWT：EdDSA（Ed25519），默认 15 分钟，`kind=member`、issuer `go-seed-member`、audience `go-seed-app-api`，由 member-rpc 使用独立 `MEMBER_TOKEN_PRIVATE_KEY` 签发，app-api 只持有 `MEMBER_TOKEN_PUBLIC_KEY` 验签。刷新恢复另用 `MEMBER_REFRESH_KEY`。
+- 会员 access JWT：EdDSA（Ed25519），默认 15 分钟，`kind=member`、issuer `${APP_NAMESPACE}-member`、audience `${APP_NAMESPACE}-app-api`，由 member-rpc 使用独立 `MEMBER_TOKEN_PRIVATE_KEY` 签发，app-api 只持有 `MEMBER_TOKEN_PUBLIC_KEY` 验签。刷新恢复另用 `MEMBER_REFRESH_KEY`。
 - 会员 refresh token：随机值，数据库只保存 SHA-256 摘要。会话默认 7 天绝对有效期，刷新不延长整个会话寿命。
-- Cookie：`goseed_member_refresh`，Host-only、HttpOnly、SameSite=Strict、Path `/api/v1/auth`。生产启用 `MEMBER_COOKIE_SECURE=true` 并使用 HTTPS。
-- 所有写请求要求 `X-GoSeed-CSRF: 1`。浏览器来源必须在 `MEMBER_ALLOWED_ORIGINS`。默认不启用跨域 CORS。C 端页面使用同源代理。CLI 仍需 CSRF 请求头。
+- Cookie：`member_refresh`，Host-only、HttpOnly、SameSite=Strict、Path `/api/v1/auth`。生产启用 `MEMBER_COOKIE_SECURE=true` 并使用 HTTPS。
+- 所有写请求要求 `X-CSRF: 1`。浏览器来源必须在 `MEMBER_ALLOWED_ORIGINS`。默认不启用跨域 CORS。C 端页面使用同源代理。CLI 仍需 CSRF 请求头。
 - JWT 仅作入口校验。member-rpc 从主库确认账号启用、token version、session 未撤销且未过期。退出、改密和停用后，新请求不能沿用旧 JWT。
-- refresh token 只能消费一次。并行刷新可能触发重放保护，客户端必须串行刷新。为同一次刷新生成并复用 `X-GoSeed-Refresh-Key`（32 字节随机 base64url，43 字符，无 padding），可在 60 秒内取回尚未消费的同一后继 token。未携带标识的旧客户端保持严格重用检测。标识在结果未知时保留，成功后清除。不能用新标识重试旧 Cookie。
+- refresh token 只能消费一次。并行刷新可能触发重放保护，客户端必须串行刷新。为同一次刷新生成并复用 `X-Refresh-Key`（32 字节随机 base64url，43 字符，无 padding），可在 60 秒内取回尚未消费的同一后继 token。没有重试标识时按严格重用检测处理。标识在结果未知时保留，成功后清除。不能用新标识重试旧 Cookie。
 
 会员不使用管理员的 Cookie、密钥、权限或会话表。会员 JWT 无法用于后台。管理员 JWT 无法作为会员访问 `/me`。
 
@@ -44,7 +44,7 @@ C 端 HTTP → app-api → member-rpc → account → repository → goseed_memb
 
 MySQL 实例可以共用，逻辑数据库与账号分开。member 数据库包含 users、member_sessions、member_refresh_tokens、audit_events。没有跨库外键或跨域 Join。会员账号的权限是“当前登录主体自己的资料”。当前没有租户、会员角色或面向 C 端的 Casbin 权限模型。
 
-后台用例固定选择权限键，并通过 system 验证原始管理员 JWT、当前会话、账号状态与当前权限。member-rpc 的服务凭证只能调用 system CheckAccess，权限范围固定为 `member.`。授权检查失败时拒绝业务操作，不缓存最终允许结果。授权先于 member 本地事务，已通过授权的在途操作可能完成，不宣称跨数据库原子撤权。
+后台用例固定选择权限键，并通过 system 验证原始管理员 JWT、当前会话、账号状态与当前权限。member-rpc 的授权查询仅允许 `CheckAccess` 的 `member.` 范围，另可通过 `GetMemberRateLimits` 读取两项会员限额。授权检查失败时拒绝业务操作，不缓存最终允许结果。授权先于 member 本地事务，已通过授权的在途操作可能完成，不宣称跨数据库原子撤权。
 
 所有会话变更、改密、资料更新与后台启停先锁同一会员行，防止改密/禁用和刷新相互覆盖。个人资料与后台操作带 revision，过期提交返回 409。最近登录时间独立更新，不引发资料编辑冲突。
 
@@ -67,16 +67,16 @@ MySQL 实例可以共用，逻辑数据库与账号分开。member 数据库包�
   payload=$(printf '%s' "$password" | jq -Rs --arg username "$username" '{username: $username, password: .}')
   unset password
   printf '%s' "$payload" | jq '. + {nickname: "示例会员"}' |
-    curl -fsS -H 'Content-Type: application/json' -H 'X-GoSeed-CSRF: 1' \
+    curl -fsS -H 'Content-Type: application/json' -H 'X-CSRF: 1' \
       --data-binary @- "$member_url/api/v1/auth/register"
   access=$(printf '%s' "$payload" |
-    curl -fsS -c "$cookies" -H 'Content-Type: application/json' -H 'X-GoSeed-CSRF: 1' \
+    curl -fsS -c "$cookies" -H 'Content-Type: application/json' -H 'X-CSRF: 1' \
       --data-binary @- "$member_url/api/v1/auth/login" | jq -er '.data.accessToken')
   unset payload
   curl -fsS -H "Authorization: Bearer $access" "$member_url/api/v1/me"
-  curl -fsS -b "$cookies" -c "$cookies" -H 'X-GoSeed-CSRF: 1' \
+  curl -fsS -b "$cookies" -c "$cookies" -H 'X-CSRF: 1' \
     -X POST "$member_url/api/v1/auth/refresh" | jq '{code, traceId}'
-  curl -fsS -b "$cookies" -H 'X-GoSeed-CSRF: 1' -X POST "$member_url/api/v1/auth/logout"
+  curl -fsS -b "$cookies" -H 'X-CSRF: 1' -X POST "$member_url/api/v1/auth/logout"
 )
 ```
 
@@ -98,4 +98,4 @@ MySQL 实例可以共用，逻辑数据库与账号分开。member 数据库包�
 
 当前未提供短信/邮件、找回密码、第三方登录、头像上传、销户、会员管理端代改密码或 C 端页面。账号和会话的保留/清理策略需按实际项目定义。当前不自动删除过期会话记录。新增模块的复制顺序见[开发教程](new-module-guide.md)。
 
-登录配额 `MEMBER_LOGIN_RATE`（默认 120）和注册配额 `MEMBER_REGISTER_RATE`（默认 10）均按可信 IP 每分钟计算。登录再限制 IP + 账号每分钟 10 次，改密按已认证账号每分钟 5 次。每个服务最多并发 4 个密码操作，超限 429 不排长队。
+[系统配置](system-settings.md#内置配置)中的登录限额（默认 120）和注册限额（默认 10）均按可信 IP 每分钟计算。每次注册、登录通过 system-rpc 读取，修改后立即生效，不重置计数。登录再限制 IP + 账号每分钟 10 次，改密按已认证账号每分钟 5 次。每个服务最多并发 4 个密码操作，超限 429 不排长队。

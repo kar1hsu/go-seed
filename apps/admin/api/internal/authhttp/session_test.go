@@ -19,7 +19,7 @@ func TestRefreshCookieAttributes(t *testing.T) {
 		t.Fatal("cookie not expired")
 	}
 	request := httptest.NewRequest("POST", "/admin-api/v1/auth/refresh", nil)
-	request.Header.Set("Cookie", "goseed_refresh=one; goseed_refresh=two")
+	request.Header.Set("Cookie", "admin_refresh=one; admin_refresh=two")
 	if _, err := ReadCookie(request); err == nil {
 		t.Fatal("ambiguous cookie accepted")
 	}

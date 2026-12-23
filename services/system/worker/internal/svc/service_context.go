@@ -33,7 +33,6 @@ func New(c config.Config) (*ServiceContext, error) {
 		return nil, err
 	}
 	jobsSvc := jobs.New(repository.NewFilesTasks(db), repository.NewRBAC(db), authorization.NewDeferred(), objects)
-	jobsSvc.SetAuditRetention(c.AuditRetentionDays)
 	return &ServiceContext{DB: db, Objects: objects, Jobs: jobsSvc, Broker: &taskx.Broker{Config: c.Queue, Concurrency: c.Concurrency}}, nil
 }
 func (s *ServiceContext) Ready(ctx context.Context) error {

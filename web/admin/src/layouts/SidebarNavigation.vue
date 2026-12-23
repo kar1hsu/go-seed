@@ -24,7 +24,7 @@ const groups = computed(() =>
 function savedGroups(): string[] {
   try {
     const value: unknown = JSON.parse(
-      localStorage.getItem('goseed.menu.open') || 'null',
+      localStorage.getItem('admin:menu:open') || 'null',
     )
     if (Array.isArray(value) && value.every((item) => typeof item === 'string'))
       return value.map(
@@ -45,7 +45,7 @@ function change(group: string, open: boolean) {
     ? [...new Set([...opened.value, group])]
     : opened.value.filter((item) => item !== group)
   try {
-    localStorage.setItem('goseed.menu.open', JSON.stringify(opened.value))
+    localStorage.setItem('admin:menu:open', JSON.stringify(opened.value))
   } catch {
     /* Optional preference. */
   }
