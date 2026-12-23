@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"regexp"
 	"strconv"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/kar1hsu/go-seed/services/system/internal/repository"
 	"github.com/kar1hsu/go-seed/services/system/resources"
 	"google.golang.org/grpc/codes"
+	"gorm.io/gorm"
 )
 
 type DictionaryInput struct {
@@ -30,8 +32,8 @@ type DictionaryDetail struct {
 	Items  []model.DictionaryItem
 }
 type SettingInput struct {
-	Name, Description, Value string
-	Enabled                  bool
+	Name, Description, Value, DictionaryCode string
+	Enabled                                  bool
 }
 
 func validSettingCode(value string) bool {
@@ -58,7 +60,15 @@ func settingValue(kind string, in SettingInput) (string, error) {
 	if !validSettingText(in.Name, 64, false) || !validSettingText(in.Description, 256, true) || len(in.Value) > 4096 || !utf8.ValidString(in.Value) {
 		return "", invalid
 	}
+	if kind != "dictionary" && in.DictionaryCode != "" {
+		return "", invalid
+	}
 	switch kind {
+	case "dictionary":
+		if !validSettingCode(in.DictionaryCode) || !validSettingText(in.Value, 64, false) || strings.TrimSpace(in.Value) != in.Value {
+			return "", invalid
+		}
+		return in.Value, nil
 	case "text":
 		return in.Value, nil
 	case "integer":
@@ -82,6 +92,44 @@ func settingValue(kind string, in SettingInput) (string, error) {
 		return "", invalid
 	}
 }
+
+// runData serializes both sides on the policy row before reading either table.
+// A dictionary edit replaces all items, so validate the final set, not the intermediate DELETE.
+func protectReferences(ctx context.Context, store *repository.Settings, code string, next DictionaryInput) error {
+	values, err := store.ReferencedValues(ctx, code)
+	if err != nil || len(values) == 0 {
+		return err
+	}
+	enabled := make(map[string]bool, len(next.Items))
+	for _, item := range next.Items {
+		enabled[item.Value] = item.Enabled
+	}
+	for _, value := range values {
+		if !next.Enabled || !enabled[value] {
+			return xerr.New(codes.FailedPrecondition)
+		}
+	}
+	return nil
+}
+
+func bindDictionary(ctx context.Context, store *repository.Settings, a *authorization.Access, item *model.Setting, code string) error {
+	if item.Type != "dictionary" {
+		return nil
+	}
+	if err := a.Require(resources.DictionaryRead); err != nil {
+		return err
+	}
+	name, label, err := store.EnabledOption(ctx, code, item.Value)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return xerr.New(codes.InvalidArgument)
+	}
+	if err != nil {
+		return err
+	}
+	item.DictionaryCode, item.DictionaryName, item.ValueLabel = &code, name, label
+	return nil
+}
+
 func (s *Service) ListDictionaries(ctx context.Context, raw string, q Query) ([]model.Dictionary, int64, error) {
 	if err := validateQuery(q); err != nil {
 		return nil, 0, err
@@ -154,6 +202,9 @@ func (s *Service) UpdateDictionary(ctx context.Context, raw string, id uint64, i
 		if err != nil {
 			return err
 		}
+		if err = protectReferences(ctx, tx.Settings(), item.Code, in); err != nil {
+			return err
+		}
 		before := audit.Dictionary(*item, items)
 		item.Name, item.Description, item.Enabled, item.UpdatedAt = strings.TrimSpace(in.Name), strings.TrimSpace(in.Description), in.Enabled, nextTime(item.UpdatedAt)
 		if err = tx.Settings().UpdateDictionary(ctx, item); err != nil {
@@ -184,6 +235,9 @@ func (s *Service) DeleteDictionary(ctx context.Context, raw string, id uint64, r
 		if err != nil {
 			return err
 		}
+		if err = protectReferences(ctx, tx.Settings(), item.Code, DictionaryInput{}); err != nil {
+			return err
+		}
 		if err = tx.Settings().DeleteDictionary(ctx, id); err != nil {
 			return err
 		}
@@ -196,9 +250,14 @@ func (s *Service) ListSettings(ctx context.Context, raw string, q Query) ([]mode
 	}
 	items := []model.Setting{}
 	var total int64
-	err := s.runData(ctx, raw, resources.SettingRead, false, func(tx *repository.RBAC, _ *authorization.Access) error {
+	err := s.runData(ctx, raw, resources.SettingRead, false, func(tx *repository.RBAC, a *authorization.Access) error {
 		var err error
 		items, total, err = tx.Settings().ListSettings(ctx, q.Page, q.PageSize, strings.TrimSpace(q.Keyword), q.Enabled)
+		if !a.Has(resources.DictionaryRead) {
+			for i := range items {
+				items[i].DictionaryName, items[i].ValueLabel = "", ""
+			}
+		}
 		return err
 	})
 	return items, total, err
@@ -214,6 +273,9 @@ func (s *Service) CreateSetting(ctx context.Context, raw, code, kind string, in 
 	now := nextTime(time.Time{})
 	item := model.Setting{Code: code, Name: strings.TrimSpace(in.Name), Description: strings.TrimSpace(in.Description), Type: kind, Value: value, Enabled: in.Enabled, CreatedAt: now, UpdatedAt: now}
 	err = s.runData(ctx, raw, resources.SettingCreate, true, func(tx *repository.RBAC, a *authorization.Access) error {
+		if err := bindDictionary(ctx, tx.Settings(), a, &item, in.DictionaryCode); err != nil {
+			return err
+		}
 		if err := tx.Settings().CreateSetting(ctx, &item); err != nil {
 			return err
 		}
@@ -239,6 +301,9 @@ func (s *Service) UpdateSetting(ctx context.Context, raw string, id uint64, in S
 		}
 		before := audit.Setting(*item)
 		item.Name, item.Description, item.Value, item.Enabled, item.UpdatedAt = strings.TrimSpace(in.Name), strings.TrimSpace(in.Description), value, in.Enabled, nextTime(item.UpdatedAt)
+		if err = bindDictionary(ctx, tx.Settings(), a, item, in.DictionaryCode); err != nil {
+			return err
+		}
 		if err = tx.Settings().UpdateSetting(ctx, item); err != nil {
 			return err
 		}

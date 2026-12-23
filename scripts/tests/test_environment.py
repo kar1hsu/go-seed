@@ -12,7 +12,8 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
-from env import environment, service_environment
+from env import COMPOSE, ENV_FILE, PROJECT, environment, service_environment
+import stack
 spec = importlib.util.spec_from_file_location('init_env', ROOT / 'scripts/init-env.py')
 init_env = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(init_env)
@@ -38,7 +39,7 @@ class EnvironmentTests(unittest.TestCase):
         self.addCleanup(command.stop)
 
     def test_initialization_preserves_keys_passwords_and_custom_values(self):
-        path = self.root / '.env'
+        path = self.root / ENV_FILE
         path.write_text('MYSQL_PASSWORD="keep this password"\nADMIN_BOOTSTRAP_PASSWORD=unchanged\nTZ=UTC\nCUSTOM_VALUE=keep\nADMIN_TOKEN_SECRET=legacy-secret\n')
         init_env.initialize(self.root)
         first = path.read_text()
@@ -47,9 +48,14 @@ class EnvironmentTests(unittest.TestCase):
         self.assertEqual(values['ADMIN_BOOTSTRAP_PASSWORD'], 'unchanged')
         self.assertEqual(values['GRAFANA_ADMIN_USER'], 'admin')
         self.assertTrue(values['GRAFANA_ADMIN_PASSWORD'])
+        self.assertTrue(values['RABBITMQ_PASSWORD'])
+        self.assertNotIn(values['RABBITMQ_PASSWORD'], [values['GRAFANA_ADMIN_PASSWORD'], values['MYSQL_PASSWORD']])
         self.assertNotEqual(values['GRAFANA_ADMIN_PASSWORD'], values['ADMIN_BOOTSTRAP_PASSWORD'])
         self.assertEqual(values['TZ'], 'UTC')
         self.assertEqual(values['CUSTOM_VALUE'], 'keep')
+        for prefix, ports in [('ADMIN', ['WEB_PORT','GATEWAY_PORT','ADMIN_API_PORT']), ('MEMBER',['GATEWAY_PORT','APP_API_PORT'])]:
+            self.assertEqual(set(values[prefix + '_ALLOWED_ORIGINS'].split(',')),
+                             {f'http://{host}:{values[key]}' for host in ('127.0.0.1','localhost') for key in ports})
         self.assertEqual(values['ADMIN_TOKEN_SECRET'], 'legacy-secret')
         self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
         self.assertNotEqual(values['ADMIN_TOKEN_PUBLIC_KEY'], values['MEMBER_TOKEN_PUBLIC_KEY'])
@@ -62,7 +68,7 @@ class EnvironmentTests(unittest.TestCase):
         self.assertEqual(path.read_text(), first)
 
     def test_grafana_uses_configured_credentials_only_in_its_own_container(self):
-        path = self.root / '.env'
+        path = self.root / ENV_FILE
         path.write_text('GRAFANA_ADMIN_USER=observer\nGRAFANA_ADMIN_PASSWORD="custom test password"\n')
         init_env.initialize(self.root)
         env = {k: v for k, v in os.environ.items() if not k.startswith('GRAFANA_ADMIN_')}
@@ -85,7 +91,7 @@ class EnvironmentTests(unittest.TestCase):
 
     def test_corrupt_existing_pair_does_not_rewrite_env(self):
         init_env.initialize(self.root)
-        path = self.root / '.env'
+        path = self.root / ENV_FILE
         values = init_env.entries(path.read_text())
         broken = path.read_text().replace(values['ADMIN_TOKEN_PUBLIC_KEY'], values['MEMBER_TOKEN_PUBLIC_KEY'])
         path.write_text(broken)
@@ -95,7 +101,7 @@ class EnvironmentTests(unittest.TestCase):
 
     def test_private_material_only_reaches_its_issuer(self):
         init_env.initialize(self.root)
-        source = {**os.environ, **init_env.entries((self.root / '.env').read_text()),
+        source = {**os.environ, **init_env.entries((self.root / ENV_FILE).read_text()),
                   'ADMIN_TOKEN_SECRET': 'old', 'MEMBER_TOKEN_SECRET': 'old', 'UNRELATED_SECRET': 'hidden'}
         allowed = {
             'system-rpc': {'ADMIN_TOKEN_PUBLIC_KEY', 'ADMIN_TOKEN_PRIVATE_KEY', 'ADMIN_REFRESH_KEY'},
@@ -111,6 +117,7 @@ class EnvironmentTests(unittest.TestCase):
                 actual = service_environment(source, service)
                 self.assertEqual(set(actual) & credentials, expected)
                 self.assertNotIn('UNRELATED_SECRET', actual)
+                self.assertEqual('RABBITMQ_PASSWORD' in actual, service == 'system-worker')
                 self.assertNotIn('ADMIN_BOOTSTRAP_PASSWORD', actual)
                 self.assertNotIn('MYSQL_ROOT_PASSWORD', actual)
                 self.assertEqual(actual['TZ'], source['TZ'])
@@ -127,7 +134,7 @@ class EnvironmentTests(unittest.TestCase):
 
     def test_cross_domain_public_key_cannot_be_used_for_refresh(self):
         init_env.initialize(self.root)
-        path = self.root / '.env'
+        path = self.root / ENV_FILE
         values = init_env.entries(path.read_text())
         broken = path.read_text().replace(values['ADMIN_REFRESH_KEY'], values['MEMBER_TOKEN_PUBLIC_KEY'])
         path.write_text(broken)
@@ -137,7 +144,7 @@ class EnvironmentTests(unittest.TestCase):
 
     def test_host_trace_endpoint_overrides_dotenv_without_reaching_containers(self):
         init_env.initialize(self.root)
-        dotenv = self.root / '.env'
+        dotenv = self.root / ENV_FILE
         dotenv.write_text(dotenv.read_text() + '\nOTEL_ENDPOINT=127.0.0.1:14317\n')
         with patch.dict(os.environ, clear=True):
             self.assertEqual(environment(self.root)['OTEL_ENDPOINT'], '127.0.0.1:14317')
@@ -164,20 +171,130 @@ class EnvironmentTests(unittest.TestCase):
             '--profile', 'observability', 'config', '--no-interpolate', '--no-normalize', '--format', 'json',
         ], text=True)
         services = json.loads(raw)['services']
-        for name in ('alloy', 'loki', 'tempo', 'grafana', 'mysql', 'redis'):
+        for name in ('alloy', 'loki', 'tempo', 'grafana', 'mysql', 'redis', 'rabbitmq'):
             self.assertEqual(services[name]['restart'], 'unless-stopped', name)
+
+    def test_replica_counts_survive_regular_and_observability_up(self):
+        init_env.initialize(self.root)
+        dotenv = self.root / ENV_FILE
+        clean = {k: v for k, v in os.environ.items() if k not in init_env.entries(dotenv.read_text())}
+        cmd = ['docker', 'compose', '--env-file', str(dotenv), '-f', str(ROOT / 'deploy/compose/compose.yaml')]
+        for worker, scheduler in [(1, 1), (3, 2)]:
+            if worker != 1:
+                dotenv.write_text(dotenv.read_text().replace('SYSTEM_WORKER_REPLICAS=1', 'SYSTEM_WORKER_REPLICAS=3')
+                                  .replace('SYSTEM_SCHEDULER_REPLICAS=1', 'SYSTEM_SCHEDULER_REPLICAS=2'))
+                init_env.initialize(self.root)
+            for profile in [[], ['--profile', 'observability']]:
+                raw = subprocess.check_output(cmd + profile + ['config', '--format', 'json'], env=clean, text=True)
+                services = json.loads(raw)['services']
+                self.assertEqual(services['system-worker']['deploy']['replicas'], worker)
+                self.assertEqual(services['system-scheduler']['deploy']['replicas'], scheduler)
 
     def test_compose_key_distribution_matches_local_processes(self):
         # Structural check uses Compose's actual YAML merger/interpolator, without
         # starting containers and without printing secrets to the test output.
         init_env.initialize(self.root)
-        env_file = str(self.root / '.env')
+        env_file = str(self.root / ENV_FILE)
         clean = {key: value for key, value in os.environ.items() if key not in init_env.entries((ROOT / '.env.example').read_text())}
         output = subprocess.check_output(['docker', 'compose', '--env-file', env_file, '-f', str(ROOT / 'deploy/compose/compose.yaml'), 'config', '--format', 'json'], env=clean, text=True)
         services = json.loads(output)['services']
-        source = init_env.entries((self.root / '.env').read_text())
+        source = init_env.entries((self.root / ENV_FILE).read_text())
+        for name, service in services.items():
+            self.assertEqual(source['RABBITMQ_PASSWORD'] in service.get('environment', {}).values(),
+                             name in ('rabbitmq', 'system-worker'), name)
+        for name in ('system-worker', 'system-scheduler'):
+            ports = services[name]['ports']
+            self.assertEqual(ports[0]['host_ip'], '127.0.0.1')
+            self.assertFalse(ports[0].get('published'))
+            self.assertNotIn('container_name', services[name])
+        self.assertIn('rabbitmq', services['system-worker']['depends_on'])
+        self.assertIn('redis', services['system-scheduler']['depends_on'])
+        self.assertIn('mysql', services['system-scheduler']['depends_on'])
         for service in ('system-rpc', 'member-rpc', 'admin-api', 'app-api', 'system-worker', 'system-scheduler'):
             actual = services[service]['environment']
             expected = service_environment(source, service)
             keys = lambda env: {key for key in env if '_TOKEN_' in key or key.endswith('_REFRESH_KEY')}
             self.assertEqual(keys(actual), keys(expected))
+
+    def test_compose_group_file_logs_and_observability_isolation(self):
+        other = self.root / ('.env' if ENV_FILE == '.env.mini' else '.env.mini')
+        other.write_text('ADMIN_BOOTSTRAP_PASSWORD=must-not-inherit\n')
+        with self.assertRaises(SystemExit):
+            environment(self.root)
+        init_env.initialize(self.root)
+        with patch.dict(os.environ, clear=True):
+            values = environment(self.root)
+        self.assertNotEqual(values['ADMIN_BOOTSTRAP_PASSWORD'], 'must-not-inherit')
+        self.assertEqual(other.read_text(), 'ADMIN_BOOTSTRAP_PASSWORD=must-not-inherit\n')
+        self.assertEqual(values['GRAFANA_ENABLED'], 'false')
+        self.assertEqual(COMPOSE[3:6], [ENV_FILE, '-p', PROJECT])
+        self.assertEqual(stat.S_IMODE((self.root / 'logs').stat().st_mode), 0o700)
+        for name in (*stack.TRACED, 'system-worker', 'system-scheduler'):
+            directory = self.root / 'logs' / name
+            self.assertTrue(directory.is_dir())
+            self.assertEqual(directory.stat().st_gid, int(values['LOG_GID']))
+            self.assertFalse(directory.stat().st_mode & stat.S_IWOTH)
+        clean = {k: v for k, v in os.environ.items() if not k.startswith('COMPOSE_')
+                 and k not in init_env.entries((self.root / ENV_FILE).read_text())}
+        cmd = ['docker','compose','--env-file',str(self.root / ENV_FILE),'-f',str(ROOT/'deploy/compose/compose.yaml')]
+        for enabled in [False, True]:
+            raw = subprocess.check_output(cmd + (['--profile', 'observability'] if enabled else []) +
+                                          ['config','--format','json'], env=clean)
+            config = json.loads(raw)
+            self.assertEqual(config['name'], PROJECT)
+            services = config['services']
+            self.assertEqual(set(services).intersection(stack.OBSERVABILITY),
+                             set(stack.OBSERVABILITY) if enabled else set())
+            for service in (*stack.TRACED,'system-worker','system-scheduler','gateway'):
+                mounts = [v for v in services[service]['volumes'] if v['type']=='bind']
+                self.assertEqual(len(mounts), 1)
+                self.assertEqual(Path(mounts[0]['source']), ROOT/'logs'/service)
+                self.assertFalse(mounts[0].get('read_only', False))
+                if service != 'gateway':
+                    self.assertEqual(services[service]['environment']['LOG_MODE'], 'file')
+                    self.assertEqual(services[service]['group_add'], [values['LOG_GID']])
+                    self.assertEqual(mounts[0]['target'], '/app/logs/' + service)
+            for service, port in {'gateway': '8088', 'admin-api': '8081', 'app-api': '8080', 'mysql': '13306', 'redis': '16379'}.items():
+                self.assertEqual(str(services[service]['ports'][0]['published']),port)
+            if enabled:
+                alloy = services['alloy']
+                self.assertEqual(alloy['environment']['LOG_PROJECT'], PROJECT)
+                self.assertNotIn(b'docker.sock', raw)
+                read = next(v for v in alloy['volumes'] if v['target'] == '/logs')
+                self.assertEqual(Path(read['source']), ROOT/'logs')
+                self.assertFalse(any(v['source'].endswith('/docker-logs.alloy') for v in alloy['volumes']))
+                collector = next(v for v in alloy['volumes'] if v['target'].endswith('/logs.alloy'))
+                self.assertTrue(collector['read_only'])
+                self.assertIn('loki.source.file', Path(collector['source']).read_text())
+                datasource = next(v for v in services['grafana']['volumes'] if v['target'].endswith('/goseed.yaml'))
+                self.assertIn(f'compose_project="{PROJECT}"', Path(datasource['source']).read_text())
+                self.assertTrue(read['read_only'])
+                self.assertEqual(str(services['grafana']['ports'][0]['published']), values['GRAFANA_PORT'])
+
+    def test_switch_reconciles_containers_and_trace_endpoint(self):
+        init_env.initialize(self.root)
+        values = environment(self.root)
+        for flag, endpoint, expected in [
+            ('false', '', ''), ('true', '', 'alloy:4317'),
+            ('false', 'alloy:4317', ''), ('false', 'collector:4317', 'collector:4317'),
+        ]:
+            with self.subTest(flag=flag, endpoint=endpoint), patch.object(stack, 'ROOT', self.root), \
+                 patch.object(stack.subprocess, 'run') as run:
+                stack.apply(dict(values, GRAFANA_ENABLED=flag, COMPOSE_OTEL_ENDPOINT=endpoint))
+                start = run.call_args_list[0]
+                self.assertIn('up', start.args[0])
+                self.assertEqual('--profile' in start.args[0],flag == 'true')
+                self.assertEqual(start.kwargs['env']['COMPOSE_OTEL_ENDPOINT'],expected)
+                self.assertEqual(run.call_count,1 if flag == 'true' else 2)
+                if flag == 'false':
+                    self.assertIn('stop',run.call_args.args[0])
+        with patch.object(stack, 'ROOT', self.root), patch.object(stack.subprocess, 'run') as run:
+            run.return_value.stdout = 'admin-api\nsystem-rpc\ngateway\n'
+            stack.apply(dict(values, GRAFANA_ENABLED='true'), disable=True)
+            refresh = run.call_args_list[1]
+            self.assertEqual(refresh.kwargs['env']['COMPOSE_OTEL_ENDPOINT'], '')
+            self.assertIn('admin-api', refresh.args[0])
+            self.assertNotIn('app-api', refresh.args[0])
+            self.assertIn('stop',run.call_args.args[0])
+        with self.assertRaises(SystemExit):
+            stack.apply(dict(values, GRAFANA_ENABLED='typo'))

@@ -160,3 +160,32 @@
   kind: button
   requires:
     - system.menu.read
+- code: system.schedule.read
+  name: 查看定时任务
+  group: 定时任务
+  kind: menu
+  requires: []
+- code: system.schedule.create
+  name: 新增定时任务
+  group: 定时任务
+  kind: button
+  requires:
+    - system.schedule.read
+- code: system.schedule.update
+  name: 编辑与启停定时任务
+  group: 定时任务
+  kind: button
+  requires:
+    - system.schedule.read
+- code: system.schedule.delete
+  name: 删除定时任务
+  group: 定时任务
+  kind: button
+  requires:
+    - system.schedule.read
+- code: system.schedule.run
+  name: 立即执行定时任务
+  group: 定时任务
+  kind: button
+  requires:
+    - system.schedule.read

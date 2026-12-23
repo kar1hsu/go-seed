@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 from pathlib import Path
-import json
 import re
 import subprocess
 
@@ -16,7 +15,7 @@ for area in ('apps', 'services', 'pkg', 'cmd', 'web'):
         if 'node_modules' not in p.parts:
             raise SystemExit(f'Nested Go module: {p}')
 modules = subprocess.check_output(['go', 'list', '-f', '{{.ImportPath}} {{join .Imports " "}}', './...'], cwd=root, text=True)
-base = 'github.com/kar1hsu/go-seed/'
+base = subprocess.check_output(['go', 'list', '-m', '-f', '{{.Path}}'], cwd=root, text=True).strip() + '/'
 for line in modules.splitlines():
     package, *imports = line.split()
     for dependency in imports:
@@ -27,14 +26,19 @@ for line in modules.splitlines():
                 raise SystemExit(f'API crosses domain boundary: {package} -> {dependency}')
             if '/internal' in dependency:
                 raise SystemExit(f'API imports internal implementation: {dependency}')
-for doc in [root/'README.md',root/'AGENTS.md',*(root/'docs').glob('*.md'),*(root/'apps').rglob('*.md'),*(root/'services').rglob('*.md'),root/'web/admin/README.md']:
+
+# Check shipped documentation without traversing project drafts or dependencies.
+patterns = ('*.md', 'docs/*.md', 'docs/framework/**/*.md', 'apps/**/*.md',
+            'services/**/*.md', 'web/admin/*.md', 'templates/**/*.md')
+for doc in (p for pattern in patterns for p in root.glob(pattern)):
     for target in re.findall(r'\[[^\]]*\]\(([^)]+)\)', doc.read_text()):
         target = target.split('#')[0]
         if not target or '://' in target or target.startswith('mailto:'):
             continue
         resolved = (doc.parent / target).resolve()
-        if not resolved.exists() and any(resolved.is_relative_to(path) and not (path/'README.md').exists() for path in submodule_paths):
+        if resolved.exists():
             continue
-        if not resolved.exists():
-            raise SystemExit(f'Broken relative link: {doc.relative_to(root)} -> {target}')
+        if any(resolved.is_relative_to(path) and not (path / 'README.md').exists() for path in submodule_paths):
+            continue
+        raise SystemExit(f'Broken relative link: {doc.relative_to(root)} -> {target}')
 print('Formatting, module boundaries and documentation links passed.')

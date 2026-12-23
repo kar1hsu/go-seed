@@ -10,6 +10,7 @@ const views = {
   menus: () => import('../features/system/menus/MenusPage.vue'),
   members: () => import('../features/member/users/MembersPage.vue'),
   files: () => import('../features/system/files/FilesPage.vue'),
+  schedules: () => import('../features/system/schedules/SchedulesPage.vue'),
   tasks: () => import('../features/system/files/TasksPage.vue'),
   dashboard: () => import('../features/dashboard/pages/DashboardPage.vue'),
   monitor: () => import('../features/dashboard/pages/MonitorPage.vue'),

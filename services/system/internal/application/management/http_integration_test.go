@@ -67,10 +67,13 @@ func TestHTTPManagement(t *testing.T) {
 			if err := cleanup.Where("code = ?", prefix+"_role").Delete(&model.Role{}).Error; err != nil {
 				return err
 			}
+			if err := cleanup.Where("code IN ?", []string{prefix + "_setting", prefix + "_choice"}).Delete(&model.Setting{}).Error; err != nil {
+				return err
+			}
 			if err := cleanup.Where("code = ?", prefix+"_dict").Delete(&model.Dictionary{}).Error; err != nil {
 				return err
 			}
-			if err := cleanup.Where("code = ?", prefix+"_setting").Delete(&model.Setting{}).Error; err != nil {
+			if err := cleanup.Where("name = ?", prefix+"_schedule").Delete(&model.Schedule{}).Error; err != nil {
 				return err
 			}
 			// Only this random fixture's jobs/files, after the HTTP worker checks have completed.
@@ -197,4 +200,53 @@ func TestHTTPManagement(t *testing.T) {
 	call("GET", "/system/audit-logs/18446744073709551615", rootToken, nil, false, 404)
 	verifySettingsHTTP(t, call, db, prefix, rootToken, reader)
 	verifyFilesTasksHTTP(t, call, db, prefix, rootToken, reader)
+	verifySchedulesHTTP(t, db, call, prefix, rootToken, reader)
+}
+
+func verifySchedulesHTTP(t *testing.T, db *gorm.DB, call func(string, string, string, any, bool, int) map[string]any, prefix, root, reader string) {
+	t.Helper()
+	const path = "/system/schedules"
+	call("GET", path, reader, nil, false, 403)
+	body := map[string]any{"name": prefix + "_schedule", "kind": "system.upload_cleanup.v1", "cron": "0 2 * * *", "misfire": "skip", "enabled": false}
+	call("POST", path, root, body, false, 403)
+	call("POST", path, reader, body, true, 403)
+	call("POST", path, root, body, true, 201)
+	call("POST", path, root, body, true, 409)
+	for _, endpoint := range []string{path, "/system/tasks"} {
+		call("GET", endpoint+"?keyword="+url.QueryEscape("清理"), root, nil, false, 200)
+	}
+	// Only touch this test's disabled fixture. Exercise the DB -> RPC -> HTTP
+	// mapping without creating a runnable cleanup plan in the developer's stack.
+	retry := time.Now().UTC().Truncate(time.Second).Add(time.Minute)
+	const reason = "任务登记失败"
+	require(t, db.Model(&model.Schedule{}).Where("name=? AND enabled=0", prefix+"_schedule").
+		Updates(map[string]any{"retry_after": retry, "last_error": reason}).Error)
+	query := path + "?keyword=" + prefix + "&enabled=disabled"
+	list := call("GET", query, root, nil, false, 200)
+	if list["total"] != float64(1) || list["timezone"] == "" || len(list["kinds"].([]any)) == 0 {
+		t.Fatal("missing schedule metadata")
+	}
+	row := list["items"].([]any)[0].(map[string]any)
+	if row["lastError"] != reason || row["retryAfter"] != Revision(retry) {
+		t.Fatal("missing registration failure details", row)
+	}
+	target := path + "/" + row["id"].(string)
+	run := map[string]any{"revision": row["revision"], "requestKey": "6fd751c2-44ab-4c6d-8d04-80b2e4e0dc11"}
+	call("POST", target+"/run", reader, run, true, 403)
+	call("POST", target+"/run", root, run, true, 409)
+	delete(body, "kind")
+	body["revision"] = row["revision"]
+	body["cron"] = "@hourly"
+	call("PUT", target, root, body, true, 400)
+	body["cron"] = "0 3 * * *"
+	call("PUT", target, root, body, true, 200)
+	updated := call("GET", query, root, nil, false, 200)["items"].([]any)[0].(map[string]any)
+	if updated["lastError"] != "" || updated["retryAfter"] != "" {
+		t.Fatal("editing did not clear retry state", updated)
+	}
+	call("PUT", target, root, body, true, 409)
+	call("DELETE", target+"?revision=1", root, nil, true, 409)
+	call("DELETE", target+"?revision=2", reader, nil, true, 403)
+	call("DELETE", target+"?revision=2", root, nil, true, 200)
+	call("DELETE", target+"?revision=2", root, nil, true, 404)
 }

@@ -1,21 +1,65 @@
-// Package schedule submits the current UTC hourly slot. Redis outages are retried;
-// completed slots are deduplicated again by the worker's database unique key.
+// Package schedule coordinates short registration transactions, not job execution.
 package schedule
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/hibiken/asynq"
-	"github.com/kar1hsu/go-seed/services/system/internal/task"
 	"time"
+
+	"github.com/kar1hsu/go-seed/services/system/internal/application/jobs"
+	"github.com/kar1hsu/go-seed/services/system/internal/model"
+	"github.com/kar1hsu/go-seed/services/system/internal/repository"
+	"github.com/zeromicro/go-zero/core/logx"
+	"github.com/zeromicro/go-zero/core/stores/redis"
 )
 
-func Submit(ctx context.Context, client *asynq.Client, queue string, now time.Time) error {
-	slot := now.UTC().Truncate(time.Hour)
-	_, err := client.EnqueueContext(ctx, task.TickMessage(slot), asynq.Queue(queue), asynq.TaskID(fmt.Sprintf("cleanup-tick-%d", slot.Unix())), asynq.MaxRetry(100), asynq.Timeout(10*time.Second), asynq.Retention(48*time.Hour))
-	if errors.Is(err, asynq.ErrTaskIDConflict) {
-		return nil
+type Runner struct {
+	store    *repository.Schedules
+	cache    *redis.Redis
+	prefix   string
+	location *time.Location
+}
+
+func New(store *repository.Schedules, cache *redis.Redis, mode, database string, location *time.Location) *Runner {
+	return &Runner{store: store, cache: cache, prefix: "goseed:" + mode + ":system:schedule:" + database + ":", location: location}
+}
+
+func (r *Runner) Scan(ctx context.Context) error {
+	rows, err := r.store.Due(ctx)
+	if err != nil {
+		return err
 	}
-	return err
+	var failed []error
+	for _, row := range rows {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := r.register(ctx, row); err != nil {
+			logx.WithContext(ctx).Errorw("schedule registration failed", logx.Field("scheduleId", row.ID), logx.Field("slot", row.NextRunAt.Unix()))
+			failed = append(failed, err)
+		}
+	}
+	return errors.Join(failed...)
+}
+
+func (r *Runner) register(ctx context.Context, row model.Schedule) error {
+	lock := r.lock(row)
+	lock.SetExpire(10)
+	acquired, err := lock.AcquireCtx(ctx)
+	if err != nil || !acquired {
+		return err
+	}
+	// go-zero compares the lock owner's token before deletion. If the lease
+	// expires during a pause, the DB cursor and unique key still fence duplicates.
+	defer func() {
+		release, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+		defer cancel()
+		_, _ = lock.ReleaseCtx(release)
+	}()
+	return jobs.FireDue(ctx, r.store, row, r.location)
+}
+
+func (r *Runner) lock(row model.Schedule) *redis.RedisLock {
+	return redis.NewRedisLock(r.cache, fmt.Sprintf("%s%d:%d", r.prefix, row.ID, row.NextRunAt.Unix()))
 }

@@ -6,7 +6,6 @@ package main
 import (
 	"context"
 	"flag"
-	"fmt"
 	"github.com/kar1hsu/go-seed/pkg/clientip"
 	"github.com/kar1hsu/go-seed/pkg/timezone"
 	"log"
@@ -19,6 +18,7 @@ import (
 	memberpb "github.com/kar1hsu/go-seed/services/member/rpc/pb"
 	"github.com/kar1hsu/go-seed/services/system/rpc/pb"
 	"github.com/zeromicro/go-zero/core/conf"
+	"github.com/zeromicro/go-zero/core/logx"
 	"github.com/zeromicro/go-zero/rest"
 	"github.com/zeromicro/go-zero/rest/httpx"
 	"net/http"
@@ -62,7 +62,7 @@ func main() {
 	server.Use(ipMiddleware)
 	handler.RegisterHandlers(server, ctx)
 
-	fmt.Printf("Starting server at %s:%d...\n", c.Host, c.Port)
+	logx.Infow("service starting", logx.Field("service", c.Name))
 	server.StartWithOpts(func(server *http.Server) {
 		server.Handler = middleware.FinishUploadBody(server.Handler)
 	})

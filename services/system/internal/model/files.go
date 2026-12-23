@@ -15,24 +15,30 @@ type File struct {
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 	CleanupAfter *time.Time
+	DeleteOwner  string
+	DeleteUntil  *time.Time
+	DeferredBy   uint64
 }
 type Task struct {
-	Retryable   bool   `gorm:"-"`
-	ID          uint64 `gorm:"primaryKey"`
-	OwnerID     uint64
-	Kind        string
-	DedupKey    string
-	Status      string
-	Generation  int64
-	Attempts    int64
-	MaxAttempts int64
-	FileID      uint64
-	Error       string
-	TraceID     string
-	LeaseUntil  *time.Time
-	NextRunAt   time.Time
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ScheduleName  string
+	ScheduledAt   *time.Time
+	TriggerSource string
+	Retryable     bool   `gorm:"-"`
+	ID            uint64 `gorm:"primaryKey"`
+	OwnerID       uint64
+	Kind          string
+	DedupKey      string
+	Status        string
+	Generation    int64
+	Attempts      int64
+	MaxAttempts   int64
+	FileID        uint64
+	Error         string
+	TraceID       string
+	LeaseUntil    *time.Time
+	NextRunAt     time.Time
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 type TaskOutbox struct {
 	TaskID      uint64 `gorm:"primaryKey"`

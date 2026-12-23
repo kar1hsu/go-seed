@@ -4,6 +4,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElButton, ElInput } from 'element-plus'
 import { User, Lock } from '@element-plus/icons-vue'
 import { useAuthStore, authMessage } from '../store'
+import { project } from '../../../app/project'
+
+document.title = `登录 - ${project.name}`
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
@@ -41,7 +44,8 @@ async function submit() {
 <template>
   <div class="login-page">
     <header class="login-brand">
-      <img src="/seed.svg" alt="" /><strong>GoSeed</strong><span>Admin</span>
+      <img src="/seed.svg" alt="" /><strong>{{ project.name }}</strong
+      ><span>Admin</span>
     </header>
     <main class="login-content">
       <section class="login-card" aria-labelledby="login-title">
@@ -99,6 +103,6 @@ async function submit() {
         </form>
       </section>
     </main>
-    <footer class="login-footer">GoSeed · 管理控制台</footer>
+    <footer class="login-footer">{{ project.name }} · 管理控制台</footer>
   </div>
 </template>

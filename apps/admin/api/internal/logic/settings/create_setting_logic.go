@@ -30,7 +30,7 @@ func NewCreateSettingLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Cre
 }
 
 func (l *CreateSettingLogic) CreateSetting(req *types.CreateSettingRequest) (resp *types.SettingResponse, err error) {
-	reply, err := l.svcCtx.System.CreateSetting(l.ctx, &pb.CreateSettingRequest{Name: req.Name, Description: req.Description, Enabled: req.Enabled, Value: req.Value, Code: req.Code, Type: req.Type})
+	reply, err := l.svcCtx.System.CreateSetting(l.ctx, &pb.CreateSettingRequest{DictionaryCode: req.DictionaryCode, Name: req.Name, Description: req.Description, Enabled: req.Enabled, Value: req.Value, Code: req.Code, Type: req.Type})
 	if err != nil {
 		return nil, err
 	}

@@ -1,8 +1,14 @@
+name: goseed
+
 x-logging: &default-logging
   driver: json-file
   options:
     max-size: "20m"
     max-file: "5"
+
+x-app-logs: &app-logs
+  logging: *default-logging
+  group_add: ["${LOG_GID:-65532}"]
 
 x-timezone-env: &timezone-env
   TZ: ${TZ-Asia/Shanghai}
@@ -24,10 +30,12 @@ x-storage-env: &storage-env
   S3_SECURE: ${S3_SECURE:-true}
   S3_REGION: ${S3_REGION:-us-east-1}
 x-queue-env: &queue-env
-  QUEUE_HOST: redis
-  QUEUE_PORT: 6379
-  QUEUE_PASSWORD: ${QUEUE_PASSWORD:-}
-  QUEUE_DB: ${QUEUE_DB:-1}
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORT: 5672
+  RABBITMQ_USER: ${RABBITMQ_USER:-goseed}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?run make init}
+  RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+  RABBITMQ_TLS: "false"
   QUEUE_NAME: ${QUEUE_NAME:-goseed_dev_system}
 # Development/reference stack. All host ports are loopback-only.
 services:
@@ -38,7 +46,7 @@ services:
     environment:
       <<: *timezone-env
       GOSEED_MODE: ${GOSEED_MODE:-dev}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:?copy .env.example to .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?run make init}
       MYSQL_USER: ${MYSQL_USER:?}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
@@ -64,8 +72,26 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-  system-rpc:
+  rabbitmq:
+    restart: unless-stopped
     logging: *default-logging
+    image: rabbitmq:4.3.9-alpine
+    hostname: goseed-rabbitmq
+    environment:
+      <<: *timezone-env
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-goseed}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?run make init}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
+    ports: ["127.0.0.1:${RABBITMQ_PORT:-15673}:5672"]
+    volumes: ["rabbitmq-data:/var/lib/rabbitmq"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+      start_period: 15s
+  system-rpc:
+    <<: *app-logs
     restart: unless-stopped
     build:
       context: ../..
@@ -73,6 +99,7 @@ services:
       args: { SERVICE_PATH: services/system/rpc }
     command: ["-f", "services/system/rpc/etc/system.yaml"]
     environment:
+      LOG_MODE: file
       OTEL_ENDPOINT: ${COMPOSE_OTEL_ENDPOINT:-}
       GOSEED_MODE: ${GOSEED_MODE:-dev}
       <<: [*timezone-env, *storage-env, *tls-env]
@@ -90,7 +117,9 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-    volumes: ["files-data:/app/data/files"]
+    volumes:
+      - files-data:/app/data/files
+      - ../../logs/system-rpc:/app/logs/system-rpc
     depends_on:
       mysql: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -100,7 +129,7 @@ services:
       timeout: 4s
       retries: 10
   member-rpc:
-    logging: *default-logging
+    <<: *app-logs
     restart: unless-stopped
     build:
       context: ../..
@@ -108,6 +137,7 @@ services:
       args: { SERVICE_PATH: services/member/rpc }
     command: ["-f", "services/member/rpc/etc/member.yaml"]
     environment:
+      LOG_MODE: file
       OTEL_ENDPOINT: ${COMPOSE_OTEL_ENDPOINT:-}
       <<: [*timezone-env, *tls-env]
       GOSEED_MODE: ${GOSEED_MODE:-dev}
@@ -130,6 +160,8 @@ services:
       REDIS_PORT: 6379
       SYSTEM_RPC_HOST: system-rpc
       SYSTEM_RPC_PORT: 9001
+    volumes:
+      - ../../logs/member-rpc:/app/logs/member-rpc
     depends_on:
       mysql: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -140,7 +172,7 @@ services:
       timeout: 4s
       retries: 10
   admin-api:
-    logging: *default-logging
+    <<: *app-logs
     restart: unless-stopped
     networks: [default, ingress]
     build:
@@ -149,6 +181,7 @@ services:
       args: { SERVICE_PATH: apps/admin/api }
     command: ["-f", "apps/admin/api/etc/admin-api.yaml"]
     environment:
+      LOG_MODE: file
       OTEL_ENDPOINT: ${COMPOSE_OTEL_ENDPOINT:-}
       GOSEED_MODE: ${GOSEED_MODE:-dev}
       <<: [*timezone-env, *storage-env, *tls-env]
@@ -165,7 +198,9 @@ services:
       SYSTEM_RPC_HOST: system-rpc
       SYSTEM_RPC_PORT: 9001
     ports: ["127.0.0.1:${ADMIN_API_PORT:-8081}:8081"]
-    volumes: ["files-data:/app/data/files"]
+    volumes:
+      - files-data:/app/data/files
+      - ../../logs/admin-api:/app/logs/admin-api
     depends_on:
       member-rpc: { condition: service_healthy }
       system-rpc: { condition: service_healthy }
@@ -175,7 +210,7 @@ services:
       timeout: 4s
       retries: 10
   app-api:
-    logging: *default-logging
+    <<: *app-logs
     restart: unless-stopped
     networks: [default, ingress]
     build:
@@ -184,6 +219,7 @@ services:
       args: { SERVICE_PATH: apps/app/api }
     command: ["-f", "apps/app/api/etc/app-api.yaml"]
     environment:
+      LOG_MODE: file
       OTEL_ENDPOINT: ${COMPOSE_OTEL_ENDPOINT:-}
       <<: [*timezone-env, *tls-env]
       GOSEED_MODE: ${GOSEED_MODE:-dev}
@@ -199,6 +235,8 @@ services:
       SYSTEM_RPC_HOST: system-rpc
       SYSTEM_RPC_PORT: 9001
     ports: ["127.0.0.1:${APP_API_PORT:-8080}:8080"]
+    volumes:
+      - ../../logs/app-api:/app/logs/app-api
     depends_on:
       member-rpc: { condition: service_healthy }
       system-rpc: { condition: service_healthy }
@@ -208,7 +246,9 @@ services:
       timeout: 4s
       retries: 10
   system-worker:
-    logging: *default-logging
+    deploy:
+      replicas: ${SYSTEM_WORKER_REPLICAS:-1}
+    <<: *app-logs
     restart: unless-stopped
     stop_grace_period: 30s
     build:
@@ -217,6 +257,7 @@ services:
       args: { SERVICE_PATH: services/system/worker }
     command: ["-f", "services/system/worker/etc/system-worker.yaml"]
     environment:
+      LOG_MODE: file
       GOSEED_MODE: ${GOSEED_MODE:-dev}
       <<: [*timezone-env, *queue-env, *storage-env]
       TASK_HOST: 0.0.0.0
@@ -227,10 +268,12 @@ services:
       MYSQL_DATABASE: ${MYSQL_DATABASE:?}
       MYSQL_USER: ${MYSQL_USER:?}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
-    volumes: ["files-data:/app/data/files"]
-    ports: ["127.0.0.1:${SYSTEM_WORKER_PORT:-19201}:19201"]
+    volumes:
+      - files-data:/app/data/files
+      - ../../logs/system-worker:/app/logs/system-worker
+    ports: ["127.0.0.1::19201"]
     depends_on:
-      redis: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
       mysql: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "/app/probe", "-http", "http://127.0.0.1:19201/readyz"]
@@ -238,7 +281,9 @@ services:
       timeout: 4s
       retries: 10
   system-scheduler:
-    logging: *default-logging
+    deploy:
+      replicas: ${SYSTEM_SCHEDULER_REPLICAS:-1}
+    <<: *app-logs
     restart: unless-stopped
     stop_grace_period: 30s
     build:
@@ -247,12 +292,23 @@ services:
       args: { SERVICE_PATH: services/system/scheduler }
     command: ["-f", "services/system/scheduler/etc/system-scheduler.yaml"]
     environment:
+      LOG_MODE: file
       GOSEED_MODE: ${GOSEED_MODE:-dev}
-      <<: [*timezone-env, *queue-env]
+      <<: *timezone-env
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?}
+      MYSQL_USER: ${MYSQL_USER:?}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
       TASK_HOST: 0.0.0.0
       SYSTEM_SCHEDULER_PORT: 19202
-    ports: ["127.0.0.1:${SYSTEM_SCHEDULER_PORT:-19202}:19202"]
+    ports: ["127.0.0.1::19202"]
+    volumes:
+      - ../../logs/system-scheduler:/app/logs/system-scheduler
     depends_on:
+      mysql: { condition: service_healthy }
       redis: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "/app/probe", "-http", "http://127.0.0.1:19202/readyz"]
@@ -271,6 +327,8 @@ services:
       context: ../..
       dockerfile: deploy/docker/admin.Dockerfile
     ports: ["127.0.0.1:${GATEWAY_PORT:-8088}:80"]
+    volumes:
+      - ../../logs/gateway:/var/log/goseed
     depends_on:
       # Nginx resolves both upstream names at startup. Refresh it when Compose updates an API.
       admin-api: { condition: service_healthy, restart: true }
@@ -285,14 +343,16 @@ services:
     restart: unless-stopped
     environment:
       <<: *timezone-env
+      LOG_PROJECT: goseed
       TRACE_BASELINE_PERCENT: ${TRACE_BASELINE_PERCENT:-100}
     logging: *default-logging
     image: grafana/alloy:v1.21.0
     command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/goseed"]
     volumes:
       - ../observability/alloy.alloy:/etc/alloy/goseed/traces.alloy:ro
-      - ../observability/docker-logs.alloy:/etc/alloy/goseed/logs.alloy:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ../observability/file-logs.alloy:/etc/alloy/goseed/logs.alloy:ro
+      - ../../logs:/logs:ro
+      - alloy-data:/var/lib/alloy/data
     ports: ["127.0.0.1:${OTLP_GRPC_PORT:-14317}:4317"]
     depends_on: [loki, tempo]
   loki:
@@ -350,7 +410,9 @@ networks:
 volumes:
   mysql-data:
   redis-data:
+  rabbitmq-data:
   files-data:
+  alloy-data:
   loki-data:
   tempo-data:
   grafana-data:

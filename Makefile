@@ -4,16 +4,16 @@ COMPOSE := docker compose --env-file .env -p goseed -f deploy/compose/compose.ya
 
 .PHONY: help tools doctor infra-up infra-down dev build-go build check test gen gen-api gen-rpc gen-web verify-gen smoke compose-up compose-down
 help:
-	@echo 'init tools doctor infra-up infra-down migrate bootstrap dev gen check test test-auth test-rbac test-member test-storage test-runtime sync-resources build smoke auth-smoke rbac-smoke member-smoke compose-up compose-migrate compose-bootstrap compose-down observability-up observability-down observability-smoke test-observability'
+	@echo 'new MODULE=... init logs logs-smoke tools doctor infra-up infra-down migrate bootstrap dev gen check test test-auth test-rbac test-task-recovery test-member test-storage test-runtime sync-resources build smoke auth-smoke rbac-smoke member-smoke compose-up compose-migrate compose-bootstrap compose-down observability-up observability-down observability-smoke test-observability'
 tools:
 	bash scripts/install-tools.sh
 doctor:
 	bash scripts/doctor.sh
 infra-up:
-	$(COMPOSE) up -d --wait mysql redis
+	$(COMPOSE) up -d --wait mysql redis rabbitmq
 	python3 scripts/provision-member.py
 infra-down:
-	$(COMPOSE) stop mysql redis
+	$(COMPOSE) stop mysql redis rabbitmq
 build-go:
 	mkdir -p bin
 	go build -o bin/admin-api ./apps/admin/api
@@ -51,9 +51,24 @@ verify-gen:
 smoke:
 	python3 scripts/smoke.py
 compose-up: infra-up
-	$(COMPOSE) up -d --build --wait
+	python3 scripts/stack.py
 compose-down:
 	$(COMPOSE) --profile '*' down
+
+.PHONY: new logs logs-smoke
+# Keep user input as data even for values containing make expansion syntax.
+ifneq ($(filter new,$(MAKECMDGOALS)),)
+override MODULE := $(value MODULE)
+export MODULE
+endif
+new:
+	python3 scripts/new.py
+logs:
+	@shopt -s nullglob; files=(logs/*/{access,error}.log logs/*/*/{access,error}.log); \
+	  if (( $${#files[@]} == 0 )); then echo "No logs yet. Start services with make compose-up."; exit 1; fi; \
+	  exec tail -n 10 -F "$${files[@]}"
+logs-smoke:
+	python3 scripts/logs-smoke.py
 
 .PHONY: init migrate bootstrap compose-migrate compose-bootstrap test-auth
 init:
@@ -75,13 +90,15 @@ test-auth:
 auth-smoke:
 	python3 scripts/test-auth.py --http
 
-.PHONY: sync-resources compose-sync-resources test-rbac rbac-smoke
+.PHONY: sync-resources compose-sync-resources test-rbac rbac-smoke test-task-recovery
 sync-resources:
 	python3 scripts/system.py sync-resources
 compose-sync-resources:
 	python3 scripts/system.py --compose sync-resources
 test-rbac:
 	python3 scripts/test-rbac.py
+test-task-recovery:
+	python3 -u scripts/test-task-recovery.py
 rbac-smoke:
 	python3 scripts/test-rbac.py --http
 
@@ -99,9 +116,9 @@ member-smoke:
 
 .PHONY: observability-up observability-down observability-smoke test-observability
 observability-up: infra-up
-	COMPOSE_OTEL_ENDPOINT=alloy:4317 $(COMPOSE) --profile observability up -d --build --wait
+	GRAFANA_ENABLED=true python3 scripts/stack.py
 observability-down:
-	$(COMPOSE) --profile observability stop alloy loki tempo grafana
+	python3 scripts/stack.py --disable
 observability-smoke:
 	python3 scripts/observability-smoke.py
 

@@ -40,6 +40,7 @@ export async function loadResources(root) {
     'settings',
     'files',
     'tasks',
+    'schedules',
     'apiDocs',
     'about',
     'security',

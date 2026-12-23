@@ -1,28 +1,36 @@
 # admin-api
 
-面向管理后台的 HTTP 入口，提供管理员登录、当前用户、刷新、退出、改密、管理员与角色管理、操作日志查询，以及 `/system/ping`。只通过公开 RPC 客户端访问 system，不装配数据库和领域 repository。
+面向管理后台，处理管理员身份、系统管理、私有文件与后台会员操作。通过 system 和 member 的公开 RPC 客户端调用领域用例。文件内容按授权结果直接在 API 和私有存储之间传输。此进程不直接访问业务表。
 
-从仓库根目录按 [README](../../../README.md) 配置 `.env`、启动依赖并执行 `make dev`。单独运行时先把 `.env` 中的变量注入进程环境，再执行：
+[契约入口](desc/admin.api) · [路由声明](resources/endpoints.yaml) · [OpenAPI 3](../../../docs/openapi/admin.openapi.json)
+
+## 管理端接口索引
+
+下面的路径相对 `/admin-api/v1`。登录、刷新和退出使用认证流程，其他管理操作根据路由验证 Bearer token 和权限。所有写操作携带 `X-GoSeed-CSRF: 1`。
+
+| 路径 | 用途 | 请求定义 |
+| --- | --- | --- |
+| `/auth/*` | 登录、刷新、退出、当前管理员、改密 | [认证](desc/auth/auth.api) |
+| `/system/administrators`、`/system/roles`、`/system/permissions` | 账号、角色、权限目录 | [管理](desc/system/management.api) |
+| `/system/menus` | 查询与保存菜单布局 | [菜单](desc/system/menu.api) |
+| `/system/audit-logs` | 操作日志列表与详情 | [审计](desc/system/audit.api) |
+| `/system/dictionaries`、`/system/settings` | 字典、单选配置与引用保护 | [配置](desc/system/settings.api) |
+| `/system/files`、`/system/tasks` | 文件上传下载、删除、导出和重试 | [文件与任务](desc/system/files.api) |
+| `/system/schedules` | 计划管理、手动执行和补跑策略 | [定时任务](desc/system/schedules.api) |
+| `/member/users` | 查询会员、详情与启停 | [后台会员](desc/member/users.api) |
+
+[刷新与撤销](../../../docs/framework/authentication.md) · [角色与菜单](../../../docs/framework/authorization.md) · [文件流](../../../docs/framework/files-and-tasks.md) · [后台源码](../../../web/admin/README.md)
+
+## 运行与探测
+
+从仓库根目录按[本地开发](../../../README.md#本地开发)准备 `.env`、迁移和依赖，运行 `make dev`。完整容器模式使用 [8088 网关](http://127.0.0.1:8088) 和相同的 `/admin-api/v1` 路由前缀。下列命令直连本机 API。
 
 ```bash
-go run ./apps/admin/api -f apps/admin/api/etc/admin-api.yaml
-curl http://127.0.0.1:8081/admin-api/v1/system/ping
+curl -fsS http://127.0.0.1:8081/healthz
+curl -fsS http://127.0.0.1:8081/readyz
+curl -fsS http://127.0.0.1:8081/admin-api/v1/system/ping
 ```
 
-配置位于 [etc/admin-api.yaml](etc/admin-api.yaml)：`API_HOST`、`ADMIN_API_PORT` 指定本地监听，`SYSTEM_RPC_HOST/PORT` 指定 RPC 地址。RPC 超时 2 秒，HTTP 超时 3 秒，入口统一采用 go-zero 环境变量加载。默认配置为 dev 模式。
+`/healthz` 只检查进程。`/readyz` 依次检查 system 与 member RPC 及其依赖，成功返回 HTTP 200，不可用返回 503。业务 Ping 只探测 system RPC。配置见 [etc/admin-api.yaml](etc/admin-api.yaml)。默认 HTTP 超时 3 秒，system RPC 2 秒，member RPC 3 秒。文件传输使用单独的[超时与大小限制](../../../docs/framework/files-and-tasks.md#文件上传与下载)。
 
-认证密钥和初始密码由 `make init` 写入本地 `.env`；登录前执行 `make migrate bootstrap`。Cookie、CSRF、服务身份和会话撤销规则见 [管理员认证](../../../docs/authentication.md)；管理接口及权限键见 [角色授权](../../../docs/authorization.md)。
-
-- `GET /healthz`：存活，200 与 `{"status":"ok"}`。
-- `GET /readyz`：检查 RPC、MySQL、Redis，200 为就绪，503 为不可用；只返回 status，不泄露内部连接信息。
-- 业务探测详见 [API.md](API.md) 和 [OpenAPI](../../../docs/openapi/admin.openapi.json)。
-
-执行 `go test ./apps/admin/api/...` 验证生成 handler → gRPC → HTTP 的成功与失败映射；真实依赖使用 `make smoke`。退出由进程监督器统一处理，下游连接在退出时释放。
-
-## 字典、配置与导航
-
-字典管理和普通业务配置已接入，支持独立读写权限、版本冲突与事务审计。使用与接口边界见[字典与系统配置](../../../docs/system-settings.md)。后台侧栏按分组展开/收起，标签支持右键菜单、键盘 Shift+F10 和右上角操作入口。
-
-文件上传、任务中心和定时清理见[文件与任务](../../../docs/files-and-tasks.md)。
-
-会员管理由 `member-rpc` 提供：`/admin-api/v1/member/users` 列表、详情和状态操作，权限为 `member.user.read`、`member.user.update_status`。API 不连接会员数据库，详见[会员模块](../../../docs/member-module.md)。就绪检查现在覆盖 system 和 member 两个 RPC。
+接口错误按[统一映射](../../../docs/framework/development-guide.md#错误处理)返回，用响应中的 `traceId` [关联日志](../../../docs/framework/observability.md#从一次失败请求定位原因)。运行 `go test ./apps/admin/api/...` 检查当前入口，真实环境用 `make auth-smoke rbac-smoke member-smoke` 验证。

@@ -5,10 +5,20 @@ Shutdown:
 ListenOn: ${TASK_HOST}:${SYSTEM_SCHEDULER_PORT}
 Log:
   ServiceName: system-scheduler
-  Mode: console
+  Mode: ${LOG_MODE}
   Encoding: json
-Queue:
-  Addr: ${QUEUE_HOST}:${QUEUE_PORT}
-  Password: "${QUEUE_PASSWORD}"
-  DB: ${QUEUE_DB}
-  Name: ${QUEUE_NAME}
+  Path: logs/system-scheduler/${HOSTNAME}
+  Rotation: size
+  MaxSize: 20
+  MaxBackups: 4
+  KeepDays: 7
+  FileTimeFormat: "20060102-150405.000"
+Cache:
+  Host: ${REDIS_HOST}:${REDIS_PORT}
+  Type: node
+MySQL:
+  Host: ${MYSQL_HOST}
+  Port: ${MYSQL_PORT}
+  Database: ${MYSQL_DATABASE}
+  User: ${MYSQL_USER}
+  Password: "${MYSQL_PASSWORD}"

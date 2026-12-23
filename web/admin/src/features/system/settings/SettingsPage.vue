@@ -22,6 +22,7 @@ import { Plus, RefreshRight } from '@element-plus/icons-vue'
 import { settings, type Setting } from './api'
 import { resourceRules, validateSettingValue } from './form'
 import { formatSettingJson } from './format-json'
+import DictionarySettingFields from './DictionarySettingFields.vue'
 import { useList } from '../use-list'
 import ListFilters from '../components/ListFilters.vue'
 import { authMessage, useAuthStore } from '../../auth/store'
@@ -37,19 +38,27 @@ const form = reactive({
   description: '',
   enabled: true,
   type: 'text',
+  dictionaryCode: '',
   value: '',
 })
 const formRef = ref<FormInstance>()
 const saving = ref(false),
   formError = ref('')
-const editable = computed(() =>
-  auth.has(selected.value ? 'system.setting.update' : 'system.setting.create'),
+const canReadDictionary = computed(() => auth.has('system.dictionary.read'))
+const editable = computed(
+  () =>
+    auth.has(
+      selected.value ? 'system.setting.update' : 'system.setting.create',
+    ) &&
+    (form.type !== 'dictionary' || canReadDictionary.value),
 )
+const dictionaryReady = ref(false)
 const types = [
   { value: 'text', label: '文本' },
   { value: 'integer', label: '整数' },
   { value: 'boolean', label: '布尔值' },
   { value: 'json', label: 'JSON' },
+  { value: 'dictionary', label: '字典' },
 ]
 function typeName(type: string) {
   return types.find((item) => item.value === type)?.label || type
@@ -62,14 +71,18 @@ async function open(row?: Setting) {
     description: row?.description || '',
     enabled: row?.enabled ?? true,
     type: row?.type || 'text',
+    dictionaryCode: row?.dictionaryCode || '',
     value: row?.value || '',
   })
   formError.value = ''
+  dictionaryReady.value = false
   drawer.value = true
   await nextTick()
   formRef.value?.clearValidate()
 }
 function changeType() {
+  dictionaryReady.value = false
+  form.dictionaryCode = ''
   form.value =
     { text: '', integer: '0', boolean: 'false', json: '{}' }[form.type] || ''
   formError.value = ''
@@ -81,6 +94,10 @@ async function save() {
     !(await formRef.value?.validate().catch(() => false))
   )
     return
+  if (form.type === 'dictionary' && !dictionaryReady.value) {
+    formError.value = '请选择启用的字典和字典项'
+    return
+  }
   formError.value = validateSettingValue(form.type, form.value)
   if (formError.value) return
   saving.value = true
@@ -90,6 +107,9 @@ async function save() {
       description: form.description.trim(),
       enabled: form.enabled,
       value: form.value,
+      ...(form.type === 'dictionary'
+        ? { dictionaryCode: form.dictionaryCode }
+        : {}),
     }
     if (selected.value)
       await settings.updateSetting(selected.value.id, {
@@ -203,6 +223,15 @@ watch(
               @click="preview = row as Setting"
               >查看 JSON</ElButton
             >
+            <div v-else-if="row.type === 'dictionary'" class="role-cell">
+              <strong>{{ row.valueLabel || row.value }}</strong>
+              <small
+                >{{ row.dictionaryName || row.dictionaryCode
+                }}<template v-if="row.valueLabel">
+                  · {{ row.value }}</template
+                ></small
+              >
+            </div>
             <span v-else>{{ row.value }}</span>
           </template>
         </ElTableColumn>
@@ -221,7 +250,10 @@ watch(
         <ElTableColumn label="操作" width="140" fixed="right"
           ><template #default="{ row }"
             ><ElButton link type="primary" @click="open(row as Setting)">{{
-              auth.has('system.setting.update') ? '编辑' : '查看'
+              auth.has('system.setting.update') &&
+              (row.type !== 'dictionary' || canReadDictionary)
+                ? '编辑'
+                : '查看'
             }}</ElButton
             ><ElButton
               v-if="auth.has('system.setting.delete')"
@@ -308,9 +340,29 @@ watch(
             v-for="type in types"
             :key="type.value"
             :value="type.value"
+            :disabled="type.value === 'dictionary' && !canReadDictionary"
             :label="type.label" /></ElSelect
       ></ElFormItem>
-      <ElFormItem label="配置值" required>
+      <DictionarySettingFields
+        v-if="form.type === 'dictionary' && editable"
+        v-model:code="form.dictionaryCode"
+        v-model:value="form.value"
+        @ready="dictionaryReady = $event"
+        @change="formError = ''"
+      />
+      <template v-else-if="form.type === 'dictionary'">
+        <ElFormItem label="关联字典">{{
+          selected?.dictionaryName || form.dictionaryCode
+        }}</ElFormItem>
+        <ElFormItem label="配置值">
+          {{
+            selected?.valueLabel
+              ? `${selected.valueLabel}（${form.value}）`
+              : form.value
+          }}
+        </ElFormItem>
+      </template>
+      <ElFormItem v-else label="配置值" required>
         <ElSwitch
           v-if="form.type === 'boolean'"
           v-model="form.value"

@@ -10,7 +10,8 @@
   ],
   "swagger": "2.0",
   "info": {
-    "title": "GoSeed admin API",
+    "description": "Administrator authentication, system management and member administration.",
+    "title": "Admin API",
     "version": "v1"
   },
   "basePath": "/",
@@ -1290,6 +1291,208 @@
         }
       }
     },
+    "/admin-api/v1/system/schedules": {
+      "get": {
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "List schedules, registered jobs and scheduler timezone",
+        "operationId": "schedulesListSchedules",
+        "parameters": [
+          {
+            "maximum": 100000,
+            "minimum": 1,
+            "type": "integer",
+            "default": 1,
+            "example": 1,
+            "name": "page",
+            "in": "query",
+            "required": true
+          },
+          {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer",
+            "default": 20,
+            "example": 20,
+            "name": "pageSize",
+            "in": "query",
+            "required": true
+          },
+          {
+            "type": "string",
+            "name": "keyword",
+            "in": "query",
+            "allowEmptyValue": true
+          },
+          {
+            "enum": [
+              "all",
+              "enabled",
+              "disabled"
+            ],
+            "type": "string",
+            "default": "all",
+            "example": "all",
+            "name": "enabled",
+            "in": "query",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/ScheduleListResponse"
+            }
+          }
+        }
+      },
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "Create a schedule for a registered job with a five-field cron expression",
+        "operationId": "schedulesCreateSchedule",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CreateScheduleRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/ActionResponse"
+            }
+          }
+        }
+      }
+    },
+    "/admin-api/v1/system/schedules/{id}": {
+      "put": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "Edit or toggle a schedule, checking its revision",
+        "operationId": "schedulesUpdateSchedule",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/UpdateScheduleRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/ActionResponse"
+            }
+          }
+        }
+      },
+      "delete": {
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "Delete a disabled custom schedule",
+        "operationId": "schedulesDeleteSchedule",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "type": "string",
+            "name": "revision",
+            "in": "query",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/ActionResponse"
+            }
+          }
+        }
+      }
+    },
+    "/admin-api/v1/system/schedules/{id}/run": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "schemes": [
+          "https"
+        ],
+        "summary": "Enqueue one manual run without changing the next scheduled time",
+        "operationId": "filesRunSchedule",
+        "parameters": [
+          {
+            "type": "string",
+            "name": "id",
+            "in": "path",
+            "required": true
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RunScheduleRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "schema": {
+              "$ref": "#/definitions/TaskResponse"
+            }
+          }
+        }
+      }
+    },
     "/admin-api/v1/system/settings": {
       "get": {
         "produces": [
@@ -2413,6 +2616,33 @@
         }
       }
     },
+    "CreateScheduleRequest": {
+      "type": "object",
+      "required": [
+        "name",
+        "kind",
+        "cron",
+        "misfire",
+        "enabled"
+      ],
+      "properties": {
+        "cron": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "misfire": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
     "CreateSettingRequest": {
       "type": "object",
       "required": [
@@ -2428,6 +2658,9 @@
           "type": "string"
         },
         "description": {
+          "type": "string"
+        },
+        "dictionaryCode": {
           "type": "string"
         },
         "enabled": {
@@ -2606,6 +2839,9 @@
       }
     },
     "DeleteRoleRequest": {
+      "type": "object"
+    },
+    "DeleteScheduleRequest": {
       "type": "object"
     },
     "DeleteSettingResourceRequest": {
@@ -3898,6 +4134,190 @@
         }
       }
     },
+    "RunScheduleRequest": {
+      "type": "object",
+      "required": [
+        "revision",
+        "requestKey"
+      ],
+      "properties": {
+        "requestKey": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      }
+    },
+    "ScheduleKind": {
+      "type": "object",
+      "required": [
+        "code",
+        "name"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "ScheduleListData": {
+      "type": "object",
+      "required": [
+        "items",
+        "kinds",
+        "timezone",
+        "total",
+        "page",
+        "pageSize"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ScheduleRecord"
+          }
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ScheduleKind"
+          }
+        },
+        "page": {
+          "type": "integer"
+        },
+        "pageSize": {
+          "type": "integer"
+        },
+        "timezone": {
+          "type": "string"
+        },
+        "total": {
+          "type": "integer"
+        }
+      }
+    },
+    "ScheduleListResponse": {
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "data",
+        "traceId"
+      ],
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "items",
+            "kinds",
+            "timezone",
+            "total",
+            "page",
+            "pageSize"
+          ],
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ScheduleRecord"
+              }
+            },
+            "kinds": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ScheduleKind"
+              }
+            },
+            "page": {
+              "type": "integer"
+            },
+            "pageSize": {
+              "type": "integer"
+            },
+            "timezone": {
+              "type": "string"
+            },
+            "total": {
+              "type": "integer"
+            }
+          },
+          "$ref": "#/definitions/ScheduleListData"
+        },
+        "message": {
+          "type": "string"
+        },
+        "traceId": {
+          "type": "string"
+        }
+      }
+    },
+    "ScheduleRecord": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "cron",
+        "misfire",
+        "enabled",
+        "builtin",
+        "nextRunAt",
+        "lastTaskId",
+        "lastStatus",
+        "revision",
+        "retryAfter",
+        "lastError"
+      ],
+      "properties": {
+        "builtin": {
+          "type": "boolean"
+        },
+        "cron": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "lastError": {
+          "type": "string"
+        },
+        "lastStatus": {
+          "type": "string"
+        },
+        "lastTaskId": {
+          "type": "string"
+        },
+        "misfire": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "nextRunAt": {
+          "type": "string"
+        },
+        "retryAfter": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      }
+    },
     "SetMemberUserStatusRequest": {
       "type": "object",
       "required": [
@@ -4009,6 +4429,12 @@
         "description": {
           "type": "string"
         },
+        "dictionaryCode": {
+          "type": "string"
+        },
+        "dictionaryName": {
+          "type": "string"
+        },
         "enabled": {
           "type": "boolean"
         },
@@ -4025,6 +4451,9 @@
           "type": "string"
         },
         "value": {
+          "type": "string"
+        },
+        "valueLabel": {
           "type": "string"
         }
       }
@@ -4064,6 +4493,12 @@
             "description": {
               "type": "string"
             },
+            "dictionaryCode": {
+              "type": "string"
+            },
+            "dictionaryName": {
+              "type": "string"
+            },
             "enabled": {
               "type": "boolean"
             },
@@ -4080,6 +4515,9 @@
               "type": "string"
             },
             "value": {
+              "type": "string"
+            },
+            "valueLabel": {
               "type": "string"
             }
           },
@@ -4113,7 +4551,10 @@
             "createdAt",
             "updatedAt",
             "nextRunAt",
-            "retryable"
+            "retryable",
+            "scheduleName",
+            "scheduledAt",
+            "trigger"
           ],
           "properties": {
             "attempts": {
@@ -4143,10 +4584,19 @@
             "retryable": {
               "type": "boolean"
             },
+            "scheduleName": {
+              "type": "string"
+            },
+            "scheduledAt": {
+              "type": "string"
+            },
             "status": {
               "type": "string"
             },
             "traceId": {
+              "type": "string"
+            },
+            "trigger": {
               "type": "string"
             },
             "updatedAt": {
@@ -4171,7 +4621,10 @@
         "createdAt",
         "updatedAt",
         "nextRunAt",
-        "retryable"
+        "retryable",
+        "scheduleName",
+        "scheduledAt",
+        "trigger"
       ],
       "properties": {
         "attempts": {
@@ -4201,10 +4654,19 @@
         "retryable": {
           "type": "boolean"
         },
+        "scheduleName": {
+          "type": "string"
+        },
+        "scheduledAt": {
+          "type": "string"
+        },
         "status": {
           "type": "string"
         },
         "traceId": {
+          "type": "string"
+        },
+        "trigger": {
           "type": "string"
         },
         "updatedAt": {
@@ -4244,7 +4706,10 @@
                 "createdAt",
                 "updatedAt",
                 "nextRunAt",
-                "retryable"
+                "retryable",
+                "scheduleName",
+                "scheduledAt",
+                "trigger"
               ],
               "properties": {
                 "attempts": {
@@ -4274,10 +4739,19 @@
                 "retryable": {
                   "type": "boolean"
                 },
+                "scheduleName": {
+                  "type": "string"
+                },
+                "scheduledAt": {
+                  "type": "string"
+                },
                 "status": {
                   "type": "string"
                 },
                 "traceId": {
+                  "type": "string"
+                },
+                "trigger": {
                   "type": "string"
                 },
                 "updatedAt": {
@@ -4442,6 +4916,33 @@
         }
       }
     },
+    "UpdateScheduleRequest": {
+      "type": "object",
+      "required": [
+        "name",
+        "cron",
+        "misfire",
+        "enabled",
+        "revision"
+      ],
+      "properties": {
+        "cron": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "misfire": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      }
+    },
     "UpdateSettingRequest": {
       "type": "object",
       "required": [
@@ -4453,6 +4954,9 @@
       ],
       "properties": {
         "description": {
+          "type": "string"
+        },
+        "dictionaryCode": {
           "type": "string"
         },
         "enabled": {

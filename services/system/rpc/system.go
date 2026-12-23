@@ -2,7 +2,6 @@ package main
 
 import (
 	"flag"
-	"fmt"
 	"github.com/kar1hsu/go-seed/pkg/timezone"
 	"log"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/kar1hsu/go-seed/services/system/rpc/internal/svc"
 	"github.com/kar1hsu/go-seed/services/system/rpc/pb"
 	"github.com/zeromicro/go-zero/core/conf"
+	"github.com/zeromicro/go-zero/core/logx"
 	"github.com/zeromicro/go-zero/core/service"
 	"github.com/zeromicro/go-zero/zrpc"
 	"google.golang.org/grpc"
@@ -39,6 +39,11 @@ func main() {
 	defer ctx.Close()
 
 	methods := []string{
+		pb.System_RunSchedule_FullMethodName,
+		pb.System_DeleteSchedule_FullMethodName,
+		pb.System_UpdateSchedule_FullMethodName,
+		pb.System_CreateSchedule_FullMethodName,
+		pb.System_ListSchedules_FullMethodName,
 		pb.System_ListFiles_FullMethodName,
 		pb.System_CreateFile_FullMethodName,
 		pb.System_AuthorizeFileUpload_FullMethodName,
@@ -107,6 +112,6 @@ func main() {
 	defer s.Stop()
 	s.AddUnaryInterceptors(guard)
 
-	fmt.Printf("Starting rpc server at %s...\n", c.ListenOn)
+	logx.Infow("service starting", logx.Field("service", c.Name))
 	s.Start()
 }

@@ -6,9 +6,9 @@ import (
 	"bufio"
 	"context"
 	"fmt"
-	"github.com/hibiken/asynq"
-	"github.com/kar1hsu/go-seed/pkg/identity"
+
 	"github.com/kar1hsu/go-seed/pkg/taskx"
+	"github.com/kar1hsu/go-seed/pkg/taskx/taskxtest"
 	"github.com/kar1hsu/go-seed/services/system/worker/internal/config"
 	"github.com/zeromicro/go-zero/core/conf"
 	"os"
@@ -21,7 +21,7 @@ import (
 )
 
 // A real subprocess installs go-zero's signal hooks using the worker YAML, then
-// receives SIGTERM during an Asynq job longer than the old 5.5s force-quit window.
+// receives SIGTERM during a RabbitMQ job longer than the old 5.5s force-quit window.
 func TestWorkerGracefulStop(t *testing.T) {
 	if os.Getenv("GOSEED_SHUTDOWN_HELPER") == "1" {
 		var c config.Config
@@ -31,40 +31,26 @@ func TestWorkerGracefulStop(t *testing.T) {
 		if err := c.SetUp(); err != nil {
 			t.Fatal(err)
 		}
-		server := asynq.NewServer(c.Queue.Redis(), asynq.Config{Concurrency: 1, Queues: map[string]int{c.Queue.Name: 1}, ShutdownTimeout: taskx.WorkerShutdownTimeout})
+		broker := &taskx.Broker{Config: c.Queue, Concurrency: 1}
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 		defer cancel()
-		if err := server.Start(asynq.HandlerFunc(func(context.Context, *asynq.Task) error {
+		published := false
+		broker.Run(ctx, func(ctx context.Context, publish taskx.Publish) error {
+			if published {
+				return nil
+			}
+			err := publish(ctx, "test", "test:graceful-stop", nil)
+			published = err == nil
+			return err
+		}, func(context.Context, string, []byte) error {
 			fmt.Println("GOSEED_JOB_STARTED")
 			time.Sleep(6 * time.Second)
 			fmt.Println("GOSEED_JOB_DONE")
 			return nil
-		})); err != nil {
-			t.Fatal(err)
-		}
-		<-ctx.Done()
-		server.Shutdown()
+		})
 		return
 	}
-	if os.Getenv("QUEUE_PORT") == "" {
-		t.Skip("run make test-rbac with project Redis")
-	}
-	var c config.Config
-	if err := conf.Load("etc/system-worker.yaml", &c, conf.UseEnv()); err != nil {
-		t.Fatal(err)
-	}
-	key, err := identity.Random()
-	if err != nil {
-		t.Fatal(err)
-	}
-	queue := "goseed_shutdown_test_" + key
-	inspector := asynq.NewInspector(c.Queue.Redis())
-	defer func() { inspector.DeleteQueue(queue, true); inspector.Close() }()
-	client := asynq.NewClient(c.Queue.Redis())
-	defer client.Close()
-	if _, err := client.Enqueue(asynq.NewTask("test:graceful-stop", nil), asynq.Queue(queue), asynq.MaxRetry(0)); err != nil {
-		t.Fatal(err)
-	}
+	queue := taskxtest.Queue(t).Name
 	binary, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)

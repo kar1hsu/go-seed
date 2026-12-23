@@ -1,11 +1,6 @@
 package jobs
 
 import (
-	"context"
-	"encoding/json"
-	"errors"
-	"github.com/hibiken/asynq"
-	"github.com/kar1hsu/go-seed/services/system/internal/task"
 	"testing"
 	"time"
 )
@@ -21,13 +16,15 @@ func TestCSVFormulaNeutralization(t *testing.T) {
 	}
 }
 
-func TestFutureScheduleIsRetryable(t *testing.T) {
-	payload, _ := json.Marshal(task.Schedule{Slot: time.Now().UTC().Truncate(time.Hour).Add(time.Hour).Unix()})
-	service := &Service{}
-	if err := service.Schedule(context.Background(), payload); err == nil || errors.Is(err, asynq.SkipRetry) {
-		t.Fatal("clock skew must remain retryable", err)
+func TestNextUsesServiceTimezone(t *testing.T) {
+	now := time.Date(2026, 3, 1, 15, 59, 57, 0, time.UTC)
+	next, err := Next("0 0 * * *", now, time.FixedZone("UTC+8", 8*3600))
+	if err != nil || !next.Equal(now.Add(3*time.Second)) || next.Location() != time.UTC {
+		t.Fatal(next, err)
 	}
-	if err := service.Schedule(context.Background(), []byte("invalid")); !errors.Is(err, asynq.SkipRetry) {
-		t.Fatal("malformed payload should not retry", err)
+	for _, expr := range []string{"@every 10s", "TZ=UTC 2 3 * * *", "0 0 1 * * *", "*/0 1 * * *", "0 0 31 2 *", "60 * * * *", "* * * * *\n"} {
+		if _, err := Next(expr, now, time.UTC); err == nil {
+			t.Error("accepted invalid schedule", expr)
+		}
 	}
 }

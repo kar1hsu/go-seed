@@ -12,18 +12,21 @@ type (
 		CreatedAt   string `json:"createdAt"`
 	}
 	TaskRecord {
-		Id          string `json:"id"`
-		Kind        string `json:"kind"`
-		Status      string `json:"status"`
-		Attempts    int64  `json:"attempts"`
-		MaxAttempts int64  `json:"maxAttempts"`
-		Error       string `json:"error"`
-		FileId      string `json:"fileId"`
-		TraceId     string `json:"traceId"`
-		CreatedAt   string `json:"createdAt"`
-		UpdatedAt   string `json:"updatedAt"`
-		NextRunAt   string `json:"nextRunAt"`
-		Retryable   bool   `json:"retryable"`
+		Id           string `json:"id"`
+		Kind         string `json:"kind"`
+		Status       string `json:"status"`
+		Attempts     int64  `json:"attempts"`
+		MaxAttempts  int64  `json:"maxAttempts"`
+		Error        string `json:"error"`
+		FileId       string `json:"fileId"`
+		TraceId      string `json:"traceId"`
+		CreatedAt    string `json:"createdAt"`
+		UpdatedAt    string `json:"updatedAt"`
+		NextRunAt    string `json:"nextRunAt"`
+		Retryable    bool   `json:"retryable"`
+		ScheduleName string `json:"scheduleName"`
+		ScheduledAt  string `json:"scheduledAt"`
+		Trigger      string `json:"trigger"`
 	}
 	ListFilesTasksRequest {
 		Page     int64  `form:"page,default=1,range=[1:100000]"`
@@ -125,6 +128,10 @@ service admin-api {
 
 	@handler ExportDictionaries
 	post /tasks/dictionary-export (ExportDictionariesRequest) returns (TaskResponse)
+
+	@doc "Enqueue one manual run without changing the next scheduled time"
+	@handler RunSchedule
+	post /schedules/:id/run (RunScheduleRequest) returns (TaskResponse)
 
 	@handler RetryTask
 	post /tasks/:id/retry (FileTaskIDRequest) returns (ActionResponse)

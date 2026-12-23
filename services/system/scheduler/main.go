@@ -6,8 +6,8 @@ import (
 	"github.com/kar1hsu/go-seed/pkg/taskx"
 	"github.com/kar1hsu/go-seed/pkg/timezone"
 	"github.com/kar1hsu/go-seed/services/system/scheduler/internal/config"
-	"github.com/kar1hsu/go-seed/services/system/scheduler/internal/schedule"
 	"github.com/kar1hsu/go-seed/services/system/scheduler/internal/svc"
+	"github.com/robfig/cron/v3"
 	"github.com/zeromicro/go-zero/core/conf"
 	"github.com/zeromicro/go-zero/core/logx"
 	"log"
@@ -34,38 +34,41 @@ func run() error {
 	if err := c.SetUp(); err != nil {
 		return err
 	}
+	defer logx.Close()
 	s, err := svc.New(c)
 	if err != nil {
 		return err
 	}
 	defer s.Close()
+	logx.Infow("service starting", logx.Field("service", c.Name))
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer cancel()
 	health := taskx.HealthServer(c.ListenOn, s.Ready)
 	var listenerError error
 	failed := make(chan error, 1)
 	go func() { failed <- health.ListenAndServe() }()
-	ticker := time.NewTicker(10 * time.Second)
-	defer ticker.Stop()
-	for {
-		call, stop := context.WithTimeout(ctx, 3*time.Second)
-		err = schedule.Submit(call, s.Client, c.Queue.Name, time.Now())
-		stop()
-		if err != nil && ctx.Err() == nil {
-			logx.Errorw("scheduler delivery unavailable; retrying current hourly slot")
+	// MySQL owns next_run_at. All replicas immediately see changes and recover
+	// due work after restarts without keeping stale process-local cron entries.
+	runner := cron.New(cron.WithChain(cron.SkipIfStillRunning(cron.DiscardLogger)))
+	scan := func() {
+		call, stop := context.WithTimeout(ctx, 4*time.Second)
+		defer stop()
+		if err := s.Runner.Scan(call); err != nil && ctx.Err() == nil {
+			logx.Errorw("schedule scan failed; due entries will be retried")
 		}
-		select {
-		case <-ctx.Done():
-		case err = <-failed:
-			if err != http.ErrServerClosed {
-				listenerError = err
-			}
-			cancel()
-		case <-ticker.C:
-			continue
-		}
-		break
 	}
+	runner.Schedule(cron.Every(5*time.Second), cron.FuncJob(scan))
+	scan()
+	runner.Start()
+	select {
+	case <-ctx.Done():
+	case err = <-failed:
+		if err != http.ErrServerClosed {
+			listenerError = err
+		}
+	}
+	cancel()
+	<-runner.Stop().Done()
 	stopCtx, stop := context.WithTimeout(context.Background(), 3*time.Second)
 	defer stop()
 	_ = health.Shutdown(stopCtx)

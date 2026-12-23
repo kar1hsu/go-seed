@@ -10,6 +10,11 @@ import (
 )
 
 const (
+	ScheduleRun      = "system.schedule.run"
+	ScheduleDelete   = "system.schedule.delete"
+	ScheduleUpdate   = "system.schedule.update"
+	ScheduleCreate   = "system.schedule.create"
+	ScheduleRead     = "system.schedule.read"
 	MenuRead         = "system.menu.read"
 	MenuUpdate       = "system.menu.update"
 	FileRead         = "system.file.read"

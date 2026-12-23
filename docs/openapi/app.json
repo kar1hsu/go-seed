@@ -10,7 +10,8 @@
   ],
   "swagger": "2.0",
   "info": {
-    "title": "GoSeed app API",
+    "description": "Member registration, authentication, sessions and profile management.",
+    "title": "Member API",
     "version": "v1"
   },
   "basePath": "/",

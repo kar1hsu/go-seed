@@ -5,12 +5,20 @@ Shutdown:
 ListenOn: ${TASK_HOST}:${SYSTEM_WORKER_PORT}
 Log:
   ServiceName: system-worker
-  Mode: console
+  Mode: ${LOG_MODE}
   Encoding: json
+  Path: logs/system-worker/${HOSTNAME}
+  Rotation: size
+  MaxSize: 20
+  MaxBackups: 4
+  KeepDays: 7
+  FileTimeFormat: "20060102-150405.000"
 Queue:
-  Addr: ${QUEUE_HOST}:${QUEUE_PORT}
-  Password: "${QUEUE_PASSWORD}"
-  DB: ${QUEUE_DB}
+  Addr: ${RABBITMQ_HOST}:${RABBITMQ_PORT}
+  User: "${RABBITMQ_USER}"
+  Password: "${RABBITMQ_PASSWORD}"
+  Vhost: "${RABBITMQ_VHOST}"
+  TLS: ${RABBITMQ_TLS}
   Name: ${QUEUE_NAME}
 MySQL:
   Host: ${MYSQL_HOST}

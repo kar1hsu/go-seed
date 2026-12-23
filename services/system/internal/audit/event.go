@@ -21,6 +21,10 @@ type Action struct{ Code, Name string }
 
 func Actions() []Action {
 	return []Action{
+		{resources.ScheduleRun, "立即执行定时任务"},
+		{resources.ScheduleDelete, "删除定时任务"},
+		{resources.ScheduleUpdate, "编辑与启停定时任务"},
+		{resources.ScheduleCreate, "新增定时任务"},
 		{resources.MenuUpdate, "调整菜单布局"},
 		{resources.FileUpload, "上传文件"}, {resources.FileDelete, "删除文件"}, {resources.TaskExport, "提交字典导出"}, {resources.TaskRetry, "重试任务"},
 		{resources.DictionaryCreate, "新增字典"}, {resources.DictionaryUpdate, "编辑与启停字典"}, {resources.DictionaryDelete, "删除字典"},
@@ -131,7 +135,11 @@ func Dictionary(d model.Dictionary, items []model.DictionaryItem) Snapshot {
 
 // Only ordinary business parameters belong in settings; deployment credentials stay outside this store.
 func Setting(s model.Setting) Snapshot {
-	return Snapshot{{"code", "配置键", []string{s.Code}}, {"name", "配置名称", []string{s.Name}}, {"description", "说明", []string{s.Description}}, {"type", "值类型", []string{s.Type}}, {"value", "配置值", []string{s.Value}}, {"enabled", "状态", []string{state(s.Enabled)}}}
+	fields := Snapshot{{"code", "配置键", []string{s.Code}}, {"name", "配置名称", []string{s.Name}}, {"description", "说明", []string{s.Description}}, {"type", "值类型", []string{s.Type}}, {"value", "配置值", []string{s.Value}}, {"enabled", "状态", []string{state(s.Enabled)}}}
+	if s.DictionaryCode != nil {
+		fields = append(fields, Field{"dictionaryCode", "关联字典", []string{*s.DictionaryCode}})
+	}
+	return fields
 }
 
 func File(f model.File) Snapshot {
@@ -152,4 +160,14 @@ func Menu(groups []model.MenuGroup) Snapshot {
 		fields = append(fields, Field{g.ID, g.Title, values})
 	}
 	return fields
+}
+
+func Schedule(s model.Schedule) Snapshot {
+	return Snapshot{
+		{"name", "计划名称", []string{s.Name}},
+		{"kind", "任务类型", []string{s.Kind}},
+		{"cron", "Cron 表达式", []string{s.Cron}},
+		{"misfire", "错过执行", []string{s.Misfire}},
+		{"enabled", "状态", []string{state(s.Enabled)}},
+	}
 }

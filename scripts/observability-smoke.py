@@ -10,13 +10,12 @@ import uuid
 from pathlib import Path
 from urllib import error, parse, request
 
-from env import environment
+from env import COMPOSE, PROJECT, environment
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SELECTOR = '{compose_project="goseed"}'
-COMPOSE = ['docker', 'compose', '--env-file', '.env', '-p', 'goseed',
-           '-f', 'deploy/compose/compose.yaml', '--profile', 'observability']
+SELECTOR = '{compose_project="' + PROJECT + '"}'
+PROFILE = [*COMPOSE, '--profile', 'observability']
 
 
 def require(condition, message):
@@ -190,7 +189,7 @@ class Smoke:
 
     def fault(self):
         def compose(action, service):
-            subprocess.run(COMPOSE + [action, service], cwd=ROOT, check=True)
+            subprocess.run(PROFILE + [action, service], cwd=ROOT, check=True)
 
         path = '/admin-api/v1/system/ping'
         try:

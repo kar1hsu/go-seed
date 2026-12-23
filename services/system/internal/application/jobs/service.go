@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/csv"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -15,7 +14,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hibiken/asynq"
 	"github.com/kar1hsu/go-seed/pkg/dbx"
 	"github.com/kar1hsu/go-seed/pkg/storage"
 	"github.com/kar1hsu/go-seed/pkg/xerr"
@@ -46,60 +44,32 @@ func New(store *repository.FilesTasks, rbac *repository.RBAC, auth *authorizatio
 // SetAuditRetention is applied once during explicit process assembly; 0 retains all logs.
 func (s *Service) SetAuditRetention(days int) { s.retentionDays = days }
 
-// Dispatch keeps the outbox until business completion. Periodic redelivery also repairs lost Redis data.
-func (s *Service) Dispatch(ctx context.Context, enqueue func(context.Context, *asynq.Task, ...asynq.Option) (*asynq.TaskInfo, error), queue string) error {
-	now := time.Now().UTC()
-	rows, err := s.store.PendingOutbox(ctx, now)
+// Dispatch publishes only a reserved snapshot. The terminal state and outbox
+// deletion are committed together, independently of broker acknowledgements.
+func (s *Service) Dispatch(ctx context.Context, publish func(context.Context, string, task.Payload) error) error {
+	rows, err := s.store.PendingOutbox(ctx)
 	if err != nil {
 		return err
 	}
 	for _, o := range rows {
-		job, err := s.store.Task(ctx, o.TaskID, false)
-		if err != nil {
-			return err
-		}
-		if job.Status == "succeeded" || job.Status == "failed" || job.Generation != o.Generation {
-			continue
-		}
-		reserved, err := s.store.ReserveDelivery(ctx, o, now)
+		reserved, err := s.store.ReserveDelivery(ctx, o)
 		if err != nil {
 			return err
 		}
 		if !reserved {
 			continue
 		}
-		id := fmt.Sprintf("job-%d-%d-delivery-%d", job.ID, job.Generation, o.Delivery+1)
-		_, err = enqueue(ctx, task.Message(job.ID, job.Generation), asynq.Queue(queue), asynq.TaskID(id), asynq.Timeout(time.Minute), asynq.MaxRetry(10), asynq.Retention(2*time.Minute))
-		if err != nil && !errors.Is(err, asynq.ErrTaskIDConflict) {
+		id := fmt.Sprintf("job-%d-%d-delivery-%d", o.TaskID, o.Generation, o.Delivery+1)
+		if err = publish(ctx, id, task.Payload{ID: o.TaskID, Generation: o.Generation}); err != nil {
 			return err
 		}
-		if err = s.store.Delivered(ctx, o, now); err != nil {
+		if err = s.store.Delivered(ctx, o); err != nil {
 			return err
 		}
 	}
 	return nil
 }
-func (s *Service) Schedule(ctx context.Context, data []byte) error {
-	var p task.Schedule
-	if err := json.Unmarshal(data, &p); err != nil || p.Slot <= 0 || p.Slot%3600 != 0 {
-		return asynq.SkipRetry
-	}
-	if p.Slot > time.Now().UTC().Truncate(time.Hour).Unix() {
-		return errors.New("schedule slot is ahead of the worker clock")
-	}
-	key := fmt.Sprintf("upload-cleanup:%d", p.Slot)
-	return s.rbac.Transaction(ctx, true, func(tx *repository.RBAC) error {
-		_, err := tx.FilesTasks().TaskByKey(ctx, key)
-		if err == nil {
-			return nil
-		}
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			return err
-		}
-		now := time.Now().UTC()
-		return tx.FilesTasks().CreateTask(ctx, &model.Task{Kind: task.Cleanup, DedupKey: key, Status: "pending", Generation: 1, MaxAttempts: 5, CreatedAt: now, UpdatedAt: now, NextRunAt: now})
-	})
-}
+
 func (s *Service) Process(ctx context.Context, p task.Payload) error {
 	var job *model.Task
 	err := s.store.Transaction(ctx, func(tx *repository.FilesTasks) error {
@@ -110,7 +80,10 @@ func (s *Service) Process(ctx context.Context, p task.Payload) error {
 		if err != nil {
 			return err
 		}
-		now := time.Now().UTC()
+		now, err := tx.Now(ctx)
+		if err != nil {
+			return err
+		}
 		if t.Generation != p.Generation || t.Status == "succeeded" || t.Status == "failed" || t.NextRunAt.After(now) || (t.Status == "running" && t.LeaseUntil != nil && t.LeaseUntil.After(now)) {
 			return nil
 		}
@@ -127,13 +100,13 @@ func (s *Service) Process(ctx context.Context, p task.Payload) error {
 		t.Attempts++
 		t.Status = "running"
 		t.UpdatedAt = now
-		lease := now.Add(2 * time.Minute)
+		lease := now.Add(repository.ExecutionLease)
 		t.LeaseUntil = &lease
 		if err = tx.SaveTask(ctx, t); err != nil {
 			return err
 		}
 		job = t
-		return nil
+		return tx.StartExecution(ctx, t)
 	})
 	if err != nil || job == nil {
 		return err
@@ -141,22 +114,25 @@ func (s *Service) Process(ctx context.Context, p task.Payload) error {
 	if id, err := trace.TraceIDFromHex(job.TraceID); err == nil {
 		ctx = trace.ContextWithSpanContext(ctx, trace.NewSpanContext(trace.SpanContextConfig{TraceID: id, Remote: true}))
 	}
-	runCtx, cancel := context.WithTimeout(ctx, 50*time.Second)
-	defer cancel()
+	runCtx, stop := s.keepLease(ctx, job)
+	defer stop()
 	var size int64
 	var sum string
 	switch job.Kind {
 	case task.Export:
 		size, sum, err = s.export(runCtx, job)
 	case task.Delete:
-		err = s.deleteFile(runCtx, job.FileID)
+		err = s.deleteFile(runCtx, job, job.FileID, time.Time{})
 	case task.Cleanup:
-		err = s.cleanup(runCtx)
+		err = s.cleanup(runCtx, job)
 	default:
 		err = xerr.New(codes.InvalidArgument)
 	}
 	if err == nil {
 		err = s.complete(runCtx, job, size, sum)
+		if errors.Is(err, errLostLease) {
+			return nil
+		}
 	}
 	if err == nil {
 		logx.WithContext(ctx).Infow("system task completed", logx.Field("taskId", job.ID), logx.Field("attempt", job.Attempts))
@@ -236,6 +212,9 @@ func (s *Service) export(ctx context.Context, job *model.Task) (int64, string, e
 	if f.Status != "pending" {
 		return 0, "", xerr.New(codes.FailedPrecondition)
 	}
+	if err = s.checkOwner(ctx, job); err != nil {
+		return 0, "", err
+	}
 	err = s.objects.Put(ctx, f.ObjectKey, bytes.NewReader(data.Bytes()), int64(data.Len()))
 	if err != nil && !errors.Is(err, storage.ErrExists) {
 		return 0, "", err
@@ -263,8 +242,12 @@ func (s *Service) complete(ctx context.Context, job *model.Task, size int64, sum
 		if err != nil {
 			return err
 		}
-		if !sameAttempt(current, job) {
-			return nil
+		now, err := r.Now(ctx)
+		if err != nil {
+			return err
+		}
+		if !sameAttempt(current, job, now) {
+			return errLostLease
 		}
 		if job.Kind == task.Export {
 			if err = s.authorized(ctx, tx, job.OwnerID); err != nil {
@@ -277,7 +260,7 @@ func (s *Service) complete(ctx context.Context, job *model.Task, size int64, sum
 			if f.Status != "pending" {
 				return xerr.New(codes.FailedPrecondition)
 			}
-			f.Status, f.Size, f.SHA256, f.UpdatedAt = "ready", size, sum, time.Now().UTC()
+			f.Status, f.Size, f.SHA256, f.UpdatedAt = "ready", size, sum, now
 			if err = r.SaveFile(ctx, f); err != nil {
 				return err
 			}
@@ -285,15 +268,15 @@ func (s *Service) complete(ctx context.Context, job *model.Task, size int64, sum
 		current.Status = "succeeded"
 		current.Error = ""
 		current.LeaseUntil = nil
-		current.UpdatedAt = time.Now().UTC()
+		current.UpdatedAt = now
 		if err = r.SaveTask(ctx, current); err != nil {
 			return err
 		}
 		return r.DropOutbox(ctx, current.ID)
 	})
 }
-func sameAttempt(a, b *model.Task) bool {
-	return a.Generation == b.Generation && a.Attempts == b.Attempts && a.Status == "running"
+func sameAttempt(a, b *model.Task, now time.Time) bool {
+	return a.LeaseUntil != nil && a.LeaseUntil.After(now) && a.Generation == b.Generation && a.Attempts == b.Attempts && a.Status == "running"
 }
 func (s *Service) failed(ctx context.Context, job *model.Task, cause error) error {
 	return s.store.Transaction(ctx, func(tx *repository.FilesTasks) error {
@@ -301,7 +284,11 @@ func (s *Service) failed(ctx context.Context, job *model.Task, cause error) erro
 		if err != nil {
 			return err
 		}
-		if !sameAttempt(current, job) {
+		now, err := tx.Now(ctx)
+		if err != nil {
+			return err
+		}
+		if !sameAttempt(current, job, now) {
 			return nil
 		}
 		permanent := false
@@ -317,11 +304,19 @@ func (s *Service) failed(ctx context.Context, job *model.Task, cause error) erro
 			permanent = true
 			message = "任务参数或关联文件状态无效"
 		}
+		if errors.Is(cause, errPartialCleanup) {
+			permanent = true
+			message = "部分文件清理失败或尚未完成，后续清理计划会继续处理"
+		}
 		current.Status = "pending"
 		current.Error = message
 		current.LeaseUntil = nil
-		current.UpdatedAt = time.Now().UTC()
+		current.UpdatedAt = now
 		current.NextRunAt = current.UpdatedAt.Add(time.Duration(1<<min(current.Attempts, 6)) * time.Second)
+		if errors.Is(cause, errDeletionBusy) {
+			current.NextRunAt = now.Add(repository.ExecutionLease)
+			current.Error = "文件已被其他任务领取，将在租约到期后重试"
+		}
 		if permanent || current.Attempts >= current.MaxAttempts {
 			current.Status = "failed"
 			if !permanent {
@@ -336,55 +331,4 @@ func (s *Service) failed(ctx context.Context, job *model.Task, cause error) erro
 		}
 		return tx.PutOutbox(ctx, current)
 	})
-}
-func (s *Service) deleteFile(ctx context.Context, id uint64) error {
-	f, err := s.store.File(ctx, id)
-	if err != nil {
-		return err
-	}
-	if f.Status == "deleted" {
-		return nil
-	}
-	if f.Status != "deleting" {
-		return xerr.New(codes.FailedPrecondition)
-	}
-	if err = s.objects.Delete(ctx, f.ObjectKey); err != nil {
-		return err
-	}
-	return s.store.MarkDeleted(ctx, id)
-}
-func (s *Service) cleanup(ctx context.Context) error {
-	cutoff := time.Now().UTC().Add(-24 * time.Hour)
-	// Bound a run; remaining rows are handled by the next hourly schedule.
-	rows, err := s.store.ExpiredUploads(ctx, cutoff)
-	if err != nil {
-		return err
-	}
-	var failures []error
-	for _, f := range rows {
-		if err = s.rbac.Transaction(ctx, true, func(tx *repository.RBAC) error { return tx.FilesTasks().MarkDeleting(ctx, f.ID, cutoff) }); err != nil {
-			return err
-		}
-		current, err := s.store.File(ctx, f.ID)
-		if err != nil {
-			return err
-		}
-		if current.Status == "deleting" {
-			if err = s.deleteFile(ctx, f.ID); err != nil {
-				if ctx.Err() != nil {
-					return ctx.Err()
-				}
-				// Do not let a permanently broken object monopolize the first batch.
-				if deferErr := s.store.DeferCleanup(ctx, f.ID, time.Now().UTC().Add(time.Hour)); deferErr != nil {
-					return deferErr
-				}
-				logx.WithContext(ctx).Errorw("file cleanup deferred", append(dbx.ErrorFields(err), logx.Field("fileId", f.ID))...)
-				failures = append(failures, fmt.Errorf("file %d cleanup failed", f.ID))
-			}
-		}
-	}
-	if s.retentionDays > 0 {
-		failures = append(failures, s.rbac.Audit().Prune(ctx, time.Now().UTC().AddDate(0, 0, -s.retentionDays)))
-	}
-	return errors.Join(append(failures, s.objects.CleanupTemporary(ctx, cutoff))...)
 }

@@ -23,6 +23,31 @@ func NewSystemServer(svcCtx *svc.ServiceContext) *SystemServer {
 	}
 }
 
+func (s *SystemServer) ListSchedules(ctx context.Context, in *pb.ListManagementRequest) (*pb.ListSchedulesResponse, error) {
+	l := logic.NewListSchedulesLogic(ctx, s.svcCtx)
+	return l.ListSchedules(in)
+}
+
+func (s *SystemServer) CreateSchedule(ctx context.Context, in *pb.CreateScheduleRequest) (*pb.AdminActionResponse, error) {
+	l := logic.NewCreateScheduleLogic(ctx, s.svcCtx)
+	return l.CreateSchedule(in)
+}
+
+func (s *SystemServer) UpdateSchedule(ctx context.Context, in *pb.UpdateScheduleRequest) (*pb.AdminActionResponse, error) {
+	l := logic.NewUpdateScheduleLogic(ctx, s.svcCtx)
+	return l.UpdateSchedule(in)
+}
+
+func (s *SystemServer) DeleteSchedule(ctx context.Context, in *pb.DeleteScheduleRequest) (*pb.AdminActionResponse, error) {
+	l := logic.NewDeleteScheduleLogic(ctx, s.svcCtx)
+	return l.DeleteSchedule(in)
+}
+
+func (s *SystemServer) RunSchedule(ctx context.Context, in *pb.RunScheduleRequest) (*pb.TaskResponse, error) {
+	l := logic.NewRunScheduleLogic(ctx, s.svcCtx)
+	return l.RunSchedule(in)
+}
+
 func (s *SystemServer) GetMenuTree(ctx context.Context, in *pb.GetMenuTreeRequest) (*pb.MenuTree, error) {
 	l := logic.NewGetMenuTreeLogic(ctx, s.svcCtx)
 	return l.GetMenuTree(in)

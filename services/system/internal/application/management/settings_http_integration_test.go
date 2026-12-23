@@ -29,6 +29,24 @@ func verifySettingsHTTP(t *testing.T, call func(string, string, string, any, boo
 	call("POST", "/system/dictionaries", root, dictBody, true, 409)
 	call("DELETE", path+"?revision="+url.QueryEscape(dict["revision"].(string)), root, nil, true, 409)
 	update := map[string]any{"name": "停用字典", "description": "Smoke fixture", "enabled": false, "revision": dict["revision"], "items": []any{}}
+	choice := map[string]any{"name": "HTTP选项", "code": prefix + "_choice", "description": "", "enabled": true, "type": "dictionary", "value": "Pending", "dictionaryCode": dict["code"]}
+	call("POST", "/system/settings", root, choice, true, 400)
+	choice["value"] = "pending"
+	created := call("POST", "/system/settings", root, choice, true, 201)
+	if created["valueLabel"] != "待处理" || created["dictionaryCode"] != dict["code"] || created["dictionaryName"] != dict["name"] {
+		t.Fatal("dictionary metadata missing in HTTP response")
+	}
+	call("PUT", path, root, update, true, 409)
+	choicePath := "/system/settings/" + created["id"].(string)
+	change := map[string]any{"name": "HTTP选项", "description": "", "enabled": false, "value": "wrong", "dictionaryCode": dict["code"], "revision": created["revision"]}
+	call("PUT", choicePath, root, change, true, 400)
+	change["value"] = "pending"
+	call("PUT", choicePath, root, change, true, 200)
+	filtered := call("GET", "/system/settings?keyword="+prefix+"_choice", root, nil, false, 200)["items"].([]any)[0].(map[string]any)
+	if filtered["valueLabel"] != "待处理" || filtered["value"] != "pending" || filtered["enabled"] != false {
+		t.Fatal("linked setting did not round-trip")
+	}
+	call("DELETE", choicePath+"?revision="+url.QueryEscape(filtered["revision"].(string)), root, nil, true, 200)
 	call("PUT", path, reader, update, true, 403)
 	call("PUT", path, root, update, true, 200)
 	call("PUT", path, root, update, true, 409)

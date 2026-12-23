@@ -2,21 +2,42 @@ package svc
 
 import (
 	"context"
-	"github.com/hibiken/asynq"
+	"database/sql"
+	"errors"
+	"time"
+
+	"github.com/kar1hsu/go-seed/pkg/dbx"
+	"github.com/kar1hsu/go-seed/services/system/internal/repository"
 	"github.com/kar1hsu/go-seed/services/system/scheduler/internal/config"
-	"github.com/redis/go-redis/v9"
+	"github.com/kar1hsu/go-seed/services/system/scheduler/internal/schedule"
+	"github.com/zeromicro/go-zero/core/stores/redis"
 )
 
 type ServiceContext struct {
-	Client *asynq.Client
-	Redis  *redis.Client
+	db     *sql.DB
+	cache  *redis.Redis
+	Runner *schedule.Runner
 }
 
 func New(c config.Config) (*ServiceContext, error) {
-	if err := c.Queue.Validate(); err != nil {
+	cache, err := redis.NewRedis(c.Cache)
+	if err != nil {
 		return nil, err
 	}
-	return &ServiceContext{Client: asynq.NewClient(c.Queue.Redis()), Redis: redis.NewClient(&redis.Options{Addr: c.Queue.Addr, Password: c.Queue.Password, DB: c.Queue.DB})}, nil
+	db, err := dbx.OpenMySQL(c.MySQL)
+	if err != nil {
+		return nil, err
+	}
+	pool, err := db.DB()
+	if err != nil {
+		return nil, err
+	}
+	return &ServiceContext{db: pool, cache: cache, Runner: schedule.New(repository.NewSchedules(db), cache, c.Mode, c.MySQL.Database, time.Local)}, nil
 }
-func (s *ServiceContext) Ready(ctx context.Context) error { return s.Redis.Ping(ctx).Err() }
-func (s *ServiceContext) Close()                          { s.Client.Close(); s.Redis.Close() }
+func (s *ServiceContext) Ready(ctx context.Context) error {
+	if !s.cache.PingCtx(ctx) {
+		return errors.New("scheduler Redis unavailable")
+	}
+	return s.db.PingContext(ctx)
+}
+func (s *ServiceContext) Close() { _ = s.db.Close() }

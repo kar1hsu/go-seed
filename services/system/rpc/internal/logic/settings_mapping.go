@@ -30,5 +30,9 @@ func dictionaryResponse(d *management.DictionaryDetail) *pb.DictionaryResponse {
 	return result
 }
 func settingRecord(s model.Setting) *pb.SettingRecord {
-	return &pb.SettingRecord{Id: strconv.FormatUint(s.ID, 10), Code: s.Code, Name: s.Name, Description: s.Description, Type: s.Type, Value: s.Value, Enabled: s.Enabled, Revision: management.Revision(s.UpdatedAt), CreatedAt: management.Revision(s.CreatedAt)}
+	record := &pb.SettingRecord{DictionaryName: s.DictionaryName, ValueLabel: s.ValueLabel, Id: strconv.FormatUint(s.ID, 10), Code: s.Code, Name: s.Name, Description: s.Description, Type: s.Type, Value: s.Value, Enabled: s.Enabled, Revision: management.Revision(s.UpdatedAt), CreatedAt: management.Revision(s.CreatedAt)}
+	if s.DictionaryCode != nil {
+		record.DictionaryCode = *s.DictionaryCode
+	}
+	return record
 }

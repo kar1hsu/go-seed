@@ -31,7 +31,7 @@ func (l *UpdateSettingLogic) UpdateSetting(in *pb.UpdateSettingRequest) (*pb.Adm
 	if err != nil {
 		return nil, err
 	}
-	input := management.SettingInput{Name: in.Name, Description: in.Description, Enabled: in.Enabled, Value: in.Value}
+	input := management.SettingInput{DictionaryCode: in.DictionaryCode, Name: in.Name, Description: in.Description, Enabled: in.Enabled, Value: in.Value}
 	err = l.svcCtx.Management.UpdateSetting(l.ctx, identity.RawToken(l.ctx), id, input, in.Revision)
 	return &pb.AdminActionResponse{}, err
 }

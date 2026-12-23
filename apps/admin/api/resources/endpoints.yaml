@@ -39,3 +39,8 @@
 - {method: put, path: '/admin-api/v1/member/users/{id}/status', permission: member.user.update_status}
 - {method: get, path: /admin-api/v1/system/menus, permission: system.menu.read}
 - {method: put, path: /admin-api/v1/system/menus, permission: system.menu.update}
+- {method: get, path: '/admin-api/v1/system/schedules', permission: system.schedule.read}
+- {method: post, path: '/admin-api/v1/system/schedules', permission: system.schedule.create, status: 201}
+- {method: put, path: '/admin-api/v1/system/schedules/{id}', permission: system.schedule.update}
+- {method: delete, path: '/admin-api/v1/system/schedules/{id}', permission: system.schedule.delete}
+- {method: post, path: '/admin-api/v1/system/schedules/{id}/run', permission: system.schedule.run, status: 202}

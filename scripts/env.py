@@ -4,10 +4,14 @@ import os
 import re
 import shlex
 
+ENV_FILE = '.env'
+PROJECT = 'goseed'
+COMPOSE = ['docker', 'compose', '--env-file', ENV_FILE, '-p', PROJECT, '-f', 'deploy/compose/compose.yaml']
+
 def environment(root=Path(__file__).resolve().parents[1]):
-    path = root / '.env'
+    path = root / ENV_FILE
     if not path.is_file():
-        raise SystemExit('Missing .env: cp .env.example .env')
+        raise SystemExit(f'Missing {ENV_FILE}. Run make init.')
     env = os.environ.copy()
     for line in ((path.parent / '.env.example').read_text() + '\n' + path.read_text()).splitlines():
         line = line.strip()
@@ -15,13 +19,13 @@ def environment(root=Path(__file__).resolve().parents[1]):
             continue
         key, sep, value = line.partition('=')
         if not sep or not re.fullmatch(r'[A-Z][A-Z0-9_]*', key):
-            raise SystemExit('Invalid .env entry (expected KEY=value)')
+            raise SystemExit(f'Invalid {ENV_FILE} entry (expected KEY=value)')
         values = shlex.split(value, comments=True)
         if len(values) > 1:
-            raise SystemExit(f'Quote spaces in .env value: {key}')
+            raise SystemExit(f'Quote spaces in {ENV_FILE} value: {key}')
         env[key] = values[0] if values else ''
     # Shell overrides for host-side runtime settings; credentials stay scoped.
-    for key in ('TZ', 'OTEL_ENDPOINT'):
+    for key in ('TZ', 'OTEL_ENDPOINT', 'LOG_MODE', 'GRAFANA_ENABLED', 'COMPOSE_OTEL_ENDPOINT'):
         env[key] = os.environ.get(key, env[key])
     return env
 
@@ -53,3 +57,22 @@ def service_environment(source, service, extra=()):
             required = {key for key in required if key == password or not any(part in key for part in ('_TOKEN_', '_REFRESH_KEY', 'SECRET', 'PASSWORD', '_KEY'))}
     allowed = _HOST_KEYS | required | {'TZ'} | set(extra)
     return {key: value for key, value in source.items() if key in allowed}
+
+def prepare_logs(root, gid):
+    """Keep log files private to the checkout and writable by nonroot containers."""
+    if gid <= 0:
+        raise SystemExit('LOG_GID must be a non-root group. Run make init.')
+    logs = root / 'logs'
+    if logs.is_symlink():
+        raise SystemExit('Refusing a symlinked logs directory')
+    logs.mkdir(mode=0o700, exist_ok=True)
+    for name in (*_CONFIGS, 'gateway'):
+        directory = logs / name
+        if directory.is_symlink() or (directory.exists() and not directory.is_dir()):
+            raise SystemExit(f'Expected a real log directory: {directory}')
+        if not directory.exists():
+            directory.mkdir(mode=0o700)
+            # Preserve the host owner. Distroless gets this one supplementary group.
+            if directory.stat().st_gid != gid:
+                os.chown(directory, -1, gid)
+            directory.chmod(0o755 if name == 'gateway' else 0o2770)
