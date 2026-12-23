@@ -13,7 +13,7 @@ import (
 )
 
 func TestAccessTokenClaims(t *testing.T) {
-	cfg := testidentity.Config(5, "admin", "go-seed-admin", "go-seed-admin-api", 15*time.Minute)
+	cfg := testidentity.Config(5, "admin", "shop-admin", "shop-admin-api", 15*time.Minute)
 	signer, err := identity.NewSigner(cfg)
 	if err != nil {
 		t.Fatal(err)

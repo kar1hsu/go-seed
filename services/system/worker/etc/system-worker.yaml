@@ -1,5 +1,5 @@
 Name: system-worker
-Mode: ${GOSEED_MODE}
+Mode: ${ENV_MODE}
 Shutdown:
   WaitTime: 20s
 ListenOn: ${TASK_HOST}:${SYSTEM_WORKER_PORT}

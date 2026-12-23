@@ -80,7 +80,7 @@ func NewServiceContext(c config.Config) (*ServiceContext, error) {
 		cleanup()
 		return nil, err
 	}
-	limiter := authlimit.New(cache, "goseed:"+c.Mode+":member:auth:", c.LoginPerMinute, c.RegisterPerMinute)
+	limiter := authlimit.New(cache, c.Tokens.Issuer+":"+c.Mode+":auth:", c.LoginPerMinute, c.RegisterPerMinute)
 	auth, err := account.New(repository.NewAuth(db), tokens, c.RefreshTTL, limiter.Allow)
 	if err != nil {
 		cleanup()
@@ -94,7 +94,9 @@ func (s *ServiceContext) Ready(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err = pool.PingContext(ctx); err != nil {
+	// An empty, migrated member database is ready before its first registration.
+	var hasMembers bool
+	if err = pool.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM users)").Scan(&hasMembers); err != nil {
 		return err
 	}
 	if !s.Cache.PingCtx(ctx) {

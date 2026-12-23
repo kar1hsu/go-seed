@@ -1,6 +1,9 @@
 Name: system-rpc
 ListenOn: ${SYSTEM_RPC_HOST}:${SYSTEM_RPC_PORT}
-Mode: ${GOSEED_MODE}
+Mode: ${ENV_MODE}
+Shutdown:
+  WrapUpTime: 2s
+  WaitTime: 70s
 Timeout: 2000
 Health: true
 Telemetry:
@@ -31,8 +34,8 @@ Tokens:
   PublicKey: "${ADMIN_TOKEN_PUBLIC_KEY}"
   PrivateKey: "${ADMIN_TOKEN_PRIVATE_KEY}"
   RefreshKey: "${ADMIN_REFRESH_KEY}"
-  Issuer: go-seed-admin
-  Audience: go-seed-admin-api
+  Issuer: "${APP_NAMESPACE}-admin"
+  Audience: "${APP_NAMESPACE}-admin-api"
   AccessTTL: 15m
 RefreshTTL: 168h
 AdminAPISecret: "${ADMIN_RPC_SECRET}"

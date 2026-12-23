@@ -436,7 +436,7 @@ type PingResponse struct {
 }
 
 type RefreshRequest struct {
-	RetryKey string `header:"X-GoSeed-Refresh-Key,optional"`
+	RetryKey string `header:"X-Refresh-Key,optional"`
 }
 
 type RoleListData struct {

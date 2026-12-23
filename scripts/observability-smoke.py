@@ -66,7 +66,7 @@ class Smoke:
             url += '?' + parse.urlencode(query)
         hdr = {'Accept': 'application/json', **(headers or {})}
         if body is not None:
-            hdr.update({'Content-Type': 'application/json', 'X-GoSeed-CSRF': '1'})
+            hdr.update({'Content-Type': 'application/json', 'X-CSRF': '1'})
         req = request.Request(url, headers=hdr, data=None if body is None else json.dumps(body).encode())
         try:
             res = self.http.open(req, timeout=5)

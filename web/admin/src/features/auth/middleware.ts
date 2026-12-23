@@ -16,7 +16,7 @@ export function authMiddleware(
     async onRequest({ request }) {
       const path = new URL(request.url).pathname
       if (!['GET', 'HEAD'].includes(request.method))
-        request.headers.set('X-GoSeed-CSRF', '1')
+        request.headers.set('X-CSRF', '1')
       if (
         !publicAuth.has(path) &&
         path !== '/admin-api/v1/system/ping' &&

@@ -20,14 +20,15 @@ func Up(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 	defer conn.Close()
+	const lock = "SHA2(CONCAT('schema:', DATABASE()), 256)"
 	var locked int
-	if err = conn.QueryRowContext(ctx, "SELECT GET_LOCK('goseed_member_schema', 30)").Scan(&locked); err != nil {
+	if err = conn.QueryRowContext(ctx, "SELECT GET_LOCK("+lock+", 30)").Scan(&locked); err != nil {
 		return err
 	}
 	if locked != 1 {
 		return fmt.Errorf("migration lock unavailable")
 	}
-	defer conn.ExecContext(context.Background(), "SELECT RELEASE_LOCK('goseed_member_schema')")
+	defer conn.ExecContext(context.Background(), "SELECT RELEASE_LOCK("+lock+")")
 	provider, err := goose.NewProvider(goose.DialectMySQL, db, files, goose.WithDisableGlobalRegistry(true))
 	if err != nil {
 		return err

@@ -25,12 +25,12 @@ Member 是独立业务领域。后台账号用于管理，会员账号用于 C �
 
 ## 身份与会话
 
-- 会员 access JWT：EdDSA（Ed25519），默认 15 分钟，`kind=member`、issuer `go-seed-member`、audience `go-seed-app-api`，由 member-rpc 使用独立 `MEMBER_TOKEN_PRIVATE_KEY` 签发，app-api 只持有 `MEMBER_TOKEN_PUBLIC_KEY` 验签。刷新恢复另用 `MEMBER_REFRESH_KEY`。
+- 会员 access JWT：EdDSA（Ed25519），默认 15 分钟，`kind=member`、issuer `${APP_NAMESPACE}-member`、audience `${APP_NAMESPACE}-app-api`，由 member-rpc 使用独立 `MEMBER_TOKEN_PRIVATE_KEY` 签发，app-api 只持有 `MEMBER_TOKEN_PUBLIC_KEY` 验签。刷新恢复另用 `MEMBER_REFRESH_KEY`。
 - 会员 refresh token：随机值，数据库只保存 SHA-256 摘要。会话默认 7 天绝对有效期，刷新不延长整个会话寿命。
-- Cookie：`goseed_mini_member_refresh`，Host-only、HttpOnly、SameSite=Strict、Path `/api/v1/auth`。生产启用 `MEMBER_COOKIE_SECURE=true` 并使用 HTTPS。
-- 所有写请求要求 `X-GoSeed-CSRF: 1`。浏览器来源必须在 `MEMBER_ALLOWED_ORIGINS`。默认不启用跨域 CORS。C 端页面使用同源代理。CLI 仍需 CSRF 请求头。
+- Cookie：`mini_member_refresh`，Host-only、HttpOnly、SameSite=Strict、Path `/api/v1/auth`。生产启用 `MEMBER_COOKIE_SECURE=true` 并使用 HTTPS。
+- 所有写请求要求 `X-CSRF: 1`。浏览器来源必须在 `MEMBER_ALLOWED_ORIGINS`。默认不启用跨域 CORS。C 端页面使用同源代理。CLI 仍需 CSRF 请求头。
 - JWT 仅作入口校验。member-rpc 从主库确认账号启用、token version、session 未撤销且未过期。退出、改密和停用后，新请求不能沿用旧 JWT。
-- refresh token 只能消费一次。并行刷新可能触发重放保护，客户端必须串行刷新。为同一次刷新生成并复用 `X-GoSeed-Refresh-Key`（32 字节随机 base64url，43 字符，无 padding），可在 60 秒内取回尚未消费的同一后继 token。未携带标识的旧客户端保持严格重用检测。标识在结果未知时保留，成功后清除。不能用新标识重试旧 Cookie。
+- refresh token 只能消费一次。并行刷新可能触发重放保护，客户端必须串行刷新。为同一次刷新生成并复用 `X-Refresh-Key`（32 字节随机 base64url，43 字符，无 padding），可在 60 秒内取回尚未消费的同一后继 token。没有重试标识时按严格重用检测处理。标识在结果未知时保留，成功后清除。不能用新标识重试旧 Cookie。
 
 会员不使用管理员的 Cookie、密钥、权限或会话表。会员 JWT 无法用于后台。管理员 JWT 无法作为会员访问 `/me`。
 
@@ -67,16 +67,16 @@ MySQL 实例可以共用，逻辑数据库与账号分开。member 数据库包�
   payload=$(printf '%s' "$password" | jq -Rs --arg username "$username" '{username: $username, password: .}')
   unset password
   printf '%s' "$payload" | jq '. + {nickname: "示例会员"}' |
-    curl -fsS -H 'Content-Type: application/json' -H 'X-GoSeed-CSRF: 1' \
+    curl -fsS -H 'Content-Type: application/json' -H 'X-CSRF: 1' \
       --data-binary @- "$member_url/api/v1/auth/register"
   access=$(printf '%s' "$payload" |
-    curl -fsS -c "$cookies" -H 'Content-Type: application/json' -H 'X-GoSeed-CSRF: 1' \
+    curl -fsS -c "$cookies" -H 'Content-Type: application/json' -H 'X-CSRF: 1' \
       --data-binary @- "$member_url/api/v1/auth/login" | jq -er '.data.accessToken')
   unset payload
   curl -fsS -H "Authorization: Bearer $access" "$member_url/api/v1/me"
-  curl -fsS -b "$cookies" -c "$cookies" -H 'X-GoSeed-CSRF: 1' \
+  curl -fsS -b "$cookies" -c "$cookies" -H 'X-CSRF: 1' \
     -X POST "$member_url/api/v1/auth/refresh" | jq '{code, traceId}'
-  curl -fsS -b "$cookies" -H 'X-GoSeed-CSRF: 1' -X POST "$member_url/api/v1/auth/logout"
+  curl -fsS -b "$cookies" -H 'X-CSRF: 1' -X POST "$member_url/api/v1/auth/logout"
 )
 ```
 

@@ -6,10 +6,11 @@
 
 ```mermaid
 flowchart TB
-  Admin[Vue 管理端] -->|/admin-api/| Edge[Nginx]
-  App[C 端调用方] -->|/api/| Edge
-  Edge --> AdminAPI[admin-api]
-  Edge --> AppAPI[app-api]
+  Admin[浏览器] --> Edge[gateway]
+  App[C 端调用方] --> Edge
+  Edge -->|页面与静态资源| Web[admin-web]
+  Edge -->|/admin-api/| AdminAPI[admin-api]
+  Edge -->|/api/| AppAPI[app-api]
   AdminAPI --> System[system-rpc]
   AdminAPI --> Member[member-rpc]
   AppAPI --> Member
@@ -28,12 +29,16 @@ flowchart TB
   Queue -->|清理触发与业务消息| Worker
 ```
 
-Compose 在根路径 `/` 提供管理端静态资源。两套 API 都能探测 system 与 member 就绪状态。`/healthz` 表示进程存活，`/readyz` 检查依赖。`GET /admin-api/v1/system/ping` 与 `GET /api/v1/system/ping` 测试 RPC 连通性，不能据此判断数据库是否迁移完毕。
+[网关](../../deploy/nginx/default.conf)统一接收同源请求。后台默认挂载在 `/admin/`，可通过 `ADMIN_WEB_PATH` 调整。页面和静态资源由独立内网的 [admin-web](../../deploy/nginx/admin-web.conf) 提供，更新 Vue 可[独立发布](deployment.md#仅发布后台页面)。两套 API 使用服务地址连接 RPC。默认 Compose 通过 Docker DNS 查找容器，无需 etcd。
+
+API 的 `/healthz` 检查进程，`/readyz` 检查下游依赖，停机时提前返回 503。system 检查管理员初始化状态，member 检查会员表。Ping 验证 RPC 连通性，完整迁移版本由启动流程另行核对。
 
 ## 服务边界
 
 | 进程 | 职责 | 依赖 |
 | --- | --- | --- |
+| gateway | 分流同源请求、设置响应头、记录访问日志 | admin-web、admin-api、app-api |
+| admin-web | 提供 Vue 页面、静态资源及前端路由回退 | 只读挂载的前端版本目录 |
 | [admin-api](../../apps/admin/api/README.md) | 管理员入口、会话 Cookie、后台接口、授权后的文件流 | system 与 member RPC、文件存储 |
 | [app-api](../../apps/app/api/README.md) | 会员注册登录、个人资料、会话与基础探测 | member RPC、system 探测 |
 | [system-rpc](../../services/system/README.md#rpc-调用范围) | 管理员、策略、菜单、审计、字典、配置、文件和任务 | system 数据库、Redis、存储 |

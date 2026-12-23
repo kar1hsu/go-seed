@@ -1,7 +1,7 @@
 syntax = "v1"
 type (
  MemberRefreshRequest {
- RetryKey string `header:"X-GoSeed-Refresh-Key,optional"`
+ RetryKey string `header:"X-Refresh-Key,optional"`
  }
  RegisterMemberRequest {
   Username string `json:"username"`

@@ -2,15 +2,16 @@ SHELL := /bin/bash
 export PATH := $(CURDIR)/.tools/bin:$(PATH)
 COMPOSE := docker compose --env-file .env.mini -p goseed-mini -f deploy/compose/compose.yaml
 
-.PHONY: help tools doctor infra-up infra-down dev build-go build check test gen gen-api gen-rpc gen-web verify-gen smoke compose-up compose-down
+.PHONY: help up tools doctor infra-start infra-up infra-down dev build-go build check test gen gen-api gen-rpc gen-web verify-gen smoke compose-up compose-down
 help:
-	@echo 'new MODULE=... init logs logs-smoke tools doctor infra-up infra-down migrate bootstrap dev gen check test test-auth test-rbac test-member test-storage test-runtime sync-resources build smoke auth-smoke rbac-smoke member-smoke compose-up compose-migrate compose-bootstrap compose-down observability-up observability-down observability-smoke test-observability'
+	@echo 'up web-publish web-rollback new MODULE=... init logs logs-smoke tools doctor infra-start infra-up infra-down migrate bootstrap dev gen check test test-auth test-rbac test-member test-storage test-runtime sync-resources build smoke auth-smoke rbac-smoke member-smoke compose-up compose-migrate compose-bootstrap compose-down observability-up observability-down observability-smoke test-observability'
 tools:
 	bash scripts/install-tools.sh
 doctor:
 	bash scripts/doctor.sh
-infra-up:
+infra-start:
 	$(COMPOSE) up -d --wait mysql redis
+infra-up: infra-start
 	python3 scripts/provision-member.py
 infra-down:
 	$(COMPOSE) stop mysql redis
@@ -26,7 +27,7 @@ build-go:
 dev: build-go
 	python3 scripts/dev.py
 build: build-go
-	pnpm --dir web/admin build
+	python3 scripts/web.py --build-local
 check:
 	node web/admin/scripts/resources.mjs --check
 	python3 scripts/check.py
@@ -50,10 +51,18 @@ verify-gen:
 	python3 scripts/verify-gen.py
 smoke:
 	python3 scripts/smoke.py
-compose-up: infra-up
-	python3 scripts/stack.py
+up:
+	python3 -u scripts/up.py
+compose-up:
+	python3 -u scripts/up.py --build
 compose-down:
 	$(COMPOSE) --profile '*' down
+
+.PHONY: web-publish web-rollback
+web-publish:
+	python3 scripts/web.py
+web-rollback:
+	python3 scripts/web.py --rollback
 
 .PHONY: new logs logs-smoke
 # Keep user input as data even for values containing make expansion syntax.
@@ -65,7 +74,7 @@ new:
 	python3 scripts/new.py
 logs:
 	@shopt -s nullglob; files=(logs/*/{access,error}.log logs/*/*/{access,error}.log); \
-	  if (( $${#files[@]} == 0 )); then echo "No logs yet. Start services with make compose-up."; exit 1; fi; \
+	  if (( $${#files[@]} == 0 )); then echo "No logs yet. Start services with make up."; exit 1; fi; \
 	  exec tail -n 10 -F "$${files[@]}"
 logs-smoke:
 	python3 scripts/logs-smoke.py
@@ -113,8 +122,8 @@ member-smoke:
 	python3 scripts/test-member.py --http
 
 .PHONY: observability-up observability-down observability-smoke test-observability
-observability-up: infra-up
-	GRAFANA_ENABLED=true python3 scripts/stack.py
+observability-up:
+	GRAFANA_ENABLED=true python3 -u scripts/up.py
 observability-down:
 	python3 scripts/stack.py --disable
 observability-smoke:

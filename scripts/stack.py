@@ -31,19 +31,18 @@ def apply(settings, disable=False):
 
     profile = ['--profile', 'observability']
     if disable:
-        # Keep a host-only development session host-only. Refresh the gateway
-        # alongside the APIs because nginx resolves its upstreams at startup.
+        # A host-only development session must stay host-only.
         running = set(compose('ps', '--status', 'running', '--services', capture=True).split())
-        targets = [name for name in TRACED + ['gateway'] if name in running]
+        targets = [name for name in TRACED if name in running]
         if targets:
             compose('up', '-d', '--no-build', '--no-deps', '--wait', *targets)
     else:
-        compose(*(profile if enabled else []), 'up', '-d', '--build', '--wait')
+        compose(*(profile if enabled else []), 'up', '-d', '--no-build', '--wait')
     if not enabled:
         compose(*profile, 'stop', *OBSERVABILITY)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--disable', action='store_true')
+    parser.add_argument('--disable', action='store_true', required=True)
     apply(environment(), parser.parse_args().disable)

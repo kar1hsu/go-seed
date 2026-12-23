@@ -48,7 +48,7 @@
 
 ## 管理接口
 
-HTTP 前缀 `/admin-api/v1/system`，所有管理接口要求管理员 Bearer token。写操作另要求 `X-GoSeed-CSRF: 1` 和同源策略。
+HTTP 前缀 `/admin-api/v1/system`，所有管理接口要求管理员 Bearer token。写操作另要求 `X-CSRF: 1` 和同源策略。
 
 | 方法/路径 | 行为 |
 | --- | --- |

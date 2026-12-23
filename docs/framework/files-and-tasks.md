@@ -9,12 +9,12 @@
 | `/system/files` | 上传、预览、下载和删除本人私有文件 |
 | `/system/tasks` | 查询执行结果、申请字典导出、重试失败任务 |
 
-文件及任务 HTTP 路径以 `/admin-api/v1` 开头。下文省略该前缀时，从 `/system/` 开始。所有写请求都需要管理员身份和 `X-GoSeed-CSRF: 1`。授权说明见[角色管理](authorization.md)，完整请求结构见[管理端契约](../../apps/admin/api/desc/system/files.api)。
+文件及任务 HTTP 路径以 `/admin-api/v1` 开头。下文省略该前缀时，从 `/system/` 开始。所有写请求都需要管理员身份和 `X-CSRF: 1`。授权说明见[角色管理](authorization.md)，完整请求结构见[管理端契约](../../apps/admin/api/desc/system/files.api)。
 
 ## 文件上传与下载
 
 1. `POST /admin-api/v1/system/files` 提交 `{ "name": "notes.txt", "size": 5, "contentType": "text/plain" }`，返回 201 与 `data.record.id`。
-2. `PUT /admin-api/v1/system/files/{id}/content` 以 `application/octet-stream` 上传原始字节。请求必须带 Bearer 和 `X-GoSeed-CSRF: 1`。
+2. `PUT /admin-api/v1/system/files/{id}/content` 以 `application/octet-stream` 上传原始字节。请求必须带 Bearer 和 `X-CSRF: 1`。
 3. API 通过 RPC 校验上传人的当前会话、权限、文件归属及有效期，随后写入不可覆盖的存储对象。RPC 从存储重新读取大小、实际类型和 SHA-256，原子提交可用状态与上传审计。
 4. `GET /admin-api/v1/system/files/{id}/content` 校验当前登录和归属后返回 attachment。成功响应是二进制，不套 JSON envelope。内容强制 `application/octet-stream`、`nosniff` 与 `private, no-store`。
 5. `DELETE /admin-api/v1/system/files/{id}` 返回 202。在同一事务标记不可下载、创建删除任务、写 outbox 与审计。物理对象由 worker 幂等删除。
@@ -71,7 +71,7 @@ scheduler 每 10 秒尝试投递当前 UTC 小时的清理触发消息。同一�
 
 部署默认运行一份 scheduler，更新时先停旧实例。调度与业务均有去重保护。短暂队列故障恢复后补当前小时，长时间停机不会回放全部历史小时。任务清理以当前数据为准，无需逐小时补跑。Mini 只提供代码声明的小时清理，后台可以查看任务和重试失败记录。需要可编辑的计划和多副本调度时选择 `main`。
 
-`QUEUE_HOST/PORT/PASSWORD/DB/NAME` 配置 Asynq，默认开发 Redis DB 1、队列 `goseed_mini_dev_system`。其他环境使用不同名称与凭证。生产队列使用独立 Redis、持久化和 `noeviction`。`make dev` 启动六个 Go 进程和 Vite。`make compose-up` 启动包含 worker/scheduler 的完整环境。worker 与 scheduler 的健康端口默认 19301 / 19302，Compose 只发布到回环地址。停止时先退出投递循环、关闭接收与在途任务，再关闭连接。超时工作由持久化租约恢复。
+`QUEUE_HOST/PORT/PASSWORD/DB/NAME` 配置 Asynq，默认开发 Redis DB 1、队列 `goseed_mini_dev_system`。其他环境使用不同名称与凭证。生产队列使用独立 Redis、持久化和 `noeviction`。`make dev` 启动六个 Go 进程和 Vite。`make up` 启动包含 worker/scheduler 的完整环境。worker 与 scheduler 的健康端口默认 19301 / 19302，Compose 只发布到回环地址。停止时先退出投递循环、关闭接收与在途任务，再关闭连接。超时工作由持久化租约恢复。
 
 ## 扩展与验证
 
