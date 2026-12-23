@@ -1,0 +1,12 @@
+syntax = "v1"
+
+info (
+	title:          "Member API"
+	description:    "Member registration, authentication, sessions and profile management."
+	version:        "v1"
+	useDefinitions: true
+)
+
+import "base.api"
+import "system/ping.api"
+import "member/auth.api"

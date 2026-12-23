@@ -1,0 +1,41 @@
+- {method: get, path: '/admin-api/v1/system/ping', access: public}
+- {method: post, path: '/admin-api/v1/auth/login', access: public}
+- {method: post, path: '/admin-api/v1/auth/refresh', access: cookie}
+- {method: post, path: '/admin-api/v1/auth/logout', access: cookie}
+- {method: get, path: '/admin-api/v1/auth/me', access: session}
+- {method: post, path: '/admin-api/v1/auth/password', access: session}
+- {method: get, path: '/admin-api/v1/system/administrators', permission: system.user.read}
+- {method: post, path: '/admin-api/v1/system/administrators', permission: system.user.create, status: 201}
+- {method: patch, path: '/admin-api/v1/system/administrators/{id}', permission: system.user.update}
+- {method: put, path: '/admin-api/v1/system/administrators/{id}/roles', permission: system.user.assign_role}
+- {method: get, path: '/admin-api/v1/system/roles', permission: system.role.read}
+- {method: post, path: '/admin-api/v1/system/roles', permission: system.role.create, status: 201}
+- {method: patch, path: '/admin-api/v1/system/roles/{id}', permission: system.role.update}
+- {method: put, path: '/admin-api/v1/system/roles/{id}/permissions', permission: system.role.grant}
+- {method: delete, path: '/admin-api/v1/system/roles/{id}', permission: system.role.delete}
+- {method: get, path: '/admin-api/v1/system/permissions', permission: system.role.read}
+- {method: get, path: '/admin-api/v1/system/audit-logs', permission: system.audit.read}
+- {method: get, path: '/admin-api/v1/system/audit-logs/{id}', permission: system.audit.read}
+- {method: get, path: '/admin-api/v1/system/dictionaries', permission: system.dictionary.read}
+- {method: post, path: '/admin-api/v1/system/dictionaries', permission: system.dictionary.create, status: 201}
+- {method: put, path: '/admin-api/v1/system/dictionaries/{id}', permission: system.dictionary.update}
+- {method: delete, path: '/admin-api/v1/system/dictionaries/{id}', permission: system.dictionary.delete}
+- {method: get, path: '/admin-api/v1/system/settings', permission: system.setting.read}
+- {method: post, path: '/admin-api/v1/system/settings', permission: system.setting.create, status: 201}
+- {method: put, path: '/admin-api/v1/system/settings/{id}', permission: system.setting.update}
+- {method: delete, path: '/admin-api/v1/system/settings/{id}', permission: system.setting.delete}
+- {method: get, path: '/admin-api/v1/system/dictionaries/{id}', permission: system.dictionary.read}
+- {method: get, path: '/admin-api/v1/system/files', permission: system.file.read}
+- {method: post, path: '/admin-api/v1/system/files', permission: system.file.upload, status: 201}
+- {method: put, path: '/admin-api/v1/system/files/{id}/content', permission: system.file.upload, requestBody: binary}
+- {method: get, path: '/admin-api/v1/system/files/{id}/content', permission: system.file.read, responseBody: binary}
+- {method: delete, path: '/admin-api/v1/system/files/{id}', permission: system.file.delete, status: 202}
+- {method: get, path: '/admin-api/v1/system/tasks', permission: system.task.read}
+- {method: post, path: '/admin-api/v1/system/tasks/dictionary-export', permission: system.task.export, status: 202}
+- {method: post, path: '/admin-api/v1/system/tasks/{id}/retry', permission: system.task.retry, status: 202}
+
+- {method: get, path: /admin-api/v1/member/users, permission: member.user.read}
+- {method: get, path: '/admin-api/v1/member/users/{id}', permission: member.user.read}
+- {method: put, path: '/admin-api/v1/member/users/{id}/status', permission: member.user.update_status}
+- {method: get, path: /admin-api/v1/system/menus, permission: system.menu.read}
+- {method: put, path: /admin-api/v1/system/menus, permission: system.menu.update}

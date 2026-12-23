@@ -1,0 +1,49 @@
+Name: app-api
+Host: ${API_HOST}
+Port: ${APP_API_PORT}
+Mode: ${GOSEED_MODE}
+Timeout: 3000
+TraceIgnorePaths: [/healthz, /readyz]
+Telemetry:
+  Endpoint: "${OTEL_ENDPOINT}"
+  Batcher: otlpgrpc
+Log:
+  ServiceName: app-api
+  Mode: ${LOG_MODE}
+  Encoding: json
+  Path: logs/app-api
+  Rotation: size
+  MaxSize: 20
+  MaxBackups: 4
+  KeepDays: 7
+  FileTimeFormat: "20060102-150405.000"
+SystemRPC:
+  Endpoints:
+    - ${SYSTEM_RPC_HOST}:${SYSTEM_RPC_PORT}
+  NonBlock: true
+  Timeout: 2000
+
+MaxBytes: 16384
+MemberRPC:
+  Endpoints: ["${MEMBER_RPC_HOST}:${MEMBER_RPC_PORT}"]
+  NonBlock: true
+  Timeout: 3000
+MemberCredential:
+  Name: app-api
+  Secret: "${MEMBER_APP_RPC_SECRET}"
+Tokens:
+  Kind: member
+  PublicKey: "${MEMBER_TOKEN_PUBLIC_KEY}"
+  Issuer: go-seed-member
+  Audience: go-seed-app-api
+CookieSecure: ${MEMBER_COOKIE_SECURE}
+AllowedOrigins: "${MEMBER_ALLOWED_ORIGINS}"
+
+TrustedProxies: ${TRUSTED_PROXY_CIDRS}
+
+SystemTLS:
+  CAFile: "${RPC_TLS_CA}"
+  ServerName: "${SYSTEM_RPC_TLS_NAME}"
+MemberTLS:
+  CAFile: "${RPC_TLS_CA}"
+  ServerName: "${MEMBER_RPC_TLS_NAME}"

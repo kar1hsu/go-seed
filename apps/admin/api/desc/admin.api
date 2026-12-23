@@ -1,0 +1,18 @@
+syntax = "v1"
+
+info (
+	title:          "Admin API"
+	description:    "Administrator authentication, system management and member administration."
+	version:        "v1"
+	useDefinitions: true
+)
+
+import "base.api"
+import "system/ping.api"
+import "system/menu.api"
+import "auth/auth.api"
+import "system/management.api"
+import "system/audit.api"
+import "system/settings.api"
+import "system/files.api"
+import "member/users.api"

@@ -1,0 +1,62 @@
+Name: admin-api
+Host: ${API_HOST}
+Port: ${ADMIN_API_PORT}
+Mode: ${GOSEED_MODE}
+Timeout: 3000
+TraceIgnorePaths: [/healthz, /readyz]
+Telemetry:
+  Endpoint: "${OTEL_ENDPOINT}"
+  Batcher: otlpgrpc
+Log:
+  ServiceName: admin-api
+  Mode: ${LOG_MODE}
+  Encoding: json
+  Path: logs/admin-api
+  Rotation: size
+  MaxSize: 20
+  MaxBackups: 4
+  KeepDays: 7
+  FileTimeFormat: "20060102-150405.000"
+SystemRPC:
+  Endpoints:
+    - ${SYSTEM_RPC_HOST}:${SYSTEM_RPC_PORT}
+  NonBlock: true
+  Timeout: 2000
+
+MaxBytes: 16384
+Tokens:
+  PublicKey: "${ADMIN_TOKEN_PUBLIC_KEY}"
+  Issuer: go-seed-admin
+  Audience: go-seed-admin-api
+RPCCredential:
+  Name: admin-api
+  Secret: "${ADMIN_RPC_SECRET}"
+CookieSecure: ${ADMIN_COOKIE_SECURE}
+AllowedOrigins: "${ADMIN_ALLOWED_ORIGINS}"
+
+Storage:
+  Driver: ${STORAGE_DRIVER}
+  Root: ${STORAGE_ROOT}
+  Endpoint: "${S3_ENDPOINT}"
+  Bucket: "${S3_BUCKET}"
+  AccessKey: "${S3_ACCESS_KEY}"
+  SecretKey: "${S3_SECRET_KEY}"
+  Secure: ${S3_SECURE}
+  Region: "${S3_REGION}"
+
+MemberRPC:
+  Endpoints: ["${MEMBER_RPC_HOST}:${MEMBER_RPC_PORT}"]
+  NonBlock: true
+  Timeout: 3000
+MemberCredential:
+  Name: admin-api
+  Secret: "${MEMBER_ADMIN_RPC_SECRET}"
+
+TrustedProxies: ${TRUSTED_PROXY_CIDRS}
+
+SystemTLS:
+  CAFile: "${RPC_TLS_CA}"
+  ServerName: "${SYSTEM_RPC_TLS_NAME}"
+MemberTLS:
+  CAFile: "${RPC_TLS_CA}"
+  ServerName: "${MEMBER_RPC_TLS_NAME}"

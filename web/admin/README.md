@@ -1,0 +1,61 @@
+# 管理后台
+
+Vue 3、TypeScript、Vite、Pinia、Vue Router 和 Element Plus。使用 [Compose 网关](http://127.0.0.1:8188) 或 [Vite](http://127.0.0.1:5273) 访问，登录方式见[快速启动](../../README.md#快速启动)。
+
+[project.ts](src/app/project.ts) 中的 `name` 控制登录页、侧栏、浏览器标题、工作台和关于页的名称，`repository` 控制仓库链接。版本和依赖从 [package.json](package.json) 读取。替换站点图标与 Logo 时更新 [seed.svg](public/seed.svg)。
+
+## 页面与功能
+
+| 路由 | 页面与行为 |
+| --- | --- |
+| `/login` | 管理员登录、恢复站内跳转目标 |
+| `/` | 工作台、RPC 连通状态、最近检查和快捷入口 |
+| `/monitor` | 服务状态、Trace ID 筛选和详情 |
+| `/system/administrators` | 列表、新增、编辑、启停和分配角色 |
+| `/system/roles` | 角色、页面和按钮权限、授权范围 |
+| `/system/menus` | 编辑分组、排序、名称、图标和显隐，保存后刷新导航 |
+| `/system/audit-logs` | 操作人、日期、类型和 Trace ID 筛选，查询变更历史 |
+| `/system/dictionaries` | 分类和字典项分栏，维护选项值、标签、顺序和状态 |
+| `/system/settings` | 五种参数类型，字典单选和 JSON 格式化弹窗 |
+| `/system/files` | 私有上传、图片/PDF/文本预览、下载和删除 |
+| `/system/tasks` | 字典 CSV 导出、执行记录和失败重试 |
+| `/member/users` | 会员查询、详情、最近事件、启用和停用 |
+| `/api-docs` | Ping 契约、同源 curl 示例、发送探测请求和查看响应 |
+| `/about` | 项目和依赖信息 |
+| `/account/security` | 当前管理员改密，成功后重新登录 |
+| `/forbidden` | 提示当前账号无权访问 |
+
+服务状态页的检查记录只存于 Pinia 内存，保留最近 20 条真实请求，刷新页面后清空。页签跟踪本次打开的页面。工作台固定，关闭当前页签返回此前页签。窄屏使用抽屉式导航。
+
+## 本地开发
+
+推荐从仓库根目录执行 `make dev`，会统一加载 `.env.mini` 中端口并启动所有进程。只运行前端时：
+
+```bash
+pnpm --dir web/admin install --frozen-lockfile
+pnpm --dir web/admin dev
+```
+
+在另一个终端从仓库根目录验证前端。
+
+```bash
+pnpm --dir web/admin test
+pnpm --dir web/admin typecheck
+pnpm --dir web/admin format:check
+pnpm --dir web/admin build
+```
+
+单独启动 Vite 时需保证 admin-api 已运行。默认代理 `127.0.0.1:8181`，可通过进程环境的 `ADMIN_API_PORT` 和 `WEB_PORT` 调整。浏览器只请求同源 `/admin-api`，开发由 Vite 代理，Compose 由 Nginx 代理。
+
+## 代码入口
+
+| 位置 | 维护内容 |
+| --- | --- |
+| [router](src/router/) 与 [layouts](src/layouts/) | 页面组件白名单、菜单、页签与侧栏。新增页面见[菜单管理](../../docs/framework/authorization.md#菜单管理) |
+| [features/auth](src/features/auth/) | [会话恢复、刷新与退出](../../docs/framework/authentication.md#浏览器行为) |
+| [features/system](src/features/system/) | 管理员、角色、配置、菜单、审计、文件与任务 |
+| [features/member/users](src/features/member/users/) | 后台会员查询和状态变更 |
+| [lib/http.ts](src/lib/http.ts) | openapi-fetch 客户端与错误处理。普通请求超时 5 秒，刷新 15 秒，文件传输 60 秒 |
+| [api/generated](src/api/generated/) | 通过 `make gen-web` 从 HTTP 契约生成的两套类型 |
+| [api/member-client.ts](src/api/member-client.ts) | 独立会员客户端，不读取管理员会话 |
+| [components](src/components/) 与 [composables](src/composables/) | 公共组件、列表请求与分页逻辑 |

@@ -1,0 +1,16 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+.tools/
+.tmp/
+bin/
+node_modules/
+dist/
+coverage/
+*.log
+__pycache__/
+*.pyc
+.data/
+web/admin/public/pdfjs/
+/logs/

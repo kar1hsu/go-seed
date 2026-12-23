@@ -1,0 +1,15 @@
+.git
+.agents
+.ai-context
+.env
+.env.*
+**/node_modules
+**/dist
+.tools
+.tmp
+bin
+**/*.log
+
+.data
+web/admin/public/pdfjs
+logs

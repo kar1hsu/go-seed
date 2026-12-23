@@ -1,0 +1,42 @@
+// Follow only live files. Renamed backups must never be ingested a second time.
+local.file_match "goseed" {
+	path_targets = [{
+		"__path__"        = "/logs/**/{access,error,slow,severe,stat}.log",
+		"compose_project" = sys.env("LOG_PROJECT"),
+	}]
+	sync_period = "5s"
+}
+
+loki.source.file "goseed" {
+	targets    = local.file_match.goseed.targets
+	forward_to = [loki.process.goseed.receiver]
+}
+
+loki.process "goseed" {
+	stage.json {
+		expressions = { stamp = "\"@timestamp\" || time" }
+	}
+	stage.timestamp {
+		source = "stamp"
+		format = "RFC3339Nano"
+	}
+	stage.drop {
+		older_than = "168h"
+	}
+	forward_to = [loki.relabel.goseed.receiver]
+}
+
+loki.relabel "goseed" {
+	rule {
+		source_labels = ["filename"]
+		regex         = "/logs/([^/]+)/.*"
+		target_label  = "compose_service"
+	}
+	forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
+}

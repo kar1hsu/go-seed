@@ -1,0 +1,38 @@
+Name: system-worker
+Mode: ${GOSEED_MODE}
+Shutdown:
+  WaitTime: 20s
+ListenOn: ${TASK_HOST}:${SYSTEM_WORKER_PORT}
+Log:
+  ServiceName: system-worker
+  Mode: ${LOG_MODE}
+  Encoding: json
+  Path: logs/system-worker/${HOSTNAME}
+  Rotation: size
+  MaxSize: 20
+  MaxBackups: 4
+  KeepDays: 7
+  FileTimeFormat: "20060102-150405.000"
+Queue:
+  Addr: ${QUEUE_HOST}:${QUEUE_PORT}
+  Password: "${QUEUE_PASSWORD}"
+  DB: ${QUEUE_DB}
+  Name: ${QUEUE_NAME}
+MySQL:
+  Host: ${MYSQL_HOST}
+  Port: ${MYSQL_PORT}
+  Database: ${MYSQL_DATABASE}
+  User: ${MYSQL_USER}
+  Password: "${MYSQL_PASSWORD}"
+Storage:
+  Driver: ${STORAGE_DRIVER}
+  Root: ${STORAGE_ROOT}
+  Endpoint: "${S3_ENDPOINT}"
+  Bucket: "${S3_BUCKET}"
+  AccessKey: "${S3_ACCESS_KEY}"
+  SecretKey: "${S3_SECRET_KEY}"
+  Secure: ${S3_SECURE}
+  Region: "${S3_REGION}"
+Concurrency: 4
+
+AuditRetentionDays: ${AUDIT_RETENTION_DAYS}

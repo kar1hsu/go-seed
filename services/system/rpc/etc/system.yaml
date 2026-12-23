@@ -1,0 +1,60 @@
+Name: system-rpc
+ListenOn: ${SYSTEM_RPC_HOST}:${SYSTEM_RPC_PORT}
+Mode: ${GOSEED_MODE}
+Timeout: 2000
+Health: true
+Telemetry:
+  Endpoint: "${OTEL_ENDPOINT}"
+  Batcher: otlpgrpc
+Log:
+  ServiceName: system-rpc
+  Mode: ${LOG_MODE}
+  Encoding: json
+  Path: logs/system-rpc
+  Rotation: size
+  MaxSize: 20
+  MaxBackups: 4
+  KeepDays: 7
+  FileTimeFormat: "20060102-150405.000"
+MySQL:
+  Host: ${MYSQL_HOST}
+  Port: ${MYSQL_PORT}
+  Database: ${MYSQL_DATABASE}
+  User: ${MYSQL_USER}
+  Password: "${MYSQL_PASSWORD}"
+Cache:
+  Host: ${REDIS_HOST}:${REDIS_PORT}
+  Type: node
+  NonBlock: true
+
+Tokens:
+  PublicKey: "${ADMIN_TOKEN_PUBLIC_KEY}"
+  PrivateKey: "${ADMIN_TOKEN_PRIVATE_KEY}"
+  RefreshKey: "${ADMIN_REFRESH_KEY}"
+  Issuer: go-seed-admin
+  Audience: go-seed-admin-api
+  AccessTTL: 15m
+RefreshTTL: 168h
+AdminAPISecret: "${ADMIN_RPC_SECRET}"
+
+Storage:
+  Driver: ${STORAGE_DRIVER}
+  Root: ${STORAGE_ROOT}
+  Endpoint: "${S3_ENDPOINT}"
+  Bucket: "${S3_BUCKET}"
+  AccessKey: "${S3_ACCESS_KEY}"
+  SecretKey: "${S3_SECRET_KEY}"
+  Secure: ${S3_SECURE}
+  Region: "${S3_REGION}"
+MethodTimeouts:
+  - FullMethod: /goseed.system.v1.System/CompleteFileUpload
+    Timeout: 30s
+
+DomainCallers:
+  - Name: member-rpc
+    Secret: "${MEMBER_SYSTEM_RPC_SECRET}"
+    PermissionPrefix: member.
+
+TLS:
+  CertFile: "${SYSTEM_RPC_TLS_CERT}"
+  KeyFile: "${SYSTEM_RPC_TLS_KEY}"
