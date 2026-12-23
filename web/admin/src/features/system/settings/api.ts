@@ -5,7 +5,7 @@ type Schemas = components['schemas']
 export type Dictionary = Schemas['DictionaryRecord']
 export type DictionaryItem = Schemas['DictionaryItem']
 export type Setting = Schemas['SettingRecord']
-const header = { 'X-GoSeed-CSRF': '1' as const }
+const header = { 'X-CSRF': '1' as const }
 export const settings = {
   dictionary: (id: string) =>
     unwrap(

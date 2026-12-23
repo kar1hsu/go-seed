@@ -217,7 +217,7 @@ export interface operations {
             query?: never;
             header: {
                 /** @description Required for same-origin write requests, including CLI clients. */
-                "X-GoSeed-CSRF": "1";
+                "X-CSRF": "1";
             };
             path?: never;
             cookie?: never;
@@ -230,7 +230,7 @@ export interface operations {
         responses: {
             200: {
                 headers: {
-                    /** @description Host-only goseed_member_refresh cookie; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure over HTTPS. */
+                    /** @description Host-only member_refresh cookie; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure over HTTPS. */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
@@ -255,7 +255,7 @@ export interface operations {
             query?: never;
             header: {
                 /** @description Required for same-origin write requests, including CLI clients. */
-                "X-GoSeed-CSRF": "1";
+                "X-CSRF": "1";
             };
             path?: never;
             cookie?: never;
@@ -286,9 +286,9 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "X-GoSeed-Refresh-Key"?: string;
+                "X-Refresh-Key"?: string;
                 /** @description Required for same-origin write requests, including CLI clients. */
-                "X-GoSeed-CSRF": "1";
+                "X-CSRF": "1";
             };
             path?: never;
             cookie?: never;
@@ -297,7 +297,7 @@ export interface operations {
         responses: {
             200: {
                 headers: {
-                    /** @description Host-only goseed_member_refresh cookie; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure over HTTPS. */
+                    /** @description Host-only member_refresh cookie; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure over HTTPS. */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
@@ -322,7 +322,7 @@ export interface operations {
             query?: never;
             header: {
                 /** @description Required for same-origin write requests, including CLI clients. */
-                "X-GoSeed-CSRF": "1";
+                "X-CSRF": "1";
             };
             path?: never;
             cookie?: never;
@@ -387,7 +387,7 @@ export interface operations {
             query?: never;
             header: {
                 /** @description Required for same-origin write requests, including CLI clients. */
-                "X-GoSeed-CSRF": "1";
+                "X-CSRF": "1";
             };
             path?: never;
             cookie?: never;
@@ -423,7 +423,7 @@ export interface operations {
             query?: never;
             header: {
                 /** @description Required for same-origin write requests, including CLI clients. */
-                "X-GoSeed-CSRF": "1";
+                "X-CSRF": "1";
             };
             path?: never;
             cookie?: never;

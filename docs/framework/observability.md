@@ -17,13 +17,13 @@ API 在创建 span 前丢弃外部的 traceparent、tracestate、baggage，从�
 
 ## 宿主机日志
 
-本版默认 Compose 项目为 `goseed`，配置文件是 `.env`。后台网关为 [127.0.0.1:8088](http://127.0.0.1:8088)。需要并行运行时见[两版端口和数据隔离](deployment.md#并行运行两版)。
+本版默认 Compose 项目为 `goseed`，配置文件是 `.env`。[后台默认入口](http://127.0.0.1:8088/admin/) 使用 `ADMIN_WEB_PATH`。需要并行运行时见[两版端口和数据隔离](deployment.md#并行运行两版)。
 
-执行 `make init` 准备目录，再执行 `make compose-up`。默认 `GRAFANA_ENABLED=false`，网关和六个 Go 服务直接将日志写到仓库根目录下。`make compose-down` 不会删除这些文件。
+执行 `make up` 启动。默认 `GRAFANA_ENABLED=false`，网关和六个 Go 服务直接将日志写到仓库根目录下。`make compose-down` 不会删除这些文件。
 
 | 目录 | 内容 |
 | --- | --- |
-| `logs/gateway/` | 5xx 写入 `error.log`，其他访问写入 `access.log` |
+| `logs/gateway/` | 5xx 写入 `error.log`，其他访问写入 `access.log`。页面访问由网关记录，admin-web 关闭重复的访问日志 |
 | `logs/admin-api/`、`logs/app-api/` | API 请求、响应状态和错误 |
 | `logs/system-rpc/`、`logs/member-rpc/` | 领域 RPC 与存储故障 |
 | `logs/system-worker/<hostname>/`、`logs/system-scheduler/<hostname>/` | 按容器隔离，避免多个任务副本同时写入和轮转同一个文件 |
@@ -48,12 +48,11 @@ Go 日志按 20 MiB 轮转，每类最多保留 4 份备份，轮转时清理 7 
 
 ## 本地集中查询
 
-长期使用时，在 `.env` 设置 `GRAFANA_ENABLED=true` 后执行 `make compose-up`。将开关设回 `false` 后执行同一命令即可停止整个观测栈，保留本地日志和观测数据卷。也可以用 shell 覆盖当前启动，如 `GRAFANA_ENABLED=true make compose-up`。
+长期使用时，在 `.env` 设置 `GRAFANA_ENABLED=true` 后执行 `make up`。将开关设回 `false` 后执行同一命令即可停止整个观测栈，保留本地日志和观测数据卷。也可以用 shell 覆盖当前启动，如 `GRAFANA_ENABLED=true make up`。
 
-临时排查使用下列命令，无需编辑配置文件。`make observability-up` 会构建并启动完整 Compose 应用。宿主机运行 Go 服务时请使用[宿主机开发](#宿主机开发)流程。
+临时排查使用下列命令，无需编辑配置文件。`make observability-up` 会同时启动应用和观测组件。宿主机运行 Go 服务时请使用[宿主机开发](#宿主机开发)流程。
 
 ```bash
-make init                         # 生成或补齐 .env 中的 Grafana 登录凭据
 make observability-up
 make observability-smoke
 ```
@@ -70,7 +69,7 @@ make observability-smoke
 
 打开 Grafana Explore 后，用本地 `.env` 中的 `GRAFANA_ADMIN_USER` 和 `GRAFANA_ADMIN_PASSWORD` 登录。默认账号为 `admin`，`make init` 为 Grafana 单独生成随机密码，重复执行会保留已有值。
 
-Grafana 只在首次创建数据卷里的管理员时读取这两个值。已有数据卷沿用原账号。在旧匿名环境升级或需要将原管理员的密码更新为 `.env` 中的值时，先执行上面的 `make init` 和 `make observability-up`，再运行以下命令。默认管理员 ID 为 1。若改过用户名，请将 `GRAFANA_ADMIN_USER` 设为已有用户名。
+Grafana 只在首次创建数据卷里的管理员时读取这两个值。已有数据卷沿用原账号。在旧匿名环境升级或需要将原管理员的密码更新为 `.env` 中的值时，先执行 `make observability-up`，再运行以下命令。默认管理员 ID 为 1。若改过用户名，请将 `GRAFANA_ADMIN_USER` 设为已有用户名。
 
 ```bash
 docker compose --env-file .env -p goseed -f deploy/compose/compose.yaml exec -T grafana \
@@ -94,7 +93,7 @@ make observability-down
 make smoke
 ```
 
-`make observability-down` 先调整运行中的服务，使其停止向内置 Alloy 上报，再停止四个观测容器。它不修改配置文件，下次 `make compose-up` 仍按 `GRAFANA_ENABLED` 启动。`make compose-down` 则移除所有 profile 的容器和项目网络，保留命名卷。运行中的观测组件使用 `unless-stopped`，与应用一同随 Docker 恢复。手动停止的组件保持停止。
+`make observability-down` 先调整运行中的服务，使其停止向内置 Alloy 上报，再停止四个观测容器。它不修改配置文件，下次 `make up` 仍按 `GRAFANA_ENABLED` 启动。`make compose-down` 则移除所有 profile 的容器和项目网络，保留命名卷。运行中的观测组件使用 `unless-stopped`，与应用一同随 Docker 恢复。手动停止的组件保持停止。
 
 ## 宿主机开发
 

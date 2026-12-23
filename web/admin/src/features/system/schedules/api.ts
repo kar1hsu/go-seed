@@ -4,7 +4,7 @@ import type { components } from '../../../api/generated/schema'
 type Schemas = components['schemas']
 export type Schedule = Schemas['ScheduleRecord']
 export type Kind = Schemas['ScheduleKind']
-const header = { 'X-GoSeed-CSRF': '1' as const }
+const header = { 'X-CSRF': '1' as const }
 export const schedules = {
   list: (query: Query) =>
     unwrap(api.GET('/admin-api/v1/system/schedules', { params: { query } })),

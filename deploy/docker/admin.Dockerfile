@@ -4,11 +4,15 @@ RUN npm install --global pnpm@11.15.1
 COPY web/admin/package.json web/admin/pnpm-lock.yaml web/admin/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/admin/ ./
+ARG ADMIN_WEB_PATH=/admin
 RUN pnpm build
 
-FROM nginx:1.28.0-alpine
+FROM scratch AS dist
+COPY --from=build /src/dist/ /
+
+FROM nginx:1.28.0-alpine AS server
 ENV TZ=Asia/Shanghai
 RUN apk add --no-cache tzdata
-COPY --chmod=755 deploy/nginx/40-rotate-logs.sh /docker-entrypoint.d/40-rotate-logs.sh
-COPY deploy/nginx/default.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /src/dist /usr/share/nginx/html
+ENV NGINX_ENVSUBST_FILTER=^ADMIN_WEB_PREFIX$
+COPY --chmod=755 deploy/nginx/15-admin-path.envsh /docker-entrypoint.d/15-admin-path.envsh
+COPY deploy/nginx/admin-web.conf /etc/nginx/templates/default.conf.template

@@ -9,7 +9,7 @@ import type { Query } from '../../lib/list-query'
 export type { Query } from '../../lib/list-query'
 import { unwrap } from '../../lib/api-response'
 export { unwrap } from '../../lib/api-response'
-const header = { 'X-GoSeed-CSRF': '1' as const }
+const header = { 'X-CSRF': '1' as const }
 export const management = {
   administrators: (query: Query) =>
     unwrap(

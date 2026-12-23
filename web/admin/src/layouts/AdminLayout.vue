@@ -38,13 +38,13 @@ const visited = ref<string[]>(['/'])
 const pageVersion = ref(0)
 const tabsElement = ref<HTMLElement>()
 try {
-  collapsed.value = localStorage.getItem('goseed.menu.collapsed') === 'true'
+  collapsed.value = localStorage.getItem('admin:menu:collapsed') === 'true'
 } catch {
   /* Optional preference. */
 }
 watch(collapsed, (value) => {
   try {
-    localStorage.setItem('goseed.menu.collapsed', String(value))
+    localStorage.setItem('admin:menu:collapsed', String(value))
   } catch {
     /* Optional preference. */
   }
@@ -184,7 +184,7 @@ onBeforeUnmount(() => media.removeEventListener('change', updateMedia))
         class="app-brand"
         to="/"
         :aria-label="`${project.name} 工作台`"
-        ><img src="/seed.svg" alt="" /><strong>{{ project.name }}</strong
+        ><img :src="project.logo" alt="" /><strong>{{ project.name }}</strong
         ><span>Admin</span></RouterLink
       >
       <SidebarNavigation :groups="groups" :collapsed="collapsed && !mobile" />

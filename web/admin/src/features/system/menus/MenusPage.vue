@@ -150,7 +150,7 @@ async function save() {
   try {
     const response = await unwrap(
       api.PUT('/admin-api/v1/system/menus', {
-        params: { header: { 'X-GoSeed-CSRF': '1' } },
+        params: { header: { 'X-CSRF': '1' } },
         body: tree.value,
       }),
     )

@@ -6,7 +6,7 @@
 | --- | --- |
 | 工程设计 | [系统架构](architecture.md) · [目录与生成文件](directory-structure.md) |
 | 开发 | [开发与测试](development-guide.md) · [新增业务模块](new-module-guide.md) · [AI 开发](ai-development.md) |
-| 运行 | [部署、升级与端口](deployment.md) · [生产配置](production.md) · [日志和链路](observability.md) |
+| 运行 | [启动与升级](deployment.md) · [前端独立发布](deployment.md#仅发布后台页面) · [生产发版流程](deployment.md#生产发版流程) · [生产配置](production.md) · [日志和链路](observability.md) |
 | 身份与权限 | [管理员认证](authentication.md) · [角色与菜单](authorization.md) · [操作日志](operation-audit.md) |
 | 业务 | [字典与系统配置](system-settings.md) · [文件与任务](files-and-tasks.md) · [会员样板](member-module.md) |
 | 进程与接口 | [管理端 HTTP](../../apps/admin/api/README.md) · [C 端 HTTP](../../apps/app/api/README.md) · [system](../../services/system/README.md) · [member](../../services/member/README.md) · [Vue 后台](../../web/admin/README.md) |

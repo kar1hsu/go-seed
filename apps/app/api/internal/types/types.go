@@ -53,7 +53,7 @@ type MemberProfileResponse struct {
 }
 
 type MemberRefreshRequest struct {
-	RetryKey string `header:"X-GoSeed-Refresh-Key,optional"`
+	RetryKey string `header:"X-Refresh-Key,optional"`
 }
 
 type PingData struct {

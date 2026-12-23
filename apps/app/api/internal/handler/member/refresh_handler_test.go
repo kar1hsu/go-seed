@@ -36,7 +36,7 @@ func TestRefreshHeaderOnlyContract(t *testing.T) {
 			r := httptest.NewRequest("POST", "/refresh", strings.NewReader(body))
 			r.Header.Set("Content-Type", "application/json")
 			if header != "" {
-				r.Header.Set("X-GoSeed-Refresh-Key", header)
+				r.Header.Set("X-Refresh-Key", header)
 			}
 			w := httptest.NewRecorder()
 			MemberRefreshHandler(&svc.ServiceContext{Member: stub})(w, r)

@@ -15,7 +15,7 @@ export const members = {
   status: (user: MemberUser, enabled: boolean) =>
     unwrap(
       api.PUT('/admin-api/v1/member/users/{id}/status', {
-        params: { path: { id: user.id }, header: { 'X-GoSeed-CSRF': '1' } },
+        params: { path: { id: user.id }, header: { 'X-CSRF': '1' } },
         body: { enabled, revision: user.revision },
       }),
     ),

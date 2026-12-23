@@ -8,7 +8,8 @@ import (
 
 type Config struct {
 	service.ServiceConf
-	ListenOn string
-	Cache    redis.RedisConf
-	MySQL    dbx.MySQLConfig
+	Namespace string
+	ListenOn  string
+	Cache     redis.RedisConf
+	MySQL     dbx.MySQLConfig
 }

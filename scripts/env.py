@@ -8,6 +8,22 @@ ENV_FILE = '.env'
 PROJECT = 'goseed'
 COMPOSE = ['docker', 'compose', '--env-file', ENV_FILE, '-p', PROJECT, '-f', 'deploy/compose/compose.yaml']
 
+def app_namespace(value):
+    if not re.fullmatch(r'[a-z][a-z0-9_-]{0,47}', value):
+        raise SystemExit('Invalid APP_NAMESPACE. Use 1-48 lowercase letters, digits, _ or -, starting with a letter.')
+    return value
+
+
+def admin_web_path(value):
+    # Return a canonical path without a trailing slash, except for the root mount.
+    if value == '/':
+        return value
+    if (not re.fullmatch(r'(?:/[a-zA-Z0-9_-]+)+/?', value)
+            or value.split('/')[1] in ('admin-api', 'api', 'healthz', 'readyz')):
+        raise SystemExit('Invalid ADMIN_WEB_PATH. Use /, /admin or /ops/console outside API and probe paths.')
+    return value.rstrip('/')
+
+
 def environment(root=Path(__file__).resolve().parents[1]):
     path = root / ENV_FILE
     if not path.is_file():
@@ -24,6 +40,8 @@ def environment(root=Path(__file__).resolve().parents[1]):
         if len(values) > 1:
             raise SystemExit(f'Quote spaces in {ENV_FILE} value: {key}')
         env[key] = values[0] if values else ''
+    app_namespace(env['APP_NAMESPACE'])
+    env['ADMIN_WEB_PATH'] = admin_web_path(env['ADMIN_WEB_PATH'])
     # Shell overrides for host-side runtime settings; credentials stay scoped.
     for key in ('TZ', 'OTEL_ENDPOINT', 'LOG_MODE', 'GRAFANA_ENABLED', 'COMPOSE_OTEL_ENDPOINT'):
         env[key] = os.environ.get(key, env[key])
@@ -45,7 +63,7 @@ def service_environment(source, service, extra=()):
     """Pass only variables actually referenced by this process's configuration."""
     root = Path(__file__).resolve().parents[1]
     if service == 'web':
-        required = {'WEB_PORT', 'ADMIN_API_PORT', 'APP_API_PORT'}
+        required = {'WEB_PORT', 'ADMIN_WEB_PATH', 'ADMIN_API_PORT', 'APP_API_PORT'}
     else:
         config_service = service.replace('-command', '-rpc')
         required = set(re.findall(r'\$\{([A-Z][A-Z0-9_]*)\}', (root / _CONFIGS[config_service]).read_text()))

@@ -6,13 +6,13 @@
 
 ## 会员接口
 
-注册、登录、刷新和退出使用 `/api/v1/auth/` 前缀。个人资料和改密使用 `/api/v1/me`。写入请求携带 `X-GoSeed-CSRF: 1`，浏览器来源需匹配 `MEMBER_ALLOWED_ORIGINS`。会员凭据独立于管理员凭据。
+注册、登录、刷新和退出使用 `/api/v1/auth/` 前缀。个人资料和改密使用 `/api/v1/me`。写入请求携带 `X-CSRF: 1`，浏览器来源需匹配 `MEMBER_ALLOWED_ORIGINS`。会员凭据独立于管理员凭据。
 
 [会员接口与示例](../../../docs/framework/member-module.md) · [请求定义](desc/member/auth.api) · [会员 RPC](../../../services/member/README.md#rpc-调用范围) · [TypeScript 客户端](../../../web/admin/src/api/member-client.ts)
 
 ## 运行与探测
 
-从仓库根目录按[本地开发](../../../README.md#本地开发)准备 `.env`、迁移和依赖，运行 `make dev`。完整容器模式使用 [8088 网关](http://127.0.0.1:8088) 和相同的 `/api/v1` 路由前缀。下列命令直连本机 API。
+从仓库根目录按[本地开发](../../../README.md#本地开发)准备 `.env`、迁移和依赖，运行 `make dev`。完整容器模式使用 [8088 网关](http://127.0.0.1:8088/api/v1/system/ping) 和相同的 `/api/v1` 路由前缀。下列命令直连本机 API。
 
 ```bash
 curl -fsS http://127.0.0.1:8080/healthz

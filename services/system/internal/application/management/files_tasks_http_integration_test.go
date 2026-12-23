@@ -46,7 +46,7 @@ func verifyFilesTasksHTTP(t *testing.T, call func(string, string, string, any, b
 			req.Header.Set("Authorization", "Bearer "+token)
 		}
 		if csrf {
-			req.Header.Set("X-GoSeed-CSRF", "1")
+			req.Header.Set("X-CSRF", "1")
 		}
 		resp, err := client.Do(req)
 		require(t, err)
