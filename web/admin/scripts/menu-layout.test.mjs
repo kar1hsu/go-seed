@@ -25,6 +25,42 @@ try {
   const { tabScrollState } = await server.ssrLoadModule(
     '/src/layouts/use-tab-scroll.ts',
   )
+  await test('menu names, picker, lazy icons and the server allowlist agree', async () => {
+    const { loadIcons, menuIcon } = await server.ssrLoadModule(
+      '/src/router/navigation.ts',
+    )
+    const { filterIcons } = await server.ssrLoadModule(
+      '/src/components/icon-search.ts',
+    )
+    const icons = await loadIcons()
+    assert.equal(await loadIcons(), icons)
+    const manifest = JSON.parse(
+      await readFile(
+        new URL(
+          '../../../services/system/resources/icons.generated.json',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    )
+    assert.deepEqual(Object.keys(icons).sort(), manifest)
+    assert.ok(manifest.length > 200)
+    assert.equal(menuIcon('WalletFilled'), menuIcon('WalletFilled'))
+    assert.equal(
+      await menuIcon('WalletFilled').__asyncLoader(),
+      icons.WalletFilled,
+    )
+    assert.equal(menuIcon('constructor'), menuIcon('FolderOpened'))
+    assert.equal(
+      await menuIcon('UnlistedIcon').__asyncLoader(),
+      menuIcon('FolderOpened'),
+    )
+    assert.deepEqual(filterIcons(manifest, 'wallet-fILLed'), ['WalletFilled'])
+    assert.ok(filterIcons(manifest, '钱包').includes('WalletFilled'))
+    assert.ok(filterIcons(manifest, '用户').includes('User'))
+    assert.deepEqual(filterIcons(manifest, 'not-an-icon'), [])
+    assert.deepEqual(filterIcons(manifest, '  '), manifest)
+  })
   const page = {
     id: '2',
     title: '日报',

@@ -18,7 +18,7 @@
 | [docs/](../README.md) | 项目文档入口，业务说明使用独立子目录 |
 | [docs/framework/](README.md) | 框架架构、开发和运维说明 |
 | [docs/openapi/](../openapi/) | `make gen-web` 生成的 Swagger 2 与 OpenAPI 3 文件 |
-| [AGENTS.md](../../AGENTS.md) | 项目规则。官方参考子模块及路径见 [AI 开发](ai-development.md) |
+| `.ai-context/go-zero/` · `.agents/skills/zero-skills/` | 可选的 go-zero 工作流和技能，接入方式见 [AI 辅助开发](ai-development.md) |
 
 `make init` 使用 [.env.example](../../.env.example) 准备 `.env.mini` 和 `logs/`。`.tools/bin/`、`bin/`、`web/admin/dist/`、`.tmp/` 及 `.data/mini/files` 分别用于工具、Go 产物、前端产物、临时文件及本机私有存储。这些本地产物和凭据不进入 Git。
 
@@ -70,7 +70,7 @@ services/system/
 ├── scheduler/                     向队列发送小时清理触发消息
 ├── cmd/system/                    migrate、bootstrap、disable
 ├── migrations/                    goose SQL、Go 迁移和嵌入代码
-└── resources/                     领域权限常量、Casbin 模型、生成的页面组件清单
+└── resources/                     领域权限常量、Casbin 模型、生成的页面组件和图标清单
 ```
 
 `rpc/internal` 仅供 RPC 进程使用，`services/system/internal` 供领域内进程与命令共享。worker 和 scheduler 通过各自的 `main.go`、`etc/`、`internal/` 装配依赖。可复用业务规则写在领域用例中，不导入另一个进程的 logic。
@@ -131,5 +131,6 @@ go-zero 已提供的日志、配置、熔断等直接使用，不为了统一名
 | application、repository、迁移、前端 feature | 业务开发者 | 正常修改和验证 |
 | `docs/openapi/*.json`、`web/admin/src/api/generated/*.ts` | 派生文档和类型 | `make gen-web` 从 HTTP 契约生成 |
 | `services/system/resources/components.generated.json` | 可绑定的页面组件名称 | 在 `web/admin/src/features/` 增删 `*Page.vue` 后运行 `make gen-web` |
+| `services/system/resources/icons.generated.json` | 可用的菜单图标名称 | 更新 `@element-plus/icons-vue` 后运行 `make gen-web` |
 
 具体保留或覆盖行为取决于固定的 goctl 版本和模板。生成脚本必须验证重复生成不会覆盖手写内容。升级工具或模板时先在临时目录比较结果。删除或重命名接口后，审查并清理遗留骨架文件，不能只运行生成命令就认为清理完成。

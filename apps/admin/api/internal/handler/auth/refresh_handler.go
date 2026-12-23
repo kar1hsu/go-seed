@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/kar1hsu/go-seed/apps/admin/api/internal/authhttp"
 	authlogic "github.com/kar1hsu/go-seed/apps/admin/api/internal/logic/auth"
 	"github.com/kar1hsu/go-seed/apps/admin/api/internal/svc"
 	"github.com/zeromicro/go-zero/rest/httpx"
@@ -24,7 +23,7 @@ func RefreshHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			return
 		}
 		r = r.WithContext(identity.WithRefreshKey(r.Context(), req.RetryKey))
-		raw, err := authhttp.ReadCookie(r)
+		raw, err := svcCtx.RefreshCookie.Read(r)
 		if err != nil {
 			httpx.ErrorCtx(r.Context(), w, err)
 			return
@@ -33,12 +32,12 @@ func RefreshHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		resp, err := l.Refresh(raw)
 		if err != nil {
 			if status.Code(err) == codes.Unauthenticated {
-				authhttp.SetCookie(w, "", time.Time{}, svcCtx.Config.CookieSecure)
+				svcCtx.RefreshCookie.Set(w, "", time.Time{})
 			}
 			httpx.ErrorCtx(r.Context(), w, err)
 			return
 		}
-		authhttp.SetCookie(w, resp.RefreshToken, resp.RefreshExpiresAt, svcCtx.Config.CookieSecure)
+		svcCtx.RefreshCookie.Set(w, resp.RefreshToken, resp.RefreshExpiresAt)
 		httpx.OkJsonCtx(r.Context(), w, resp.Response)
 	}
 }

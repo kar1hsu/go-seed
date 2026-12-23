@@ -2,11 +2,8 @@
 from pathlib import Path
 import os
 import re
-import shlex
+from project import ENV_FILE, compose_name, entries, project_name, validate_prefix
 
-ENV_FILE = '.env.mini'
-PROJECT = 'goseed-mini'
-COMPOSE = ['docker', 'compose', '--env-file', ENV_FILE, '-p', PROJECT, '-f', 'deploy/compose/compose.yaml']
 
 def app_namespace(value):
     if not re.fullmatch(r'[a-z][a-z0-9_-]{0,47}', value):
@@ -26,20 +23,14 @@ def admin_web_path(value):
 
 def environment(root=Path(__file__).resolve().parents[1]):
     path = root / ENV_FILE
+    if path.is_symlink():
+        raise SystemExit(f'Refusing symlinked {ENV_FILE}.')
     if not path.is_file():
         raise SystemExit(f'Missing {ENV_FILE}. Run make init.')
-    env = os.environ.copy()
-    for line in ((path.parent / '.env.example').read_text() + '\n' + path.read_text()).splitlines():
-        line = line.strip()
-        if not line or line.startswith('#'):
-            continue
-        key, sep, value = line.partition('=')
-        if not sep or not re.fullmatch(r'[A-Z][A-Z0-9_]*', key):
-            raise SystemExit(f'Invalid {ENV_FILE} entry (expected KEY=value)')
-        values = shlex.split(value, comments=True)
-        if len(values) > 1:
-            raise SystemExit(f'Quote spaces in {ENV_FILE} value: {key}')
-        env[key] = values[0] if values else ''
+    saved = entries(path.read_text())
+    env = {**os.environ, **entries((root / '.env.example').read_text()), **saved}
+    env['PROJECT_NAME'] = project_name(root, saved, os.getenv('PROJECT_NAME', ''))
+    validate_prefix(env['INGRESS_PREFIX'])
     app_namespace(env['APP_NAMESPACE'])
     env['ADMIN_WEB_PATH'] = admin_web_path(env['ADMIN_WEB_PATH'])
     # Shell overrides for host-side runtime settings; credentials stay scoped.
@@ -74,7 +65,10 @@ def service_environment(source, service, extra=()):
             password = 'MYSQL_PASSWORD' if service == 'system-command' else 'MEMBER_MYSQL_PASSWORD'
             required = {key for key in required if key == password or not any(part in key for part in ('_TOKEN_', '_REFRESH_KEY', 'SECRET', 'PASSWORD', '_KEY'))}
     allowed = _HOST_KEYS | required | {'TZ'} | set(extra)
-    return {key: value for key, value in source.items() if key in allowed}
+    scoped = {key: value for key, value in source.items() if key in allowed}
+    if service == 'web':
+        scoped['VITE_PROJECT_NAME'] = compose_name(source.get('PROJECT_NAME') or 'goseed')
+    return scoped
 
 def prepare_logs(root, gid):
     """Keep log files private to the checkout and writable by nonroot containers."""

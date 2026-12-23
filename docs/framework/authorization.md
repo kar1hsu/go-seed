@@ -35,14 +35,14 @@
 
 ### 菜单管理
 
-1. 打开「系统管理 → 菜单管理」，新建目录，填写名称、图标和排序。数字越小越靠前。
+1. 打开「系统管理 → 菜单管理」，新建目录，填写名称、图标和排序。排序值越小越靠前。图标可按名称或常用中文关键词搜索。
 2. 在目录下新增菜单，选择已发布的页面组件，填写站内路径和唯一权限标识。例如 `/reports/daily` 与 `report.daily.read`。站内路径不含部署前缀 `/admin`。
 3. 在菜单下添加按钮，例如 `report.daily.export`。按钮继承页面读取要求，不填写路径或组件。展开菜单可查看操作，搜索支持名称、路径和权限标识。
 4. 在「角色管理」勾选页面与操作。保存后侧栏、面包屑和已打开的页签跟随当前账号的导航更新。角色授权保存在数据库中，修改排序或名称不改变已有授权。
 
 隐藏目录或页面只收起导航入口，已获授权的账号仍可通过地址访问。停用会同时使下级节点和依赖它的权限失效，保留已有授权。再次启用前请核对这些授权。内置页面和按钮不可删除或重新绑定，工作台、账号安全与维护授权所需的核心节点不能停用。删除自定义节点前先解除角色引用和依赖，再从子节点开始删除。
 
-开发新功能时，在 [features](../../web/admin/src/features/) 下添加 `*Page.vue`。执行 `make gen-web` 生成[组件清单](../../services/system/resources/components.generated.json)，发布 system-rpc 和管理端，再在后台配置菜单。复用内置业务页面也需要原页面权限。组件只能从已发布的清单中选择，后台不能加载任意脚本。
+开发新功能时，在 [features](../../web/admin/src/features/) 下添加 `*Page.vue`。执行 `make gen-web` 生成[组件清单](../../services/system/resources/components.generated.json)，发布 system-rpc 和管理端，再在后台配置菜单。复用内置业务页面也需要原页面权限。页面和图标只能从已发布的清单中选择。更新图标依赖后也要运行 `make gen-web`，将[图标清单](../../services/system/resources/icons.generated.json)随 system-rpc 一起发布，再更新后台。
 
 [HTTP 契约](../../apps/admin/api/desc/system/menu.api)的 `@doc` 声明接口所需的 `permission` 或身份要求 `access`。生成脚本核对路由与中间件并输出接口文档。领域用例根据操作检查权限，前端根据当前授权显示按钮。新增一个按钮标识不会自动实现接口或业务行为。开发示例见[模块指南](new-module-guide.md)。
 

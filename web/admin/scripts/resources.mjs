@@ -1,3 +1,4 @@
+import * as icons from '@element-plus/icons-vue'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -120,15 +121,27 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     )
     .map((file) => file.slice(0, -4))
     .sort()
-  const target = path.join(
-    root,
-    'services/system/resources/components.generated.json',
+  const names = Object.keys(icons).sort()
+  if (
+    !names.length ||
+    names.some((name) => !/^[A-Z][a-zA-Z0-9]{0,47}$/.test(name))
   )
-  const source = JSON.stringify(pages, null, 2) + '\n'
-  if (process.argv.includes('--write')) await fs.writeFile(target, source)
-  else {
-    if ((await fs.readFile(target, 'utf8')) !== source)
-      throw Error('Vue component manifest is stale; run make gen-web')
+    throw Error('Icon names must fit menus.icon')
+  for (const [key, values] of Object.entries({
+    components: pages,
+    icons: names,
+  })) {
+    const target = path.join(
+      root,
+      'services/system/resources',
+      key + '.generated.json',
+    )
+    const source = JSON.stringify(values, null, 2) + '\n'
+    if (process.argv.includes('--write')) await fs.writeFile(target, source)
+    else if ((await fs.readFile(target, 'utf8')) !== source)
+      throw Error(key + ' manifest is stale; run make gen-web')
+  }
+  if (!process.argv.includes('--write')) {
     for (const app of ['admin', 'app'])
       endpointsFor(
         app,
@@ -140,5 +153,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         ),
       )
   }
-  console.log('Component manifest verified.')
+  console.log('Component and icon manifests verified.')
 }

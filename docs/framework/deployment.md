@@ -19,16 +19,27 @@
 
 表中均为默认宿主机端口，RPC 只在 `make dev` 时监听宿主机。Compose 的原版任务副本分配随机回环端口，Mini 使用表中的固定端口。两版的后台入口默认均为 `/admin/`。
 
-使用两个独立目录或 Git worktree，在各自目录执行 `make init`。可以用已有本地分支创建另一个目录，例如在原版仓库执行 `git worktree add ../goseed-mini mini`。已有对应工作区时直接复用。执行 `git worktree list` 确认位置。
+每个部署使用单独的克隆目录或 Git worktree。原版和 Mini 可以使用相同基础名。先在各自目录中执行 `make new MODULE=example.com/team/shop`，再执行 `make up`。若不修改 module，也可以在首次初始化时用 `make init PROJECT_NAME=shop` 指定基础名。
 
-- 同一版本的发布分支和开发分支默认共用一个 Compose 项目。`make new` 只调整 Go module，不改变项目名和数据卷。仅换目录无法隔离同版本的两套部署。
-- 两版的 MySQL、Redis、文件和观测卷按 Compose 项目隔离。即使数据库逻辑名称相同，也不能共用数据库卷。任务表、调度方式和待处理消息不同，切换 Git 分支不会迁移数据。
-- `logs/` 是相对于各工作区的宿主机目录。两版分开初始化，保留各自的登录凭据、密钥和端口。浏览器 Cookie 名也按版本区分。
-- 自定义网关、Vite 或 API 地址后，检查 `ADMIN_ALLOWED_ORIGINS` 和 `MEMBER_ALLOWED_ORIGINS`。`make init` 会保留已经填写的来源配置。
+| 首次初始化 | 原版 | Mini |
+| --- | --- | --- |
+| 保留框架默认值 | `goseed` | `goseed-mini` |
+| module 末段为 `shop` | `shop` | `shop-mini` |
+| 指定 `PROJECT_NAME=shop-dev` | `shop-dev` | `shop-dev-mini` |
 
-`APP_NAMESPACE` 区分 JWT 签发方、受众和 Redis 认证限流键，原版调度锁也使用它。原版默认 `app`，Mini 默认 `app-mini`。共享基础设施时为每个项目和环境配置独立值，例如 `shop-dev`。名称以小写字母开头，最多 48 个字符，可包含小写字母、数字、下划线和短横线。同一部署的所有实例必须一致。变更会使现有访问令牌失效。
+### 命名与首次启动
 
-库名、账号和队列名独立配置。会员库和会员账号都使用 `项目名_member`，例如 `shop_member`，不能复用系统库或其账号。`QUEUE_NAME` 以小写字母开头，以 `_system` 结尾，例如 `shop_dev_system`。更换数据库或队列前先迁移数据、处理待消费消息。
+- `PROJECT_NAME` 从 module 最后一段推导，忽略末尾的 `/v2` 等版本号。显式指定时使用 1 至 20 个小写字母、数字和单个短横线，以字母开头，结尾不能是短横线。`app`、`mini`、`root`、`guest` 和 `-mini` 后缀保留。自动推导遇到保留名或过长名称时附加短摘要。Mini 自动追加版本后缀。
+- 自定义环境从 `20000–31999` 中选一组可用的本机端口，跳过已占用的端口组。项目名、端口、允许来源和入口网段写入各自的配置文件。用 `make up` 输出的地址访问。初始化后手工更换网关、Vite 或 API 端口时同步检查 `ADMIN_ALLOWED_ORIGINS` 和 `MEMBER_ALLOWED_ORIGINS`。网段冲突时调整 `INGRESS_PREFIX`，详见[入口网络](production.md)。
+- Compose 按项目区分镜像、网络和数据卷，`logs/` 与前端版本保留在各自工作区。浏览器在同一主机的不同端口间共享 Cookie，因此管理员、会员和 Grafana 的 Cookie 也按部署区分。自定义后台默认展示完整项目名并隐藏框架仓库入口。
+- 自定义部署默认使用完整项目名作为 `APP_NAMESPACE`，原版和 Mini 内置值分别为 `app` 和 `app-mini`。JWT 签发方、受众、Redis 认证限流键以及原版调度锁使用该值。同一部署的所有实例应保持一致。变更会使现有访问令牌失效。
+- 数据库账号、库名和 `QUEUE_NAME` 用下划线替换项目名中的短横线。以 `shop-mini` 为例，系统库为 `shop_mini_system`，会员库和独立账号为 `shop_mini_member`，队列为 `shop_mini_dev_system`。共用外部基础设施时还需检查各环境的账号、密码和资源权限。
+
+### 已有环境与防误操作
+
+`make new` 不迁移部署。初始化后以本地配置文件为准，重复 `make init` 保留已填写的值。改变 module 或切换 Git 分支不会迁移数据库和队列。需要第二套环境时使用新目录和新基础名，避免在原目录直接替换项目名、复制密钥或共用数据卷。
+
+项目命令固定使用本版配置和 Compose 文件，忽略外部 `COMPOSE_PROJECT_NAME` 等选择器。启动、停服和维护前会检查容器工作目录以及新建卷和网络上的工作区标记。即使已执行 `make compose-down`，新卷仍绑定原目录。已有卷和网络缺少标记时，项目命令会自动沿用原有标签，避免 Compose 为添加标记而重建资源。请保留原配置与工作区路径。需要迁移目录时，先备份数据库和文件，再在独立项目中恢复。直接调用 Docker 不经过这些检查。
 
 ## 后台访问路径
 
@@ -42,10 +53,10 @@
 
 ```bash
 seed_compose() {
-  docker compose --env-file .env.mini -p goseed-mini -f deploy/compose/compose.yaml "$@"
+  python3 scripts/compose.py "$@"
 }
 seed_compose --profile '*' ps -a
-docker volume ls --filter label=com.docker.compose.project=goseed-mini
+seed_compose --profile '*' volumes
 ```
 
 | 操作 | 命令与影响 |

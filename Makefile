@@ -1,6 +1,9 @@
 SHELL := /bin/bash
 export PATH := $(CURDIR)/.tools/bin:$(PATH)
-COMPOSE := docker compose --env-file .env.mini -p goseed-mini -f deploy/compose/compose.yaml
+# Project identity is data, never a Make expression or a shell command.
+override PROJECT_NAME := $(value PROJECT_NAME)
+export PROJECT_NAME
+override COMPOSE := python3 scripts/compose.py
 
 .PHONY: help up tools doctor infra-start infra-up infra-down dev build-go build check test gen gen-api gen-rpc gen-web verify-gen smoke compose-up compose-down
 help:

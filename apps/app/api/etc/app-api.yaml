@@ -39,6 +39,7 @@ Tokens:
   PublicKey: "${MEMBER_TOKEN_PUBLIC_KEY}"
   Issuer: "${APP_NAMESPACE}-member"
   Audience: "${APP_NAMESPACE}-app-api"
+ProjectName: "${PROJECT_NAME}"
 CookieSecure: ${MEMBER_COOKIE_SECURE}
 AllowedOrigins: "${MEMBER_ALLOWED_ORIGINS}"
 

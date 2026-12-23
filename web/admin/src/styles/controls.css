@@ -132,9 +132,19 @@
 ) {
   line-height: calc(var(--ui-control-height) - 2px);
 }
-.el-input-number.is-controls-right
-  :is(.el-input-number__increase, .el-input-number__decrease) {
-  line-height: calc((var(--ui-control-height) - 2px) / 2);
+.el-input-number:not(.is-without-controls) .el-input__wrapper {
+  padding-inline: calc(var(--ui-control-height) + 4px);
+}
+.el-input-number :is(.el-input-number__increase, .el-input-number__decrease) {
+  width: calc(var(--ui-control-height) - 2px);
+  background: var(--ui-subtle);
+}
+.el-input-number:not(.is-disabled)
+  :is(.el-input-number__increase, .el-input-number__decrease):not(
+    .is-disabled
+  ):hover {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
 }
 .el-popper.is-light.el-select__popper,
 .el-popper.is-light.el-dropdown__popper,

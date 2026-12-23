@@ -1,4 +1,4 @@
-// Package resources contains server-enforced permission keys and the published Vue component allowlist.
+// Package resources contains server-enforced permission keys and the published Vue component and icon names.
 package resources
 
 import (
@@ -48,9 +48,15 @@ var CasbinModel string
 //go:embed components.generated.json
 var components []byte
 
-func Components() (map[string]bool, error) {
+//go:embed icons.generated.json
+var icons []byte
+
+func Components() (map[string]bool, error) { return manifest(components) }
+func Icons() (map[string]bool, error)      { return manifest(icons) }
+
+func manifest(data []byte) (map[string]bool, error) {
 	var names []string
-	if err := json.Unmarshal(components, &names); err != nil {
+	if err := json.Unmarshal(data, &names); err != nil {
 		return nil, err
 	}
 	result := make(map[string]bool, len(names))

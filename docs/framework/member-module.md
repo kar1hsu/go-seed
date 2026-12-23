@@ -27,7 +27,7 @@ Member 是独立业务领域。后台账号用于管理，会员账号用于 C �
 
 - 会员 access JWT：EdDSA（Ed25519），默认 15 分钟，`kind=member`、issuer `${APP_NAMESPACE}-member`、audience `${APP_NAMESPACE}-app-api`，由 member-rpc 使用独立 `MEMBER_TOKEN_PRIVATE_KEY` 签发，app-api 只持有 `MEMBER_TOKEN_PUBLIC_KEY` 验签。刷新恢复另用 `MEMBER_REFRESH_KEY`。
 - 会员 refresh token：随机值，数据库只保存 SHA-256 摘要。会话默认 7 天绝对有效期，刷新不延长整个会话寿命。
-- Cookie：`mini_member_refresh`，Host-only、HttpOnly、SameSite=Strict、Path `/api/v1/auth`。生产启用 `MEMBER_COOKIE_SECURE=true` 并使用 HTTPS。
+- 会员刷新 Cookie 默认为 `mini_member_refresh`，`PROJECT_NAME=shop` 时为 `shop_mini_member_refresh`。属性为 Host-only、HttpOnly、SameSite=Strict、Path `/api/v1/auth`。生产启用 `MEMBER_COOKIE_SECURE=true` 并使用 HTTPS。
 - 所有写请求要求 `X-CSRF: 1`。浏览器来源必须在 `MEMBER_ALLOWED_ORIGINS`。默认不启用跨域 CORS。C 端页面使用同源代理。CLI 仍需 CSRF 请求头。
 - JWT 仅作入口校验。member-rpc 从主库确认账号启用、token version、session 未撤销且未过期。退出、改密和停用后，新请求不能沿用旧 JWT。
 - refresh token 只能消费一次。并行刷新可能触发重放保护，客户端必须串行刷新。为同一次刷新生成并复用 `X-Refresh-Key`（32 字节随机 base64url，43 字符，无 padding），可在 60 秒内取回尚未消费的同一后继 token。没有重试标识时按严格重用检测处理。标识在结果未知时保留，成功后清除。不能用新标识重试旧 Cookie。
@@ -37,9 +37,9 @@ Member 是独立业务领域。后台账号用于管理，会员账号用于 C �
 ## 数据、权限与事务
 
 ```text
-C 端 HTTP → app-api → member-rpc → account → repository → goseed_member
+C 端 HTTP → app-api → member-rpc → account → repository → MEMBER_MYSQL_DATABASE
 后台 HTTP → admin-api → member-rpc → system-rpc.CheckAccess
-                                 → management → repository → goseed_member
+                                 → management → repository → MEMBER_MYSQL_DATABASE
 ```
 
 MySQL 实例可以共用，逻辑数据库与账号分开。member 数据库包含 users、member_sessions、member_refresh_tokens、audit_events。没有跨库外键或跨域 Join。会员账号的权限是“当前登录主体自己的资料”。当前没有租户、会员角色或面向 C 端的 Casbin 权限模型。

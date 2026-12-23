@@ -4,29 +4,14 @@ from pathlib import Path
 import json
 import os
 import secrets
-import shlex
 import shutil
 import subprocess
 import tempfile
 
-from env import ENV_FILE, admin_web_path, app_namespace, prepare_logs
+from project import ENV_FILE, compose_name, entries, local_defaults
+from env import admin_web_path, app_namespace, prepare_logs
 
 ROOT = Path(__file__).resolve().parents[1]
-
-def entries(text):
-    result = {}
-    for line in text.splitlines():
-        line = line.strip()
-        if not line or line.startswith('#'):
-            continue
-        key, sep, value = line.partition('=')
-        if not sep:
-            raise ValueError(f'Invalid {ENV_FILE} entry')
-        parts = shlex.split(value, comments=True)
-        if len(parts) > 1:
-            raise ValueError(f'Quote spaces in {ENV_FILE} value: {key}')
-        result[key] = parts[0] if parts else ''
-    return result
 
 def key_command():
     source = ROOT / 'cmd/keygen/main.go'
@@ -39,10 +24,12 @@ def key_command():
 
 def initialize(root=ROOT):
     path = root / ENV_FILE
+    if path.is_symlink():
+        raise SystemExit(f'Refusing symlinked {ENV_FILE}.')
     template = (root / '.env.example').read_text()
     text = path.read_text() if path.exists() else template
     existing = entries(text)
-    defaults = entries(template)
+    defaults, inherited = local_defaults(root, entries(template), existing)
     app_namespace(existing.get('APP_NAMESPACE', defaults['APP_NAMESPACE']))
     admin_web_path(existing.get('ADMIN_WEB_PATH', defaults['ADMIN_WEB_PATH']))
     if existing.get('ENV_MODE', defaults['ENV_MODE']) != 'dev':
@@ -58,8 +45,6 @@ def initialize(root=ROOT):
         'LOG_GID': str(os.getgid() or 65532),
         'GRAFANA_ADMIN_PASSWORD': secrets.token_urlsafe(24),
         'ADMIN_COOKIE_SECURE': 'false',
-        'MEMBER_ALLOWED_ORIGINS': ','.join(f'http://{host}:{existing.get(key) or defaults[key]}' for host in ('127.0.0.1', 'localhost') for key in ('GATEWAY_PORT','APP_API_PORT')),
-        'ADMIN_ALLOWED_ORIGINS': ','.join(f'http://{host}:{existing.get(key) or defaults[key]}' for host in ('127.0.0.1', 'localhost') for key in ('WEB_PORT','GATEWAY_PORT','ADMIN_API_PORT')),
     }
     fields = {'PublicKey': 'TOKEN_PUBLIC_KEY', 'PrivateKey': 'TOKEN_PRIVATE_KEY', 'RefreshKey': 'REFRESH_KEY'}
     domains = ('ADMIN', 'MEMBER')
@@ -78,7 +63,7 @@ def initialize(root=ROOT):
         key = line.strip().partition('=')[0]
         if key in settings:
             seen.add(key)
-            if not existing.get(key) and settings[key]:
+            if (not existing.get(key) or key in inherited) and settings[key]:
                 line = f'{key}={settings[key]}'
         lines.append(line)
     lines.extend(f'{key}={value}' for key, value in settings.items() if key not in seen)
@@ -97,4 +82,6 @@ def initialize(root=ROOT):
 
 if __name__ == '__main__':
     initialize()
-    print(f'Local {ENV_FILE} is ready. See ADMIN_BOOTSTRAP_PASSWORD for the initial admin password.')
+    values = entries((ROOT / ENV_FILE).read_text())
+    project = compose_name(values['PROJECT_NAME'])
+    print(f"{ENV_FILE} ready. Compose project {project}, gateway port {values['GATEWAY_PORT']}.")

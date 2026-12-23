@@ -23,6 +23,8 @@
 - 行内动作用 `ElButton link`，跳转用 `RouterLink` 搭配 `action-link`。悬停显示浅蓝圆角底和深蓝文字，危险操作使用浅红底和深红文字。保留键盘焦点框。禁用项保持灰色。状态变化不加下划线，不改变尺寸。
 - [StatusIndicator](../../web/admin/src/components/StatusIndicator.vue) 区分自身停用和上级停用导致的未生效。其他业务状态使用语义色标签。授权仍由角色和接口决定。
 - [AdminDialog](../../web/admin/src/components/AdminDialog.vue) 居中展示，默认宽 520 px。保存时绑定 `busy` 并禁用表单及重复提交，操作放 `footer` 插槽。编辑过程需要防止误关时，设置 `:close-on-click-modal="false"`。长内容只在正文滚动。
+- 排序使用 `ElInputNumber` 的左右布局，左减右加，中间可直接输入数字。默认按钮各占 36 × 36 px，预留足够宽度显示最大值。窄屏可把排序移到单独一行。
+- [IconPicker](../../web/admin/src/components/IconPicker.vue) 用 `v-model` 绑定图标名称。首次打开或首次展示扩展图标时加载完整的 Element Plus 图标库，后续复用。按名称或常用中文关键词搜索，方向键移动、回车选中、Esc 取消。按名称显示图标时复用 [menuIcon](../../web/admin/src/router/navigation.ts)。固定图标直接从 `@element-plus/icons-vue` 按名称导入。
 - 左侧分组导航、面包屑、页签和工作区滚动由布局统一处理。切换页面、重新展开侧栏或打开移动导航时，仅把超出视口的当前项滚入可见区域。保留用户浏览其他分组时的滚动位置。只含图标的按钮应有明确的 `aria-label`。
 - 窄屏优先保留关键列和操作入口，次要信息可以放进详情。需要根据屏宽调整组件时复用 [useMediaQuery](../../web/admin/src/composables/use-media-query.ts)，参考[检查记录](../../web/admin/src/features/dashboard/components/ProbeRecords.vue)。宽表仅在表格内横向滚动。
 

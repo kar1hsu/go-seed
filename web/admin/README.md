@@ -1,8 +1,8 @@
 # 管理后台
 
-Vue 3、TypeScript、Vite、Pinia、Vue Router 和 Element Plus。使用 [Compose 网关](http://127.0.0.1:8188/admin/) 或 [Vite](http://127.0.0.1:5273/admin/) 访问，登录方式见[快速启动](../../README.md#快速启动)。只改页面时执行 `make web-publish`，按[前端发布与回滚](../../docs/framework/deployment.md#仅发布后台页面)检查结果。
+Vue 3、TypeScript、Vite、Pinia、Vue Router 和 Element Plus。默认使用 [Compose 网关](http://127.0.0.1:8188/admin/) 或 [Vite](http://127.0.0.1:5273/admin/) 访问，登录方式见[快速启动](../../README.md#快速启动)。只改页面时执行 `make web-publish`，按[前端发布与回滚](../../docs/framework/deployment.md#仅发布后台页面)检查结果。
 
-[project.ts](src/app/project.ts) 中的 `name` 控制登录页、侧栏、浏览器标题、工作台和关于页的名称，`repository` 控制仓库链接。版本和依赖从 [package.json](package.json) 读取。替换站点图标与 Logo 时更新 [seed.svg](public/seed.svg)。
+`make dev`、`make build` 和 `make web-publish` 会将[完整项目名](../../docs/framework/deployment.md#命名与首次启动)作为 `VITE_PROJECT_NAME` 传给前端。自定义项目默认显示该名称并隐藏框架仓库入口。在 [project.ts](src/app/project.ts) 统一调整登录页、侧栏、浏览器标题、工作台和关于页的名称及仓库链接。版本和依赖从 [package.json](package.json) 读取。替换站点图标与 Logo 时更新 [seed.svg](public/seed.svg)。
 
 ## 页面与功能
 
@@ -31,7 +31,7 @@ Vue 3、TypeScript、Vite、Pinia、Vue Router 和 Element Plus。使用 [Compos
 
 ## 本地开发
 
-推荐从仓库根目录执行 `make dev`，会统一加载 `.env.mini` 中端口并启动所有进程。只运行前端时：
+推荐从仓库根目录执行 `make dev`，会统一加载 `.env.mini` 中端口并启动所有进程。如需按默认端口单独启动前端，可执行以下命令。
 
 ```bash
 pnpm --dir web/admin install --frozen-lockfile
@@ -47,13 +47,14 @@ pnpm --dir web/admin format:check
 pnpm --dir web/admin build
 ```
 
-单独启动 Vite 时需保证 admin-api 已运行。默认代理 `127.0.0.1:8181`，可通过进程环境的 `ADMIN_API_PORT` 和 `WEB_PORT` 调整。浏览器只请求同源 `/admin-api`，开发由 Vite 代理，Compose 由 Nginx 代理。
+单独启动 Vite 时需保证 admin-api 已运行。默认代理 `127.0.0.1:8181`，可通过进程环境的 `ADMIN_API_PORT` 和 `WEB_PORT` 调整。自定义部署还需传入 `ADMIN_WEB_PATH` 和 `VITE_PROJECT_NAME`。不要将整个环境文件导入前端进程。浏览器只请求同源 `/admin-api`，开发由 Vite 代理，Compose 由 Nginx 代理。
 
 ## 代码入口
 
 | 位置 | 维护内容 |
 | --- | --- |
 | [router](src/router/) 与 [layouts](src/layouts/) | 页面组件白名单、菜单、页签与侧栏。新增页面见[菜单管理](../../docs/framework/authorization.md#菜单管理) |
+| [IconPicker](src/components/IconPicker.vue) 与 [menuIcon](src/router/navigation.ts) | 选择与渲染 Element Plus 图标。更新图标库后运行 `make gen-web` 同步后端清单 |
 | [features/auth](src/features/auth/) | [会话恢复、刷新与退出](../../docs/framework/authentication.md#浏览器行为) |
 | [features/system](src/features/system/) | 管理员、角色、配置、菜单、审计、文件与任务 |
 | [features/member/users](src/features/member/users/) | 后台会员查询和状态变更 |

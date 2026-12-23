@@ -379,14 +379,13 @@ onBeforeUnmount(() => {
               :aria-label="`第 ${$index + 1} 项显示标签`"
               placeholder="例如 待处理" /></template
         ></ElTableColumn>
-        <ElTableColumn label="排序" width="130"
+        <ElTableColumn label="排序" width="168"
           ><template #default="{ row, $index }"
             ><ElInputNumber
               v-model="row.sort"
               :min="0"
               :max="9999"
               :precision="0"
-              controls-position="right"
               :aria-label="`第 ${$index + 1} 项排序`" /></template
         ></ElTableColumn>
         <ElTableColumn label="启用" width="70"

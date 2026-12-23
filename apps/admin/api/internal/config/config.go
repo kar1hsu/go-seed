@@ -19,6 +19,7 @@ type Config struct {
 	SystemRPC      zrpc.RpcClientConf
 	Tokens         identity.Config
 	RPCCredential  rpcx.Credential
+	ProjectName    string `json:",optional"`
 	CookieSecure   bool
 	AllowedOrigins string
 }

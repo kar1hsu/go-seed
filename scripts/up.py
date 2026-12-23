@@ -10,12 +10,14 @@ import subprocess
 import sys
 import tempfile
 
-from env import COMPOSE, ENV_FILE, PROJECT, environment
+import compose
+from env import ENV_FILE, environment
+from project import compose_name
 from stack import apply
 from web import ROOT, WEB, deployment_lock, publish, release, release_base, verify, web_base
 
 STATE = WEB.parent / 'installing'
-GUIDE = 'See docs/framework/deployment.md for the upgrade and recovery procedure.'
+GUIDE = compose.GUIDE
 
 
 def run(*args, **kwargs):
@@ -30,48 +32,13 @@ def preflight():
     if sys.version_info < (3, 10):
         raise SystemExit('make up requires Python 3.10 or newer.')
     run('docker', 'compose', 'version')
-    os.environ['COMPOSE_PROFILES'] = ''
     for key in ('MAKEFLAGS', 'MFLAGS', 'MAKEOVERRIDES'):
         os.environ.pop(key, None)
-    # Permit intentional runtime overrides only. A shell-level MYSQL_PASSWORD,
-    # for example, must never supersede this project's credentials.
-    for key in re.findall(r'^([A-Z0-9_]+)=', (ROOT / '.env.example').read_text(), re.M):
-        if key not in ('TZ', 'ENV_MODE', 'GRAFANA_ENABLED', 'COMPOSE_OTEL_ENDPOINT',
-                       'SYSTEM_WORKER_REPLICAS', 'SYSTEM_SCHEDULER_REPLICAS'):
-            os.environ.pop(key, None)
-    label = 'label=com.docker.compose.project=' + PROJECT
-    volumes = output('docker', 'volume', 'ls', '-q', '--filter', label).splitlines()
-    containers = output('docker', 'ps', '-aq', '--filter', label).split()
     path = ROOT / ENV_FILE
     if any(p.is_symlink() for p in (path, ROOT / '.data', WEB.parent, WEB, STATE)):
         raise SystemExit(f'Refusing symlinked {ENV_FILE} or deployment directory.')
-    # A manually named, unlabelled volume can also collide with Compose.
-    mysql_volume = PROJECT + '_mysql-data'
-    if mysql_volume not in volumes and mysql_volume in output('docker', 'volume', 'ls', '-q').splitlines():
-        raise SystemExit(f'Unmanaged volume {mysql_volume} already exists. ' + GUIDE)
-    if volumes or containers:
-        if not path.is_file():
-            raise SystemExit(f'{PROJECT} already exists. Restore its original {ENV_FILE} before starting.')
-        settings = environment()
-        required = ['MYSQL_ROOT_PASSWORD', 'MYSQL_PASSWORD', 'MEMBER_MYSQL_PASSWORD',
-                    'ADMIN_TOKEN_PRIVATE_KEY', 'MEMBER_TOKEN_PRIVATE_KEY', 'ADMIN_REFRESH_KEY',
-                    'MEMBER_REFRESH_KEY', 'ADMIN_RPC_SECRET', 'MEMBER_ADMIN_RPC_SECRET',
-                    'MEMBER_APP_RPC_SECRET', 'MEMBER_SYSTEM_RPC_SECRET']
-        if 'RABBITMQ_PASSWORD' in settings and ENV_FILE == '.env':
-            required.append('RABBITMQ_PASSWORD')
-        configured = set(re.findall(r'^([A-Z0-9_]+)=', path.read_text(), re.M))
-        if any(key not in configured or not settings.get(key) for key in required):
-            raise SystemExit(f'Existing deployment has incomplete credentials. Restore {ENV_FILE}.')
-        if mysql_volume not in volumes:
-            raise SystemExit('Missing MySQL volume for existing deployment. ' + GUIDE)
-    if containers:
-        fmt = '{{index .Config.Labels "com.docker.compose.service"}} {{index .Config.Labels "com.docker.compose.project.working_dir"}}'
-        paths = [line.split(' ', 1) for line in output('docker', 'inspect', '--format', fmt, *containers).splitlines()]
-        # Older infrastructure can survive a worktree move. Use the application
-        # bind mounts as the checkout boundary whenever those containers exist.
-        apps = [path for service, path in paths if service in ('gateway', 'admin-api', 'app-api', 'admin-web')]
-        if any(Path(path).resolve() != ROOT / 'deploy/compose' for path in (apps or [path for _, path in paths])):
-            raise SystemExit(f'{PROJECT} belongs to another checkout. Use its original directory.')
+    project = compose.local_project(ROOT)
+    compose.check_owner(project, ROOT, starting=True)
     if (path.exists() and environment()['ENV_MODE'] != 'dev') or os.getenv('ENV_MODE', 'dev') != 'dev':
         raise SystemExit('make up is for local development only. ' + GUIDE)
 
@@ -105,8 +72,8 @@ def validate(settings, model, running):
 
 def sql(settings, query):
     # Pass only the database password by name, not on the command line.
-    args = [*COMPOSE, 'exec', '-T', '-e', 'MYSQL_PWD', 'mysql', 'mysql', '-uroot', '-NB']
-    return output(*args, input=query + '\n', env=dict(os.environ, MYSQL_PWD=settings['MYSQL_ROOT_PASSWORD']))
+    args = [*compose.command(settings), 'exec', '-T', '-e', 'MYSQL_PWD', 'mysql', 'mysql', '-uroot', '-NB']
+    return output(*args, input=query + '\n', env=compose.docker_env(settings, MYSQL_PWD=settings['MYSQL_ROOT_PASSWORD']))
 
 
 def migrations(domain):
@@ -201,16 +168,16 @@ def verify_first_login(settings):
         connection.close()
 
 
-def ensure_images(model, rebuild):
+def ensure_images(settings, model, rebuild):
     # Build together to share service layers. Normal starts do not change images.
     if not rebuild:
-        names = [svc.get('image') or PROJECT + '-' + name
+        names = [svc.get('image') or model['name'] + '-' + name
                  for name, svc in model['services'].items() if svc.get('build')]
         found = subprocess.run(['docker', 'image', 'inspect', '--format', '{{.Id}}', *names],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if found.returncode == 0:
             return
-    run(*COMPOSE, 'build')
+    run(*compose.command(settings), 'build', env=compose.docker_env(settings))
 
 
 def start(*, rebuild=False):
@@ -225,27 +192,32 @@ def start(*, rebuild=False):
     if flag not in ('true', 'false'):
         raise SystemExit('GRAFANA_ENABLED must be true or false')
     profile = ['--profile', 'observability'] if flag == 'true' else []
-    model = json.loads(output(*COMPOSE, *profile, 'config', '--format', 'json'))
+    cmd = compose.checked(settings, starting=True)
+    env = compose.docker_env(settings)
+    model = json.loads(output(*cmd, *profile, 'config', '--format', 'json', env=env))
+    if model['name'] != compose_name(settings['PROJECT_NAME']):
+        raise SystemExit('Unexpected Compose project.')
     running = set()
-    raw = output(*COMPOSE, *profile, 'ps', '--format', 'json')
+    raw = output(*cmd, *profile, 'ps', '--format', 'json', env=env)
     records = json.loads(raw) if raw.startswith('[') else [json.loads(line) for line in raw.splitlines()]
     for container in records:
         for port in container.get('Publishers') or []:
             running.add((container['Service'], int(port.get('PublishedPort') or 0)))
     validate(settings, model, running)
     current = release('current')
-    ensure_images(model, rebuild or current is None)
-    run('make', '-j1', 'infra-start')
+    ensure_images(settings, model, rebuild or current is None)
+    run(*cmd, 'up', '-d', '--wait', *compose.INFRA, env=env)
     first = initialize_databases(settings)
     target = current
     if current is None or release_base(current) != web_base(settings):
         target = publish(settings, check=False)
-    apply(settings)
+    apply(settings, cmd)
     verify(settings, target)
     run('make', '-j1', 'smoke', 'logs-smoke')
     if first:
         verify_first_login(settings)
         STATE.unlink(missing_ok=True)
+    print('Compose project: ' + model['name'])
     print('Admin: http://127.0.0.1:' + settings['GATEWAY_PORT'] + web_base(settings))
     if first:
         print(f'Login verified. User admin, initial password in {ENV_FILE} (ADMIN_BOOTSTRAP_PASSWORD).')
@@ -256,7 +228,7 @@ def start(*, rebuild=False):
 
 if __name__ == '__main__':
     try:
-        with deployment_lock():
+        with deployment_lock(), compose.project_lock(compose.local_project()):
             start(rebuild='--build' in sys.argv[1:])
     except (OSError, RuntimeError, http.client.HTTPException, subprocess.CalledProcessError) as err:
         raise SystemExit(f'Startup stopped: {err}. Check Docker, {ENV_FILE} and make logs.')
