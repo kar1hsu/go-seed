@@ -4,7 +4,6 @@
 package member
 
 import (
-	"github.com/kar1hsu/go-seed/apps/app/api/internal/authhttp"
 	"github.com/kar1hsu/go-seed/pkg/xerr"
 	"google.golang.org/grpc/codes"
 	"net/http"
@@ -30,7 +29,7 @@ func MemberChangePasswordHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 		if err != nil {
 			httpx.ErrorCtx(r.Context(), w, err)
 		} else {
-			authhttp.SetCookie(w, "", time.Time{}, svcCtx.Config.CookieSecure)
+			svcCtx.RefreshCookie.Set(w, "", time.Time{})
 			httpx.OkJsonCtx(r.Context(), w, resp)
 		}
 	}

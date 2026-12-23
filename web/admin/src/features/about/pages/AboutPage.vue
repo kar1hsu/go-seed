@@ -25,7 +25,7 @@ const stack = Object.entries(project.dependencies).map(([name, version]) => ({
           ><ElDescriptionsItem label="管理端版本">{{
             project.version
           }}</ElDescriptionsItem
-          ><ElDescriptionsItem label="项目仓库"
+          ><ElDescriptionsItem v-if="project.repository" label="项目仓库"
             ><a
               class="text-link"
               :href="project.repository"

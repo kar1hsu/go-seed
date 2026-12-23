@@ -31,7 +31,8 @@ import {
 import { authMessage, useAuthStore } from '../../auth/store'
 import { api, APIError } from '../../../lib/http'
 import { unwrap } from '../../../lib/api-response'
-import { icons, menuIcon } from '../../../router/navigation'
+import { menuIcon } from '../../../router/navigation'
+import IconPicker from '../../../components/IconPicker.vue'
 import { pageComponents } from '../../../router/menu-layout'
 import {
   filterRows,
@@ -496,7 +497,7 @@ onBeforeUnmount(() => {
             :min="0"
             :max="999999"
             :precision="0"
-            controls-position="right"
+            aria-label="排序"
         /></ElFormItem>
       </div>
       <template v-if="form.kind === 'menu'">
@@ -547,20 +548,7 @@ onBeforeUnmount(() => {
         </p>
       </ElFormItem>
       <ElFormItem v-if="form.kind !== 'button'" label="图标" required>
-        <ElSelect v-model="form.icon" filterable>
-          <template #prefix
-            ><component :is="menuIcon(form.icon)" class="small-icon"
-          /></template>
-          <ElOption
-            v-for="(icon, name) in icons"
-            :key="name"
-            :label="name"
-            :value="name"
-            ><span class="node-name"
-              ><component :is="icon" class="small-icon" />{{ name }}</span
-            ></ElOption
-          >
-        </ElSelect>
+        <IconPicker v-model="form.icon" :disabled="saving" />
       </ElFormItem>
       <div class="node-flags">
         <ElFormItem label="启用"
@@ -689,7 +677,7 @@ onBeforeUnmount(() => {
 }
 .node-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 132px;
+  grid-template-columns: minmax(0, 1fr) 156px;
   gap: 18px;
 }
 .node-grid .el-input-number {
@@ -708,8 +696,11 @@ onBeforeUnmount(() => {
     width: 100%;
   }
   .node-grid {
-    grid-template-columns: minmax(0, 1fr) 104px;
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .node-grid .el-form-item:last-child {
+    margin-bottom: 18px;
   }
 }
 </style>

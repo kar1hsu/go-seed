@@ -120,7 +120,11 @@ onMounted(() => {
           ><Document class="shortcut-icon green" /><span>{{
             docs.title
           }}</span></RouterLink
-        ><a :href="project.repository" target="_blank" rel="noopener noreferrer"
+        ><a
+          v-if="project.repository"
+          :href="project.repository"
+          target="_blank"
+          rel="noopener noreferrer"
           ><Link class="shortcut-icon violet" /><span>项目仓库</span></a
         ><RouterLink v-if="about" :to="about.path"
           ><InfoFilled class="shortcut-icon amber" /><span>{{

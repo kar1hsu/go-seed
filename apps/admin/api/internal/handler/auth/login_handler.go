@@ -4,7 +4,6 @@ package auth
 import (
 	"net/http"
 
-	"github.com/kar1hsu/go-seed/apps/admin/api/internal/authhttp"
 	authlogic "github.com/kar1hsu/go-seed/apps/admin/api/internal/logic/auth"
 	"github.com/kar1hsu/go-seed/apps/admin/api/internal/svc"
 	"github.com/kar1hsu/go-seed/apps/admin/api/internal/types"
@@ -26,7 +25,7 @@ func LoginHandler(svcCtx *svc.ServiceContext) http.HandlerFunc {
 			httpx.ErrorCtx(r.Context(), w, err)
 			return
 		}
-		authhttp.SetCookie(w, resp.RefreshToken, resp.RefreshExpiresAt, svcCtx.Config.CookieSecure)
+		svcCtx.RefreshCookie.Set(w, resp.RefreshToken, resp.RefreshExpiresAt)
 		httpx.OkJsonCtx(r.Context(), w, resp.Response)
 	}
 }

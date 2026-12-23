@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import tempfile
 
+from project import compose_name, project_name
 from env import ENV_FILE, admin_web_path, environment, service_environment
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,6 +29,16 @@ def deployment_lock():
         yield
     finally:
         os.close(fd)
+
+
+def local_build_environment(root=ROOT):
+    if (root / ENV_FILE).is_file():
+        source = environment(root)
+    else:
+        # A CI build may follow make new without creating local credentials.
+        name = project_name(root, {}, os.getenv('PROJECT_NAME', ''))
+        source = dict(os.environ, PROJECT_NAME=name)
+    return service_environment(source, 'web')
 
 
 def web_base(settings):
@@ -116,7 +127,7 @@ def verify(settings, path):
         conn.close()
 
 
-def build(base):
+def build(base, project):
     WEB.mkdir(parents=True, exist_ok=True)
     if WEB.is_symlink():
         raise SystemExit('Refusing a symlinked admin-web directory.')
@@ -124,6 +135,7 @@ def build(base):
         # Export to a fresh directory: old assets must never mask a failed build.
         subprocess.run(['docker', 'build', '-f', str(ROOT / 'deploy/docker/admin.Dockerfile'), '--target', 'dist',
                         '--build-arg', 'ADMIN_WEB_PATH=' + base,
+                        '--build-arg', 'VITE_PROJECT_NAME=' + project,
                         '--output', 'type=local,dest=dist', str(ROOT)], cwd=tmp, check=True)
         dist = Path(tmp) / 'dist'
         digest, _ = inspect_dist(dist)
@@ -154,7 +166,7 @@ def publish(settings, *, rollback=False, check=True):
         raise SystemExit('ADMIN_WEB_PATH changed. Apply the new path with make up.')
     if rollback and release_base(previous) != base:
         raise SystemExit('Previous release has a different ADMIN_WEB_PATH. Restore its path with make up.')
-    target = previous if rollback else build(base)
+    target = previous if rollback else build(base, compose_name(settings['PROJECT_NAME']))
     if rollback and target.name != 'release-' + inspect_dist(target)[0]:
         raise SystemExit('Previous admin-web release failed integrity check.')
     if target == current:
@@ -194,12 +206,15 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.build_local:
         # CI may build before make init. Only pass frontend settings to pnpm.
-        source = environment() if (ROOT / ENV_FILE).is_file() else os.environ
         subprocess.run(['pnpm', '--dir', 'web/admin', 'build'], cwd=ROOT, check=True,
-                       env=service_environment(source, 'web'))
+                       env=local_build_environment())
         raise SystemExit(0)
     with deployment_lock():
         try:
-            publish(environment(), rollback=args.rollback)
+            from compose import checked, project_lock
+            settings = environment()
+            with project_lock(compose_name(settings['PROJECT_NAME'])):
+                checked(settings)
+                publish(settings, rollback=args.rollback)
         except (OSError, RuntimeError, http.client.HTTPException, subprocess.CalledProcessError) as err:
             raise SystemExit(f'admin-web release failed: {err}')

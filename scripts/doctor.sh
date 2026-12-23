@@ -17,4 +17,8 @@ check pnpm "$(pnpm --version)" "$PNPM_VERSION"
 python3 --version
 docker compose version
 docker info --format '{{.ServerVersion}}'
-[[ -f .ai-context/go-zero/00-instructions.md && -f .agents/skills/zero-skills/SKILL.md ]] || { echo 'Run git submodule update --init --recursive'; exit 1; }
+for entry in .ai-context/go-zero/00-instructions.md .agents/skills/zero-skills/SKILL.md; do
+ if [[ ! -f "$entry" ]]; then
+  printf 'Optional AI reference missing: %s (see docs/framework/ai-development.md)\n' "$entry"
+ fi
+done

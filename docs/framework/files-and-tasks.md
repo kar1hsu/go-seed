@@ -106,10 +106,10 @@ SYSTEM_SCHEDULER_REPLICAS=2
 运行 `make up` 即可应用副本配置和 `GRAFANA_ENABLED` 开关。临时执行 `make observability-up` 也读取相同副本配置。临时指定 `--scale` 只影响当次命令。运行 `make smoke` 核对数量及每个副本的健康状态。仅更新任务进程时也可执行以下命令。
 
 ```bash
-docker compose --env-file .env -p goseed -f deploy/compose/compose.yaml up -d --no-deps --wait system-worker system-scheduler
+python3 scripts/compose.py up -d --no-deps --wait system-worker system-scheduler
 ```
 
-`make dev` 使用本机进程，worker 和 scheduler 默认分别监听 19201、19202。Compose 自动分配回环端口，`make smoke` 会发现各副本。开发栈中的 RabbitMQ、Redis、MySQL 都是单节点。生产环境需规划独立的高可用部署、存储和备份。配置 `RABBITMQ_HOST`、`RABBITMQ_PORT`、`RABBITMQ_USER`、`RABBITMQ_PASSWORD`、`RABBITMQ_VHOST`、`RABBITMQ_TLS` 和 `QUEUE_NAME`。开发队列默认为 `goseed_dev_system`，不同环境使用独立凭证及队列名。Compose 中的内部地址和明文端口仅对应自带的开发服务。
+`make dev` 使用本机进程，worker 和 scheduler 默认分别监听 19201、19202。Compose 自动分配回环端口，`make smoke` 会发现各副本。开发栈中的 RabbitMQ、Redis、MySQL 都是单节点。生产环境需规划独立的高可用部署、存储和备份。配置 `RABBITMQ_HOST`、`RABBITMQ_PORT`、`RABBITMQ_USER`、`RABBITMQ_PASSWORD`、`RABBITMQ_VHOST`、`RABBITMQ_TLS` 和 `QUEUE_NAME`。默认项目使用 `goseed_dev_system`。自定义队列名按[项目名](deployment.md#并行运行两版)生成，不同环境使用独立凭证及队列名。Compose 中的内部地址和明文端口仅对应自带的开发服务。
 
 更多操作见[已有环境升级](deployment.md#已有环境升级)和[排查请求](observability.md#从一次失败请求定位原因)。
 

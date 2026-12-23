@@ -3,7 +3,8 @@
 from pathlib import Path
 import subprocess
 import sys
-from env import COMPOSE, environment, service_environment
+from compose import checked, docker_env
+from env import environment, service_environment
 
 root = Path(__file__).resolve().parents[1]
 env = environment()
@@ -11,9 +12,10 @@ args = sys.argv[1:]
 extra = ['ADMIN_BOOTSTRAP_PASSWORD'] if 'bootstrap' in args else []
 if args and args[0] == '--compose':
     args = args[1:]
-    command = [*COMPOSE, 'run','--rm','--no-deps','-e','ADMIN_TOKEN_PUBLIC_KEY=','-e','ADMIN_TOKEN_PRIVATE_KEY=','-e','ADMIN_REFRESH_KEY=','--entrypoint','/app/systemctl','system-rpc']
+    command = [*checked(env), 'run','--rm','--no-deps','-e','ADMIN_TOKEN_PUBLIC_KEY=','-e','ADMIN_TOKEN_PRIVATE_KEY=','-e','ADMIN_REFRESH_KEY=','--entrypoint','/app/systemctl','system-rpc']
     for key in extra:
         command[command.index('--entrypoint'):command.index('--entrypoint')] = ['-e', key]
+    env = docker_env(env, **{key: env[key] for key in extra})
 else:
     command = ['go','run','./services/system/cmd/system']
     env = service_environment(env, 'system-command', extra)

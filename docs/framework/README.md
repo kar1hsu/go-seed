@@ -5,7 +5,8 @@
 | 主题 | 入口 |
 | --- | --- |
 | 工程设计 | [系统架构](architecture.md) · [目录与生成文件](directory-structure.md) |
-| 开发 | [开发与测试](development-guide.md) · [管理端界面](admin-ui.md) · [新增业务模块](new-module-guide.md) · [AI 开发](ai-development.md) |
+| 开发 | [开发与测试](development-guide.md) · [管理端界面](admin-ui.md) · [新增业务模块](new-module-guide.md) |
+| AI 辅助开发（可选） | [项目规则示例](ai-development.md#项目规则) · [go-zero 参考资料](ai-development.md#按需加载参考资料) |
 | 运行 | [启动与升级](deployment.md) · [前端独立发布](deployment.md#仅发布后台页面) · [生产发版流程](deployment.md#生产发版流程) · [生产配置](production.md) · [日志和链路](observability.md) |
 | 身份与权限 | [管理员认证](authentication.md) · [角色与菜单](authorization.md) · [操作日志](operation-audit.md) |
 | 业务 | [字典与系统配置](system-settings.md) · [文件与任务](files-and-tasks.md) · [会员样板](member-module.md) |
