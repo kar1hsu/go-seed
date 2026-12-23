@@ -39,7 +39,6 @@ func New(c config.Config) (*ServiceContext, error) {
 	}
 	r := redis.NewClient(&redis.Options{Addr: c.Queue.Addr, Password: c.Queue.Password, DB: c.Queue.DB})
 	jobsSvc := jobs.New(repository.NewFilesTasks(db), repository.NewRBAC(db), authorization.NewDeferred(), objects)
-	jobsSvc.SetAuditRetention(c.AuditRetentionDays)
 	return &ServiceContext{DB: db, Objects: objects, Jobs: jobsSvc, Client: asynq.NewClient(c.Queue.Redis()), Server: asynq.NewServer(c.Queue.Redis(), asynq.Config{ErrorHandler: asynq.ErrorHandlerFunc(func(ctx context.Context, t *asynq.Task, err error) {
 		id, _ := asynq.GetTaskID(ctx)
 		logx.WithContext(ctx).Errorw("queue execution failed", logx.Field("taskId", id), logx.Field("type", t.Type()))

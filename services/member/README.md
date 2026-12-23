@@ -16,7 +16,7 @@
 
 | 方法 | 调用服务 | 用户身份 / 权限 |
 | --- | --- | --- |
-| Register / Login | app-api | 无会员会话。账号校验与 Redis 限流 |
+| Register / Login | app-api | 无会员会话。通过 system 的 `GetMemberRateLimits` 读取最新限额，按可信 IP 使用 Redis 限流 |
 | Refresh / Logout | app-api | 验证 refresh token 摘要与会话 |
 | Current / UpdateProfile / ChangePassword | app-api | 验证会员 JWT 与数据库会话 |
 | ListUsers / GetUser | admin-api | system CheckAccess 校验 `member.user.read` |

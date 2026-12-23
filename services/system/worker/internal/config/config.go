@@ -8,7 +8,6 @@ import (
 )
 
 type Config struct {
-	AuditRetentionDays int `json:",default=0,range=[0:3650]"`
 	service.ServiceConf
 	ListenOn    string
 	MySQL       dbx.MySQLConfig

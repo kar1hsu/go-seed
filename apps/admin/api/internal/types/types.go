@@ -495,18 +495,19 @@ type SettingListResponse struct {
 }
 
 type SettingRecord struct {
-	Id             string `json:"id"`
-	Code           string `json:"code"`
-	Name           string `json:"name"`
-	Description    string `json:"description"`
-	Enabled        bool   `json:"enabled"`
-	Revision       string `json:"revision"`
-	CreatedAt      string `json:"createdAt"`
-	Type           string `json:"type"`
-	Value          string `json:"value"`
-	DictionaryCode string `json:"dictionaryCode,optional"`
-	DictionaryName string `json:"dictionaryName,optional"`
-	ValueLabel     string `json:"valueLabel,optional"`
+	Id             string       `json:"id"`
+	Code           string       `json:"code"`
+	Name           string       `json:"name"`
+	Description    string       `json:"description"`
+	Enabled        bool         `json:"enabled"`
+	Revision       string       `json:"revision"`
+	CreatedAt      string       `json:"createdAt"`
+	Type           string       `json:"type"`
+	Value          string       `json:"value"`
+	DictionaryCode string       `json:"dictionaryCode,optional"`
+	DictionaryName string       `json:"dictionaryName,optional"`
+	ValueLabel     string       `json:"valueLabel,optional"`
+	Rule           *SettingRule `json:"rule,optional,omitempty"`
 }
 
 type SettingResponse struct {
@@ -514,6 +515,12 @@ type SettingResponse struct {
 	Message string        `json:"message"`
 	Data    SettingRecord `json:"data"`
 	TraceId string        `json:"traceId"`
+}
+
+type SettingRule struct {
+	Min        int32  `json:"min"`
+	Max        int32  `json:"max"`
+	Permission string `json:"permission"`
 }
 
 type TaskData struct {

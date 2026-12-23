@@ -132,8 +132,6 @@ services:
       MEMBER_ADMIN_RPC_SECRET: ${MEMBER_ADMIN_RPC_SECRET:?run make init}
       MEMBER_APP_RPC_SECRET: ${MEMBER_APP_RPC_SECRET:?run make init}
       MEMBER_SYSTEM_RPC_SECRET: ${MEMBER_SYSTEM_RPC_SECRET:?run make init}
-      MEMBER_REGISTER_RATE: ${MEMBER_REGISTER_RATE:-10}
-      MEMBER_LOGIN_RATE: ${MEMBER_LOGIN_RATE:-120}
       MEMBER_MYSQL_DATABASE: ${MEMBER_MYSQL_DATABASE:?run make init}
       MEMBER_MYSQL_USER: ${MEMBER_MYSQL_USER:?run make init}
       MEMBER_MYSQL_PASSWORD: ${MEMBER_MYSQL_PASSWORD:?run make init}
@@ -246,7 +244,6 @@ services:
       ENV_MODE: ${ENV_MODE:-dev}
       <<: [*timezone-env, *queue-env, *storage-env]
       TASK_HOST: 0.0.0.0
-      AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-0}
       SYSTEM_WORKER_PORT: 19201
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306

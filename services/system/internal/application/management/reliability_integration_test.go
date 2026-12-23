@@ -176,8 +176,9 @@ func TestLiteralLikeAndNoOpPolicy(t *testing.T) {
 	}
 }
 func TestAuditRetentionIsBoundedAndOptIn(t *testing.T) {
+	t.Setenv("AUDIT_RETENTION_DAYS", "")
 	f := setup(t)
-	objects, worker := fileJobs(t, f)
+	_, worker := fileJobs(t, f)
 	old := model.AuditLog{Action: "test", TargetType: "test", ChangesJSON: "[]", CreatedAt: time.Now().AddDate(-2, 0, 0)}
 	require(t, f.db.Create(&old).Error)
 	// The default service retains history, even during cleanup.
@@ -192,9 +193,8 @@ func TestAuditRetentionIsBoundedAndOptIn(t *testing.T) {
 	if count != 1 {
 		t.Fatal("default retention deleted history")
 	}
-	next := jobs.New(repository.NewFilesTasks(f.db), repository.NewRBAC(f.db), f.a.authorizer, objects)
-	next.SetAuditRetention(365)
-	run(next, "retain-configured")
+	setRuntimeValue(t, f, model.AuditRetention, "365")
+	run(worker, "retain-configured")
 	require(t, f.db.Model(&model.AuditLog{}).Where("id = ?", old.ID).Count(&count).Error)
 	if count != 0 {
 		t.Fatal("configured retention not applied")

@@ -2,10 +2,12 @@ package repository
 
 import (
 	"context"
-	"github.com/kar1hsu/go-seed/services/system/internal/model"
-	"gorm.io/gorm"
 	"strings"
 	"time"
+
+	"github.com/kar1hsu/go-seed/services/system/internal/model"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type Audit struct{ db *gorm.DB }
@@ -56,7 +58,19 @@ func (r *Audit) List(ctx context.Context, f AuditFilter) ([]model.AuditLog, int6
 	return items, total, err
 }
 
-// Prune deletes a bounded oldest batch; a zero retention policy never calls it.
-func (r *Audit) Prune(ctx context.Context, before time.Time) error {
-	return r.db.WithContext(ctx).Exec("DELETE FROM audit_logs WHERE created_at < ? ORDER BY created_at, id LIMIT 1000", before).Error
+// Prune serializes the policy read and one bounded delete with retention edits.
+// Once an administrator has saved a longer retention, no older policy can delete rows.
+func (r *Audit) Prune(ctx context.Context, now time.Time) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var setting model.Setting
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("code = ?", model.AuditRetention).Take(&setting).Error; err != nil {
+			return err
+		}
+		days, err := setting.RuntimeValue()
+		if err != nil || days == 0 {
+			return err
+		}
+		return tx.Exec("DELETE FROM audit_logs WHERE created_at < ? ORDER BY created_at, id LIMIT 1000", now.AddDate(0, 0, -days)).Error
+	})
 }

@@ -47,8 +47,6 @@ SystemRPC:
 SystemCredential:
   Name: member-rpc
   Secret: "${MEMBER_SYSTEM_RPC_SECRET}"
-RegisterPerMinute: ${MEMBER_REGISTER_RATE}
-LoginPerMinute: ${MEMBER_LOGIN_RATE}
 
 TLS:
   CertFile: "${MEMBER_RPC_TLS_CERT}"

@@ -74,3 +74,15 @@ func TestGateBoundsWorkAndCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDynamicRateFailureRejectsAnonymousRequests(t *testing.T) {
+	l := NewDynamic(nil, "", func(context.Context) (int, int, error) {
+		return 120, 10, context.DeadlineExceeded
+	})
+	ctx := clientip.With(t.Context(), "192.0.2.10")
+	for _, key := range []string{"register:user", "user"} {
+		if err := l.Allow(ctx, key); status.Code(err) != codes.Unavailable {
+			t.Fatalf("missing policy allowed %q: %v", key, err)
+		}
+	}
+}

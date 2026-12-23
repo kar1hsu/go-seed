@@ -4913,6 +4913,9 @@
           "revision": {
             "type": "string"
           },
+          "rule": {
+            "$ref": "#/components/schemas/SettingRule"
+          },
           "type": {
             "type": "string"
           },
@@ -4943,6 +4946,25 @@
             "type": "string"
           },
           "traceId": {
+            "type": "string"
+          }
+        }
+      },
+      "SettingRule": {
+        "type": "object",
+        "required": [
+          "min",
+          "max",
+          "permission"
+        ],
+        "properties": {
+          "max": {
+            "type": "integer"
+          },
+          "min": {
+            "type": "integer"
+          },
+          "permission": {
             "type": "string"
           }
         }

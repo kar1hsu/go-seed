@@ -4,11 +4,12 @@
 
 ## RPC 调用范围
 
-[system.proto](rpc/system.proto) 定义 `goseed.system.v1.System`。除公共探测和跨域授权外，以下方法仅接受 admin-api 的服务凭证。涉及用户操作时，用例复核原始令牌、会话、当前权限与目标范围。
+[system.proto](rpc/system.proto) 定义 `goseed.system.v1.System`。除公共探测、跨域授权和会员限额查询外，以下方法仅接受 admin-api 的服务凭证。涉及用户操作时，用例复核原始令牌、会话、当前权限与目标范围。
 
 | 场景 | 方法 |
 | --- | --- |
 | 探测 | `Ping` 返回服务名、版本和 UTC 时间。`CheckReady` 验证 MySQL 和 Redis |
+| 会员限额 | `GetMemberRateLimits` 仅允许 member-rpc 读取[注册和登录限额](../../docs/framework/system-settings.md#内置配置) |
 | 跨域授权 | `CheckAccess` 允许 member-rpc 查询 `member.` 范围内的权限并获取可信管理员身份 |
 | [认证](../../docs/framework/authentication.md) | `AdminLogin`、`AdminRefresh`、`AdminLogout`、`AdminCurrent`、`AdminChangePassword` |
 | 管理员 | `ListAdministrators`、`CreateAdministrator`、`UpdateAdministrator`、`AssignAdministratorRoles` |

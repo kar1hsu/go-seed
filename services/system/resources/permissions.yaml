@@ -83,6 +83,16 @@
   group: 系统配置管理
   kind: button
   requires: [system.setting.read]
+- code: system.setting.member_rate
+  name: 调整会员注册和登录限额
+  group: 系统配置管理
+  kind: button
+  requires: [system.setting.read, system.setting.update]
+- code: system.setting.audit_retention
+  name: 调整操作日志保留期
+  group: 系统配置管理
+  kind: button
+  requires: [system.setting.read, system.setting.update]
 - code: system.setting.delete
   name: 删除系统配置
   group: 系统配置管理

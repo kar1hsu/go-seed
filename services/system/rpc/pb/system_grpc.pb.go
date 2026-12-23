@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	System_GetMenuTree_FullMethodName              = "/goseed.system.v1.System/GetMenuTree"
 	System_SaveMenuTree_FullMethodName             = "/goseed.system.v1.System/SaveMenuTree"
+	System_GetMemberRateLimits_FullMethodName      = "/goseed.system.v1.System/GetMemberRateLimits"
 	System_CheckAccess_FullMethodName              = "/goseed.system.v1.System/CheckAccess"
 	System_ListFiles_FullMethodName                = "/goseed.system.v1.System/ListFiles"
 	System_CreateFile_FullMethodName               = "/goseed.system.v1.System/CreateFile"
@@ -67,6 +68,8 @@ const (
 type SystemClient interface {
 	GetMenuTree(ctx context.Context, in *GetMenuTreeRequest, opts ...grpc.CallOption) (*MenuTree, error)
 	SaveMenuTree(ctx context.Context, in *MenuTree, opts ...grpc.CallOption) (*MenuTree, error)
+	// Restricted to member-rpc. Only IP quotas are exposed, never arbitrary settings.
+	GetMemberRateLimits(ctx context.Context, in *GetMemberRateLimitsRequest, opts ...grpc.CallOption) (*GetMemberRateLimitsResponse, error)
 	CheckAccess(ctx context.Context, in *CheckAccessRequest, opts ...grpc.CallOption) (*CheckAccessResponse, error)
 	ListFiles(ctx context.Context, in *ListFilesTasksRequest, opts ...grpc.CallOption) (*FilesResponse, error)
 	CreateFile(ctx context.Context, in *CreateFileRequest, opts ...grpc.CallOption) (*FileResponse, error)
@@ -131,6 +134,16 @@ func (c *systemClient) SaveMenuTree(ctx context.Context, in *MenuTree, opts ...g
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MenuTree)
 	err := c.cc.Invoke(ctx, System_SaveMenuTree_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *systemClient) GetMemberRateLimits(ctx context.Context, in *GetMemberRateLimitsRequest, opts ...grpc.CallOption) (*GetMemberRateLimitsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetMemberRateLimitsResponse)
+	err := c.cc.Invoke(ctx, System_GetMemberRateLimits_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -523,6 +536,8 @@ func (c *systemClient) CheckReady(ctx context.Context, in *CheckReadyRequest, op
 type SystemServer interface {
 	GetMenuTree(context.Context, *GetMenuTreeRequest) (*MenuTree, error)
 	SaveMenuTree(context.Context, *MenuTree) (*MenuTree, error)
+	// Restricted to member-rpc. Only IP quotas are exposed, never arbitrary settings.
+	GetMemberRateLimits(context.Context, *GetMemberRateLimitsRequest) (*GetMemberRateLimitsResponse, error)
 	CheckAccess(context.Context, *CheckAccessRequest) (*CheckAccessResponse, error)
 	ListFiles(context.Context, *ListFilesTasksRequest) (*FilesResponse, error)
 	CreateFile(context.Context, *CreateFileRequest) (*FileResponse, error)
@@ -578,6 +593,9 @@ func (UnimplementedSystemServer) GetMenuTree(context.Context, *GetMenuTreeReques
 }
 func (UnimplementedSystemServer) SaveMenuTree(context.Context, *MenuTree) (*MenuTree, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SaveMenuTree not implemented")
+}
+func (UnimplementedSystemServer) GetMemberRateLimits(context.Context, *GetMemberRateLimitsRequest) (*GetMemberRateLimitsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetMemberRateLimits not implemented")
 }
 func (UnimplementedSystemServer) CheckAccess(context.Context, *CheckAccessRequest) (*CheckAccessResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CheckAccess not implemented")
@@ -746,6 +764,24 @@ func _System_SaveMenuTree_Handler(srv interface{}, ctx context.Context, dec func
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(SystemServer).SaveMenuTree(ctx, req.(*MenuTree))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _System_GetMemberRateLimits_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMemberRateLimitsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SystemServer).GetMemberRateLimits(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: System_GetMemberRateLimits_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SystemServer).GetMemberRateLimits(ctx, req.(*GetMemberRateLimitsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1448,6 +1484,10 @@ var System_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SaveMenuTree",
 			Handler:    _System_SaveMenuTree_Handler,
+		},
+		{
+			MethodName: "GetMemberRateLimits",
+			Handler:    _System_GetMemberRateLimits_Handler,
 		},
 		{
 			MethodName: "CheckAccess",
