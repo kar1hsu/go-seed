@@ -10,10 +10,12 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/golang-jwt/jwt/v4"
+	"github.com/kar1hsu/go-seed/pkg/dbx"
 	"github.com/kar1hsu/go-seed/pkg/identity"
 )
 
@@ -35,7 +37,15 @@ func TestHTTPAuthLifecycle(t *testing.T) {
 	if base == "" {
 		t.Skip("set AUTH_SMOKE_URL to run against a live admin API")
 	}
-	f := setup(t)
+	port, err := strconv.Atoi(os.Getenv("MYSQL_PORT"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := authFixture(t, dbx.MySQLConfig{
+		Host: os.Getenv("MYSQL_HOST"), Port: port, Database: os.Getenv("MYSQL_DATABASE"),
+		User: os.Getenv("MYSQL_USER"), Password: os.Getenv("MYSQL_PASSWORD"),
+		MaxOpenConns: 10, MaxIdleConns: 2, ConnMaxLifetime: time.Minute,
+	})
 	client := &http.Client{Timeout: 10 * time.Second}
 	retryKey := ""
 	request := func(method, path string, body any, cookie, access, origin string, csrf bool, want int) (httpEnvelope, string) {

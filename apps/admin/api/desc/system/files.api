@@ -95,9 +95,15 @@ type (
 	middleware: AdminAccess
 )
 service admin-api {
+	@doc (
+		permission: "system.file.read"
+	)
 	@handler ListFiles
 	get /files (ListFilesTasksRequest) returns (FilesResponse)
 
+	@doc (
+		permission: "system.task.read"
+	)
 	@handler ListTasks
 	get /tasks (ListFilesTasksRequest) returns (TasksResponse)
 }
@@ -109,7 +115,11 @@ service admin-api {
 	timeout:    0s
 )
 service admin-api {
-	@doc "Private attachment stream; application/octet-stream, no JSON envelope on success."
+	@doc (
+		summary: "Private attachment stream; application/octet-stream, no JSON envelope on success."
+		permission: "system.file.read"
+		responseBody: "binary"
+	)
 	@handler DownloadFile
 	get /files/:id/content (FileTaskIDRequest)
 }
@@ -120,19 +130,39 @@ service admin-api {
 	middleware: BrowserOrigin,AdminAccess
 )
 service admin-api {
+	@doc (
+		permission: "system.file.upload"
+		respCode: "201"
+	)
 	@handler CreateFile
 	post /files (CreateFileRequest) returns (FileResponse)
 
+	@doc (
+		permission: "system.file.delete"
+		respCode: "202"
+	)
 	@handler DeleteFile
 	delete /files/:id (FileTaskIDRequest) returns (ActionResponse)
 
+	@doc (
+		permission: "system.task.export"
+		respCode: "202"
+	)
 	@handler ExportDictionaries
 	post /tasks/dictionary-export (ExportDictionariesRequest) returns (TaskResponse)
 
-	@doc "Enqueue one manual run without changing the next scheduled time"
+	@doc (
+		summary: "Enqueue one manual run without changing the next scheduled time"
+		permission: "system.schedule.run"
+		respCode: "202"
+	)
 	@handler RunSchedule
 	post /schedules/:id/run (RunScheduleRequest) returns (TaskResponse)
 
+	@doc (
+		permission: "system.task.retry"
+		respCode: "202"
+	)
 	@handler RetryTask
 	post /tasks/:id/retry (FileTaskIDRequest) returns (ActionResponse)
 }
@@ -145,7 +175,11 @@ service admin-api {
 	maxBytes:   10485760
 )
 service admin-api {
-	@doc "Raw application/octet-stream upload, at most 10 MiB; metadata must be created first."
+	@doc (
+		summary: "Raw application/octet-stream upload, at most 10 MiB; metadata must be created first."
+		permission: "system.file.upload"
+		requestBody: "binary"
+	)
 	@handler UploadFile
 	put /files/:id/content (FileTaskIDRequest) returns (FileResponse)
 }

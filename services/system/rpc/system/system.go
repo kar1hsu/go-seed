@@ -39,6 +39,7 @@ type (
 	CreateRoleRequest               = pb.CreateRoleRequest
 	CreateScheduleRequest           = pb.CreateScheduleRequest
 	CreateSettingRequest            = pb.CreateSettingRequest
+	DeleteMenuRequest               = pb.DeleteMenuRequest
 	DeleteRoleRequest               = pb.DeleteRoleRequest
 	DeleteScheduleRequest           = pb.DeleteScheduleRequest
 	DeleteSettingResourceRequest    = pb.DeleteSettingResourceRequest
@@ -65,14 +66,14 @@ type (
 	ListFilesTasksRequest           = pb.ListFilesTasksRequest
 	ListManagementRequest           = pb.ListManagementRequest
 	ListPermissionsRequest          = pb.ListPermissionsRequest
-	ListPermissionsResponse         = pb.ListPermissionsResponse
 	ListRolesResponse               = pb.ListRolesResponse
 	ListSchedulesResponse           = pb.ListSchedulesResponse
 	ListSettingsResponse            = pb.ListSettingsResponse
+	MenuButton                      = pb.MenuButton
 	MenuGroup                       = pb.MenuGroup
+	MenuInput                       = pb.MenuInput
 	MenuPage                        = pb.MenuPage
 	MenuTree                        = pb.MenuTree
-	PermissionRecord                = pb.PermissionRecord
 	PingRequest                     = pb.PingRequest
 	PingResponse                    = pb.PingResponse
 	RoleRecord                      = pb.RoleRecord
@@ -88,6 +89,7 @@ type (
 	TasksResponse                   = pb.TasksResponse
 	UpdateAdministratorRequest      = pb.UpdateAdministratorRequest
 	UpdateDictionaryRequest         = pb.UpdateDictionaryRequest
+	UpdateMenuRequest               = pb.UpdateMenuRequest
 	UpdateRoleRequest               = pb.UpdateRoleRequest
 	UpdateScheduleRequest           = pb.UpdateScheduleRequest
 	UpdateSettingRequest            = pb.UpdateSettingRequest
@@ -99,7 +101,9 @@ type (
 		DeleteSchedule(ctx context.Context, in *DeleteScheduleRequest, opts ...grpc.CallOption) (*AdminActionResponse, error)
 		RunSchedule(ctx context.Context, in *RunScheduleRequest, opts ...grpc.CallOption) (*TaskResponse, error)
 		GetMenuTree(ctx context.Context, in *GetMenuTreeRequest, opts ...grpc.CallOption) (*MenuTree, error)
-		SaveMenuTree(ctx context.Context, in *MenuTree, opts ...grpc.CallOption) (*MenuTree, error)
+		CreateMenu(ctx context.Context, in *MenuInput, opts ...grpc.CallOption) (*MenuTree, error)
+		UpdateMenu(ctx context.Context, in *UpdateMenuRequest, opts ...grpc.CallOption) (*MenuTree, error)
+		DeleteMenu(ctx context.Context, in *DeleteMenuRequest, opts ...grpc.CallOption) (*MenuTree, error)
 		// Restricted to member-rpc. Only IP quotas are exposed, never arbitrary settings.
 		GetMemberRateLimits(ctx context.Context, in *GetMemberRateLimitsRequest, opts ...grpc.CallOption) (*GetMemberRateLimitsResponse, error)
 		CheckAccess(ctx context.Context, in *CheckAccessRequest, opts ...grpc.CallOption) (*CheckAccessResponse, error)
@@ -132,7 +136,7 @@ type (
 		UpdateRole(ctx context.Context, in *UpdateRoleRequest, opts ...grpc.CallOption) (*AdminActionResponse, error)
 		GrantRole(ctx context.Context, in *GrantRoleRequest, opts ...grpc.CallOption) (*AdminActionResponse, error)
 		DeleteRole(ctx context.Context, in *DeleteRoleRequest, opts ...grpc.CallOption) (*AdminActionResponse, error)
-		ListPermissions(ctx context.Context, in *ListPermissionsRequest, opts ...grpc.CallOption) (*ListPermissionsResponse, error)
+		ListPermissions(ctx context.Context, in *ListPermissionsRequest, opts ...grpc.CallOption) (*MenuTree, error)
 		AdminLogin(ctx context.Context, in *AdminLoginRequest, opts ...grpc.CallOption) (*AdminAuthResponse, error)
 		AdminRefresh(ctx context.Context, in *AdminRefreshRequest, opts ...grpc.CallOption) (*AdminAuthResponse, error)
 		AdminLogout(ctx context.Context, in *AdminLogoutRequest, opts ...grpc.CallOption) (*AdminActionResponse, error)
@@ -185,9 +189,19 @@ func (m *defaultSystem) GetMenuTree(ctx context.Context, in *GetMenuTreeRequest,
 	return client.GetMenuTree(ctx, in, opts...)
 }
 
-func (m *defaultSystem) SaveMenuTree(ctx context.Context, in *MenuTree, opts ...grpc.CallOption) (*MenuTree, error) {
+func (m *defaultSystem) CreateMenu(ctx context.Context, in *MenuInput, opts ...grpc.CallOption) (*MenuTree, error) {
 	client := pb.NewSystemClient(m.cli.Conn())
-	return client.SaveMenuTree(ctx, in, opts...)
+	return client.CreateMenu(ctx, in, opts...)
+}
+
+func (m *defaultSystem) UpdateMenu(ctx context.Context, in *UpdateMenuRequest, opts ...grpc.CallOption) (*MenuTree, error) {
+	client := pb.NewSystemClient(m.cli.Conn())
+	return client.UpdateMenu(ctx, in, opts...)
+}
+
+func (m *defaultSystem) DeleteMenu(ctx context.Context, in *DeleteMenuRequest, opts ...grpc.CallOption) (*MenuTree, error) {
+	client := pb.NewSystemClient(m.cli.Conn())
+	return client.DeleteMenu(ctx, in, opts...)
 }
 
 // Restricted to member-rpc. Only IP quotas are exposed, never arbitrary settings.
@@ -346,7 +360,7 @@ func (m *defaultSystem) DeleteRole(ctx context.Context, in *DeleteRoleRequest, o
 	return client.DeleteRole(ctx, in, opts...)
 }
 
-func (m *defaultSystem) ListPermissions(ctx context.Context, in *ListPermissionsRequest, opts ...grpc.CallOption) (*ListPermissionsResponse, error) {
+func (m *defaultSystem) ListPermissions(ctx context.Context, in *ListPermissionsRequest, opts ...grpc.CallOption) (*MenuTree, error) {
 	client := pb.NewSystemClient(m.cli.Conn())
 	return client.ListPermissions(ctx, in, opts...)
 }

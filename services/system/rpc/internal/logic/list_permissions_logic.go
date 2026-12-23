@@ -23,14 +23,10 @@ func NewListPermissionsLogic(ctx context.Context, svcCtx *svc.ServiceContext) *L
 	}
 }
 
-func (l *ListPermissionsLogic) ListPermissions(in *pb.ListPermissionsRequest) (*pb.ListPermissionsResponse, error) {
-	items, err := l.svcCtx.Management.Permissions(l.ctx, identity.RawToken(l.ctx))
+func (l *ListPermissionsLogic) ListPermissions(in *pb.ListPermissionsRequest) (*pb.MenuTree, error) {
+	tree, err := l.svcCtx.Management.Permissions(l.ctx, identity.RawToken(l.ctx))
 	if err != nil {
 		return nil, err
 	}
-	result := &pb.ListPermissionsResponse{Items: []*pb.PermissionRecord{}}
-	for _, p := range items {
-		result.Items = append(result.Items, &pb.PermissionRecord{Code: p.Code, Name: p.Name, Group: p.Group, Kind: p.Kind, Requires: p.Requires})
-	}
-	return result, nil
+	return menuTree(tree), nil
 }

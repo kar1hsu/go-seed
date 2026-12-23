@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, computed } from 'vue'
 import { ElButton } from 'element-plus'
 import {
   Connection,
@@ -16,6 +16,16 @@ import { useDashboardStore } from '../store'
 import { formatTime } from '../time'
 import ProbeRecords from '../components/ProbeRecords.vue'
 import { project } from '../../../app/project'
+import { useAuthStore } from '../../auth/store'
+import { shortcut } from '../../../router/menu-layout'
+const auth = useAuthStore()
+const monitor = computed(() =>
+  shortcut(auth.navigation, 'dashboard/pages/MonitorPage'),
+)
+const docs = computed(() =>
+  shortcut(auth.navigation, 'api-docs/pages/ApiDocsPage'),
+)
+const about = computed(() => shortcut(auth.navigation, 'about/pages/AboutPage'))
 const state = useDashboardStore()
 onMounted(() => {
   if (!state.checkedAt) void state.refresh()
@@ -90,7 +100,7 @@ onMounted(() => {
     <section class="panel">
       <div class="panel-heading">
         <h2>最近检查</h2>
-        <RouterLink class="text-link" to="/monitor"
+        <RouterLink class="text-link" v-if="monitor" :to="monitor.path"
           >查看全部<ArrowRight class="tiny-icon"
         /></RouterLink>
       </div>
@@ -109,20 +119,20 @@ onMounted(() => {
     <section class="panel">
       <div class="panel-heading"><h2>快捷入口</h2></div>
       <div class="shortcut-grid">
-        <RouterLink to="/monitor"
-          ><Monitor class="shortcut-icon blue" /><span
-            >服务状态</span
-          ></RouterLink
-        ><RouterLink to="/api-docs"
-          ><Document class="shortcut-icon green" /><span
-            >接口文档</span
-          ></RouterLink
+        <RouterLink v-if="monitor" :to="monitor.path"
+          ><Monitor class="shortcut-icon blue" /><span>{{
+            monitor.title
+          }}</span></RouterLink
+        ><RouterLink v-if="docs" :to="docs.path"
+          ><Document class="shortcut-icon green" /><span>{{
+            docs.title
+          }}</span></RouterLink
         ><a :href="project.repository" target="_blank" rel="noopener noreferrer"
           ><Link class="shortcut-icon violet" /><span>项目仓库</span></a
-        ><RouterLink to="/about"
-          ><InfoFilled class="shortcut-icon amber" /><span
-            >项目信息</span
-          ></RouterLink
+        ><RouterLink v-if="about" :to="about.path"
+          ><InfoFilled class="shortcut-icon amber" /><span>{{
+            about.title
+          }}</span></RouterLink
         >
       </div>
     </section>

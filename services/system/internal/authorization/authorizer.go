@@ -92,16 +92,16 @@ func (a *Authorizer) access(ctx context.Context, tx *repository.RBAC, admin *mod
 			access.SuperAdmin = access.SuperAdmin || role.BuiltIn && role.Code == resources.SuperRole
 		}
 	}
-	for _, permission := range policy.Snapshot.Permissions {
-		if !permission.Active {
+	for _, permission := range policy.Snapshot.Menus {
+		if !permission.Active || permission.Permission == "" {
 			continue
 		}
-		ok, err := policy.enforcer.Enforce(userKey(admin.ID), permission.Code)
+		ok, err := policy.enforcer.Enforce(userKey(admin.ID), permission.Permission)
 		if err != nil {
 			return nil, err
 		}
 		if ok {
-			access.Permissions = append(access.Permissions, permission.Code)
+			access.Permissions = append(access.Permissions, permission.Permission)
 		}
 	}
 	sort.Strings(access.Roles)
@@ -186,43 +186,65 @@ func (p *Policy) RolesFor(id uint64) []model.Role {
 	sort.Slice(result, func(i, j int) bool { return result[i].ID < result[j].ID })
 	return result
 }
+func (p *Policy) Assigned(id uint64) []string {
+	return model.AssignedCodes(p.Snapshot.Menus, p.Snapshot.Grants, id)
+}
 func (p *Policy) RolePermissions(id uint64) []string {
-	result := []string{}
 	super := false
 	for _, role := range p.Snapshot.Roles {
 		if role.ID == id {
 			super = role.BuiltIn && role.Code == resources.SuperRole
+			break
 		}
 	}
-	for _, permission := range p.Snapshot.Permissions {
-		if !permission.Active {
-			continue
+	// Resolve prerequisites per role. Broken or incomplete grants cannot be
+	// combined across unrelated roles to manufacture an action.
+	effective := map[string]bool{}
+	granted := map[uint64]bool{}
+	for _, g := range p.Snapshot.Grants {
+		if g.RoleID == id {
+			granted[g.MenuID] = true
 		}
-		if super {
-			result = append(result, permission.Code)
-			continue
+	}
+	for _, n := range p.Snapshot.Menus {
+		if n.Active && n.Permission != "" && (super || granted[n.ID]) {
+			effective[n.Permission] = true
 		}
-		for _, grant := range p.Snapshot.Grants {
-			if grant.RoleID == id && grant.PermissionCode == permission.Code {
-				result = append(result, permission.Code)
+	}
+	for changed := true; changed; {
+		changed = false
+		for _, n := range p.Snapshot.Menus {
+			if !effective[n.Permission] {
+				continue
+			}
+			for _, dep := range n.Requires {
+				if !effective[dep] {
+					delete(effective, n.Permission)
+					changed = true
+					break
+				}
 			}
 		}
+	}
+	result := make([]string, 0, len(effective))
+	for code := range effective {
+		result = append(result, code)
 	}
 	sort.Strings(result)
 	return result
 }
 func (a *Access) CanManageRole(role model.Role) bool {
-	return !role.BuiltIn && (a.SuperAdmin || a.Covers(a.Policy.RolePermissions(role.ID)))
+	return !role.BuiltIn && (a.SuperAdmin || a.Covers(a.Policy.Assigned(role.ID)))
 }
 func (a *Access) CanAssignRole(role model.Role) bool {
-	return role.Enabled && (a.SuperAdmin || !role.BuiltIn && a.Covers(a.Policy.RolePermissions(role.ID)))
+	return role.Enabled && (a.SuperAdmin || !role.BuiltIn && a.Covers(a.Policy.Assigned(role.ID)))
 }
 func (a *Access) CanManageAdmin(id uint64) bool {
 	if a.SuperAdmin {
 		return true
 	}
 	for _, role := range a.Policy.RolesFor(id) {
-		if role.BuiltIn || !a.Covers(a.Policy.RolePermissions(role.ID)) {
+		if role.BuiltIn || !a.Covers(a.Policy.Assigned(role.ID)) {
 			return false
 		}
 	}

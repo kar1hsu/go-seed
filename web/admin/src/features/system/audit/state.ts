@@ -8,7 +8,7 @@ import {
   type AuditQuery,
 } from './api'
 
-// Responses from an older query, closed drawer or disposed page must never restore stale data.
+// Responses from an older query, closed dialog or disposed page must never restore stale data.
 export function createAuditState(request = auditAPI) {
   const query = reactive<AuditQuery>({
     page: 1,

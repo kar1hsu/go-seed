@@ -49,8 +49,8 @@ API 和 RPC 都验证管理员 token 的签名、EdDSA（Ed25519）算法、issu
 
 ```bash
 make check test build
-make test-auth   # MySQL 上的认证用例，包含 race 与两个服务实例并发刷新
-make auth-smoke  # 运行中的 admin-api HTTP 登录/刷新/退出/改密链路
+make test-auth   # 临时 MySQL 库上的认证用例，包含 race 与两个服务实例并发刷新
+make auth-smoke  # 运行中的 admin-api HTTP 登录/刷新/退出/改密链路，不执行迁移
 ```
 
 测试创建随机账号并在结束后删除自身记录，不修改初始管理员。`AUTH_SMOKE_URL` 可以指向同源 gateway，例如 `http://127.0.0.1:8088`。迁移重复执行、bootstrap 不覆盖、旧刷新令牌重用、会话撤销和非管理员 token 拒绝均有检查。

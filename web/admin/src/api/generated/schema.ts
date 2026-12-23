@@ -321,10 +321,28 @@ export interface paths {
         };
         /** Read the editable navigation tree */
         get: operations["menusGetMenuTree"];
-        /** Save the ordered navigation tree with revision checking */
-        put: operations["menusSaveMenuTree"];
-        post?: never;
+        put?: never;
+        /** Create a directory, menu or button */
+        post: operations["menusCreateMenu"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin-api/v1/system/menus/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update a directory, menu or button */
+        put: operations["menusUpdateMenu"];
+        post?: never;
+        /** Delete an unreferenced leaf */
+        delete: operations["menusDeleteMenu"];
         options?: never;
         head?: never;
         patch?: never;
@@ -688,6 +706,19 @@ export interface components {
             name: string;
             size: number;
         };
+        CreateMenuRequest: {
+            component?: string;
+            enabled: boolean;
+            hidden: boolean;
+            icon?: string;
+            kind: string;
+            parentId: string;
+            path?: string;
+            permission?: string;
+            revision: string;
+            sort: number;
+            title: string;
+        };
         CreateRoleRequest: {
             code: string;
             description: string;
@@ -723,6 +754,7 @@ export interface components {
             message: string;
             traceId: string;
         };
+        DeleteMenuRequest: Record<string, never>;
         DeleteRoleRequest: Record<string, never>;
         DeleteScheduleRequest: Record<string, never>;
         DeleteSettingResourceRequest: Record<string, never>;
@@ -802,6 +834,7 @@ export interface components {
         GetAuditLogRequest: Record<string, never>;
         GetDictionaryRequest: Record<string, never>;
         GrantRoleRequest: {
+            menuRevision: string;
             permissions: string[];
             revision: string;
         };
@@ -853,17 +886,41 @@ export interface components {
             message: string;
             traceId: string;
         };
+        MenuButton: {
+            active: boolean;
+            assigned: boolean;
+            builtIn: boolean;
+            enabled: boolean;
+            id: string;
+            permission: string;
+            requires: string[];
+            sort: number;
+            title: string;
+        };
         MenuGroup: {
+            builtIn: boolean;
+            enabled: boolean;
             hidden: boolean;
             icon: string;
             id: string;
             pages: components["schemas"]["MenuPage"][];
+            sort: number;
             title: string;
         };
         MenuPage: {
+            active: boolean;
+            assigned: boolean;
+            builtIn: boolean;
+            buttons: components["schemas"]["MenuButton"][];
+            component: string;
+            enabled: boolean;
             hidden: boolean;
             icon: string;
+            id: string;
             path: string;
+            permission: string;
+            requires: string[];
+            sort: number;
             title: string;
         };
         MenuTree: {
@@ -875,22 +932,6 @@ export interface components {
             data: components["schemas"]["MenuTree"];
             message: string;
             traceId: string;
-        };
-        PermissionListData: {
-            items: components["schemas"]["PermissionRecord"][];
-        };
-        PermissionListResponse: {
-            code: number;
-            data: components["schemas"]["PermissionListData"];
-            message: string;
-            traceId: string;
-        };
-        PermissionRecord: {
-            code: string;
-            group: string;
-            kind: string;
-            name: string;
-            requires: string[];
         };
         PingData: {
             service: string;
@@ -1063,6 +1104,19 @@ export interface components {
             items: components["schemas"]["DictionaryItem"][];
             name: string;
             revision: string;
+        };
+        UpdateMenuRequest: {
+            component?: string;
+            enabled: boolean;
+            hidden: boolean;
+            icon?: string;
+            kind: string;
+            parentId: string;
+            path?: string;
+            permission?: string;
+            revision: string;
+            sort: number;
+            title: string;
         };
         UpdateRoleRequest: {
             description: string;
@@ -1993,7 +2047,7 @@ export interface operations {
             504: components["responses"]["Error"];
         };
     };
-    menusSaveMenuTree: {
+    menusCreateMenu: {
         parameters: {
             query?: never;
             header: {
@@ -2005,9 +2059,83 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MenuTree"];
+                "application/json": components["schemas"]["CreateMenuRequest"];
             };
         };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuTreeResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            408: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
+    menusUpdateMenu: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for same-origin write requests, including CLI clients. */
+                "X-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMenuRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuTreeResponse"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            408: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+            504: components["responses"]["Error"];
+        };
+    };
+    menusDeleteMenu: {
+        parameters: {
+            query: {
+                revision: string;
+            };
+            header: {
+                /** @description Required for same-origin write requests, including CLI clients. */
+                "X-CSRF": "1";
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -2043,7 +2171,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PermissionListResponse"];
+                    "application/json": components["schemas"]["MenuTreeResponse"];
                 };
             };
             400: components["responses"]["Error"];

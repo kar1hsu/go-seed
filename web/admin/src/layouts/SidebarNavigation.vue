@@ -12,8 +12,13 @@ import {
 import type { PresentationGroup } from '../router/menu-layout'
 
 const props = defineProps<{ collapsed: boolean; groups: PresentationGroup[] }>()
+const emit = defineEmits<{ navigate: [] }>()
 const route = useRoute()
 const router = useRouter()
+function navigate(path: string) {
+  emit('navigate')
+  void router.push(path)
+}
 const menu = ref<MenuInstance>()
 const groups = computed(() =>
   props.groups
@@ -24,15 +29,10 @@ const groups = computed(() =>
 function savedGroups(): string[] {
   try {
     const value: unknown = JSON.parse(
-      localStorage.getItem('admin:menu:open') || 'null',
+      localStorage.getItem('admin:menu:open-ids') || 'null',
     )
     if (Array.isArray(value) && value.every((item) => typeof item === 'string'))
-      return value.map(
-        (id) =>
-          groups.value.find(
-            (group) => group.id === id || group.id === 'builtin-' + id,
-          )?.id ?? id,
-      )
+      return value.filter((id) => groups.value.some((group) => group.id === id))
   } catch {
     /* Storage can be unavailable in private browsing. */
   }
@@ -45,7 +45,7 @@ function change(group: string, open: boolean) {
     ? [...new Set([...opened.value, group])]
     : opened.value.filter((item) => item !== group)
   try {
-    localStorage.setItem('admin:menu:open', JSON.stringify(opened.value))
+    localStorage.setItem('admin:menu:open-ids', JSON.stringify(opened.value))
   } catch {
     /* Optional preference. */
   }
@@ -80,7 +80,7 @@ watch(
         :collapse-transition="false"
         @open="(group) => change(group, true)"
         @close="(group) => change(group, false)"
-        @select="(path) => router.push(path)"
+        @select="navigate"
       >
         <ElSubMenu
           v-for="group in groups"

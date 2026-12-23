@@ -3,44 +3,74 @@ package management
 import (
 	"testing"
 
+	"github.com/kar1hsu/go-seed/services/system/internal/authorization"
 	"github.com/kar1hsu/go-seed/services/system/internal/model"
-	"github.com/kar1hsu/go-seed/services/system/resources"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
-func TestMenuReconcilesRegisteredPages(t *testing.T) {
-	c := newMenuCatalog([]resources.MenuRoute{
-		{Path: "/a", Title: "A", Group: "默认", Icon: "Key"},
-		{Path: "/new", Title: "新增", Group: "默认", Icon: "Key"},
-	})
-	groups := []model.MenuGroup{
-		{ID: "custom", Title: "自定义", Icon: "Key", Pages: []model.MenuPage{{Path: "/a", Title: "旧设置", Icon: "Key", Hidden: true}, {Path: "/removed", Title: "下线", Icon: "Key"}}},
-		{ID: "builtin-默认", Title: "已改名", Icon: "Key"},
+func TestMenuValidation(t *testing.T) {
+	s := &Service{components: map[string]bool{"reports/ReportPage": true}}
+	nodes := []model.Menu{
+		{ID: 1, Kind: model.Directory, Enabled: true},
+		{ID: 2, Kind: model.Page, ParentID: 1, Path: "/existing", Permission: "reports.list.read", Enabled: true},
 	}
-	result := c.reconcile(groups)
-	if len(result) != 2 || len(result[0].Pages) != 1 || !result[0].Pages[0].Hidden || result[0].Pages[0].Title != "旧设置" || len(result[1].Pages) != 1 || result[1].Pages[0].Path != "/new" || result[1].Title != "已改名" {
-		t.Fatalf("unexpected menu after catalog change: %#v", result)
-	}
-	if err := c.validate(result); err != nil {
-		t.Fatal(err)
+	valid := MenuInput{Kind: model.Page, ParentID: 1, Title: "Report", Path: "/reports/weekly", Component: "reports/ReportPage", Icon: "DataBoard", Permission: "reports.weekly.read", Enabled: true}
+	for _, tc := range []struct {
+		name   string
+		change func(*MenuInput)
+		code   codes.Code
+	}{
+		{"valid", func(in *MenuInput) {}, codes.OK},
+		{"external", func(in *MenuInput) { in.Path = "https://example.org" }, codes.InvalidArgument},
+		{"relative", func(in *MenuInput) { in.Path = "/foo/../bar" }, codes.InvalidArgument},
+		{"reserved", func(in *MenuInput) { in.Path = "/Login" }, codes.InvalidArgument},
+		{"query", func(in *MenuInput) { in.Path = "/admin?redirect=1" }, codes.InvalidArgument},
+		{"bad parent", func(in *MenuInput) { in.ParentID = 2 }, codes.InvalidArgument},
+		{"missing permission", func(in *MenuInput) { in.Permission = "" }, codes.InvalidArgument},
+		{"invalid permission", func(in *MenuInput) { in.Permission = "reports.*" }, codes.InvalidArgument},
+		{"missing view", func(in *MenuInput) { in.Component = "auth/pages/LoginPage" }, codes.InvalidArgument},
+		{"duplicate path", func(in *MenuInput) { in.Path = "/EXISTING" }, codes.AlreadyExists},
+		{"duplicate permission", func(in *MenuInput) { in.Permission = "reports.list.read" }, codes.AlreadyExists},
+		{"invalid sort", func(in *MenuInput) { in.Sort = -1 }, codes.InvalidArgument},
+		{"icon", func(in *MenuInput) { in.Icon = "<script>" }, codes.InvalidArgument},
+		{"type", func(in *MenuInput) { in.Kind = "link" }, codes.InvalidArgument},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := valid
+			tc.change(&input)
+			if err := s.validateMenu(nodes, model.Menu{}, input, &authorization.Access{}); status.Code(err) != tc.code {
+				t.Fatalf("got %v want %v", err, tc.code)
+			}
+		})
 	}
 }
 
-func TestMenuRejectsInvalidTrees(t *testing.T) {
-	c := newMenuCatalog([]resources.MenuRoute{{Path: "/only", Title: "Only", Icon: "Menu", Group: "Default"}})
-	for name, change := range map[string]func([]model.MenuGroup) []model.MenuGroup{
-		"unknown route":   func(g []model.MenuGroup) []model.MenuGroup { g[0].Pages[0].Path = "https://example.com"; return g },
-		"missing route":   func(g []model.MenuGroup) []model.MenuGroup { g[0].Pages = nil; return g },
-		"duplicate route": func(g []model.MenuGroup) []model.MenuGroup { g[0].Pages = append(g[0].Pages, g[0].Pages[0]); return g },
-		"duplicate group ID": func(g []model.MenuGroup) []model.MenuGroup {
-			return append(g, model.MenuGroup{ID: g[0].ID, Title: "Copy", Icon: "Menu"})
-		},
-		"unknown icon":     func(g []model.MenuGroup) []model.MenuGroup { g[0].Icon = "invalid-component"; return g },
-		"empty page title": func(g []model.MenuGroup) []model.MenuGroup { g[0].Pages[0].Title = "  "; return g },
-	} {
-		t.Run(name, func(t *testing.T) {
-			if err := c.validate(change(c.reconcile(nil))); err == nil {
-				t.Fatal("accepted invalid menu")
-			}
-		})
+func TestMenuDependenciesAndNavigation(t *testing.T) {
+	nodes := []model.Menu{
+		{ID: 1, Kind: model.Directory, Enabled: true},
+		{ID: 2, Kind: model.Page, ParentID: 1, Enabled: true, BuiltIn: true, Component: "reports/ListPage", Path: "/reports", Permission: "reports.list.read"},
+		{ID: 3, Kind: model.Button, ParentID: 2, Enabled: true, Permission: "reports.list.export"},
+		{ID: 4, Kind: model.Page, ParentID: 1, Enabled: true, Component: "reports/ListPage", Path: "/copy", Permission: "reports.copy.read"},
+	}
+	if err := model.ResolveMenus(nodes, nil, []model.RoleMenu{{RoleID: 2, MenuID: 3}}); err != nil {
+		t.Fatal(err)
+	}
+	if !nodes[2].Assigned || len(nodes[2].Requires) != 1 || nodes[2].Requires[0] != nodes[1].Permission || len(nodes[3].Requires) != 1 || nodes[3].Requires[0] != nodes[1].Permission {
+		t.Fatal("missing page dependency")
+	}
+	tree := model.Tree(nodes, 1, func(code string) bool { return code == nodes[1].Permission })
+	if len(tree.Groups) != 1 || len(tree.Groups[0].Pages) != 1 || len(tree.Groups[0].Pages[0].Buttons) != 0 {
+		t.Fatal("unauthorized navigation or management fields exposed")
+	}
+	nodes[1].Enabled = false
+	if err := model.ResolveMenus(nodes, nil, nil); err != nil || nodes[2].Active || nodes[3].Active {
+		t.Fatalf("inactive page did not disable buttons and aliases: %v", err)
+	}
+	if err := model.ResolveMenus(nodes, []model.MenuDependency{{MenuID: 2, RequiredID: 3}}, nil); err == nil {
+		t.Fatal("dependency cycle accepted")
+	}
+	if err := model.ResolveMenus(nodes, nil, []model.RoleMenu{{MenuID: 42}}); err == nil {
+		t.Fatal("orphan grant accepted")
 	}
 }

@@ -1,4 +1,4 @@
-// Package resources declares this domain's permission keys; synchronization is explicit.
+// Package resources declares this domain's server-enforced permission keys.
 package resources
 
 const UserRead = "member.user.read"

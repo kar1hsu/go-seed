@@ -1,29 +1,84 @@
 syntax = "v1"
 
 type (
-    MenuPage {
-        Path string `json:"path"`
-        Title string `json:"title"`
-        Icon string `json:"icon"`
-        Hidden bool `json:"hidden"`
-    }
-    MenuGroup {
-        Id string `json:"id"`
-        Title string `json:"title"`
-        Icon string `json:"icon"`
-        Hidden bool `json:"hidden"`
-        Pages []MenuPage `json:"pages"`
-    }
-    MenuTree {
-        Revision string `json:"revision"`
-        Groups []MenuGroup `json:"groups"`
-    }
-    MenuTreeResponse {
-        Code int `json:"code"`
-        Message string `json:"message"`
-        Data MenuTree `json:"data"`
-        TraceId string `json:"traceId"`
-    }
+	MenuButton {
+		Id string `json:"id"`
+		Title string `json:"title"`
+		Sort int64 `json:"sort"`
+		Enabled bool `json:"enabled"`
+		BuiltIn bool `json:"builtIn"`
+		Permission string `json:"permission"`
+		Requires []string `json:"requires"`
+		Active bool `json:"active"`
+		Assigned bool `json:"assigned"`
+	}
+	MenuPage {
+		Id string `json:"id"`
+		Title string `json:"title"`
+		Sort int64 `json:"sort"`
+		Enabled bool `json:"enabled"`
+		BuiltIn bool `json:"builtIn"`
+		Path string `json:"path"`
+		Icon string `json:"icon"`
+		Hidden bool `json:"hidden"`
+		Component string `json:"component"`
+		Permission string `json:"permission"`
+		Buttons []MenuButton `json:"buttons"`
+		Requires []string `json:"requires"`
+		Active bool `json:"active"`
+		Assigned bool `json:"assigned"`
+	}
+	MenuGroup {
+		Id string `json:"id"`
+		Title string `json:"title"`
+		Sort int64 `json:"sort"`
+		Enabled bool `json:"enabled"`
+		BuiltIn bool `json:"builtIn"`
+		Icon string `json:"icon"`
+		Hidden bool `json:"hidden"`
+		Pages []MenuPage `json:"pages"`
+	}
+	MenuTree {
+		Revision string `json:"revision"`
+		Groups []MenuGroup `json:"groups"`
+	}
+	MenuTreeResponse {
+		Code int `json:"code"`
+		Message string `json:"message"`
+		Data MenuTree `json:"data"`
+		TraceId string `json:"traceId"`
+	}
+	CreateMenuRequest {
+		Revision string `json:"revision"`
+		ParentId string `json:"parentId"`
+		Kind string `json:"kind"`
+		Title string `json:"title"`
+		Path string `json:"path,optional"`
+		Component string `json:"component,optional"`
+		Icon string `json:"icon,optional"`
+		Permission string `json:"permission,optional"`
+		Sort int64 `json:"sort"`
+		Enabled bool `json:"enabled"`
+		Hidden bool `json:"hidden"`
+	}
+	UpdateMenuRequest {
+		Id string `path:"id"`
+		Revision string `json:"revision"`
+		ParentId string `json:"parentId"`
+		Kind string `json:"kind"`
+		Title string `json:"title"`
+		Path string `json:"path,optional"`
+		Component string `json:"component,optional"`
+		Icon string `json:"icon,optional"`
+		Permission string `json:"permission,optional"`
+		Sort int64 `json:"sort"`
+		Enabled bool `json:"enabled"`
+		Hidden bool `json:"hidden"`
+	}
+	DeleteMenuRequest {
+		Id string `path:"id"`
+		Revision string `form:"revision"`
+	}
 )
 
 @server (
@@ -33,7 +88,10 @@ type (
     tags: "Navigation menus"
 )
 service admin-api {
-    @doc "Read the editable navigation tree"
+    @doc (
+        summary: "Read the editable navigation tree"
+        permission: "system.menu.read"
+    )
     @handler GetMenuTree
     get /menus returns (MenuTreeResponse)
 }
@@ -45,7 +103,25 @@ service admin-api {
     tags: "Navigation menus"
 )
 service admin-api {
-    @doc "Save the ordered navigation tree with revision checking"
-    @handler SaveMenuTree
-    put /menus (MenuTree) returns (MenuTreeResponse)
+    @doc (
+        summary: "Create a directory, menu or button"
+        permission: "system.menu.create"
+        respCode: "201"
+    )
+    @handler CreateMenu
+    post /menus (CreateMenuRequest) returns (MenuTreeResponse)
+
+    @doc (
+        summary: "Update a directory, menu or button"
+        permission: "system.menu.update"
+    )
+    @handler UpdateMenu
+    put /menus/:id (UpdateMenuRequest) returns (MenuTreeResponse)
+
+    @doc (
+        summary: "Delete an unreferenced leaf"
+        permission: "system.menu.delete"
+    )
+    @handler DeleteMenu
+    delete /menus/:id (DeleteMenuRequest) returns (MenuTreeResponse)
 }

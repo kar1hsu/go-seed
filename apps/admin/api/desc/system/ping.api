@@ -6,7 +6,10 @@ syntax = "v1"
  tags: "System"
 )
 service admin-api {
- @doc "Probe API to system-rpc connectivity"
+ @doc (
+     summary: "Probe API to system-rpc connectivity"
+     access: "public"
+ )
  @handler Ping
  get /system/ping returns (PingResponse)
 }

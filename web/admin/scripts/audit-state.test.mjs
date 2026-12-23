@@ -39,7 +39,7 @@ try {
     await first
     assert.equal(state.items.value[0].id, 'new')
   })
-  test('closing or switching the drawer discards late sensitive detail', async () => {
+  test('closing or switching the dialog discards late sensitive detail', async () => {
     const a = deferred(),
       b = deferred()
     const state = createAuditState({

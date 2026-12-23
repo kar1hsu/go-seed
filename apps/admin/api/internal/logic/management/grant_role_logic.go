@@ -28,7 +28,7 @@ func NewGrantRoleLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GrantRo
 }
 
 func (l *GrantRoleLogic) GrantRole(req *types.GrantRoleRequest) (resp *types.ActionResponse, err error) {
-	_, err = l.svcCtx.System.GrantRole(l.ctx, &pb.GrantRoleRequest{Id: req.Id, Permissions: req.Permissions, Revision: req.Revision})
+	_, err = l.svcCtx.System.GrantRole(l.ctx, &pb.GrantRoleRequest{Id: req.Id, Permissions: req.Permissions, Revision: req.Revision, MenuRevision: req.MenuRevision})
 	if err != nil {
 		return nil, err
 	}

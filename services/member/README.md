@@ -8,7 +8,7 @@
 | [management](internal/application/management/) | 后台列表、详情、启停和跨域授权 |
 | [repository](internal/repository/) · [model](internal/model/) | GORM 查询、锁、事务和事件 |
 | [迁移命令](cmd/member/) · [SQL](migrations/) | 显式升级会员数据库 |
-| [权限声明](resources/permissions.yaml) | 后台会员管理权限 |
+| [权限常量](resources/catalog.go) | 后台会员管理权限 |
 
 ## RPC 调用范围
 

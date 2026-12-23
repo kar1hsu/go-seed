@@ -40,8 +40,33 @@ try {
     const { presentationGroups } = await server.ssrLoadModule(
       '/src/router/menu-layout.ts',
     )
+    const tree = {
+      groups: [
+        {
+          id: '1',
+          title: '系统管理',
+          enabled: true,
+          pages: [
+            {
+              path: '/system/schedules',
+              enabled: true,
+              active: true,
+              component: 'system/schedules/SchedulesPage',
+              permission: 'system.schedule.read',
+            },
+            {
+              path: '/system/tasks',
+              enabled: true,
+              active: true,
+              component: 'system/files/TasksPage',
+              permission: 'system.task.read',
+            },
+          ],
+        },
+      ],
+    }
     const pages = (permission) =>
-      presentationGroups(null, (code) => code === permission).flatMap((group) =>
+      presentationGroups(tree, (code) => code === permission).flatMap((group) =>
         group.items.map((item) => item.path),
       )
     assert.deepEqual(pages('system.schedule.read'), ['/system/schedules'])

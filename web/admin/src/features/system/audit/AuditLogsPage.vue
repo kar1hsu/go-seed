@@ -5,7 +5,7 @@ import {
   ElDatePicker,
   ElDescriptions,
   ElDescriptionsItem,
-  ElDrawer,
+  ElDialog,
   ElEmpty,
   ElInput,
   ElOption,
@@ -245,10 +245,13 @@ function targetName(type: string) {
       />
     </div>
   </section>
-  <ElDrawer
+  <ElDialog
+    class="admin-dialog"
+    align-center
+    append-to-body
     :model-value="!!selectedId"
     title="操作详情"
-    size="min(780px, 100vw)"
+    width="780px"
     destroy-on-close
     @update:model-value="close"
   >
@@ -262,7 +265,7 @@ function targetName(type: string) {
         <h3>{{ detail.record.actionName }}</h3>
         <ElTag type="success" effect="plain">已提交</ElTag>
       </div>
-      <p class="drawer-intro">
+      <p class="dialog-intro">
         {{ time(detail.record.createdAt) }} · 记录 #{{ detail.record.id }}
       </p>
       <ElDescriptions :column="2" border class="audit-meta">
@@ -331,7 +334,7 @@ function targetName(type: string) {
       </p>
     </template>
     <template #footer><ElButton @click="close">关闭</ElButton></template>
-  </ElDrawer>
+  </ElDialog>
 </template>
 
 <style scoped>

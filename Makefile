@@ -4,7 +4,7 @@ COMPOSE := docker compose --env-file .env -p goseed -f deploy/compose/compose.ya
 
 .PHONY: help up tools doctor infra-start infra-up infra-down dev build-go build check test gen gen-api gen-rpc gen-web verify-gen smoke compose-up compose-down
 help:
-	@echo 'up web-publish web-rollback new MODULE=... init logs logs-smoke tools doctor infra-start infra-up infra-down migrate bootstrap dev gen check test test-auth test-rbac test-task-recovery test-member test-storage test-runtime sync-resources build smoke auth-smoke rbac-smoke member-smoke compose-up compose-migrate compose-bootstrap compose-down observability-up observability-down observability-smoke test-observability'
+	@echo 'up web-publish web-rollback new MODULE=... init logs logs-smoke tools doctor infra-start infra-up infra-down migrate bootstrap dev gen check test test-auth test-rbac test-task-recovery test-member test-storage test-runtime build smoke auth-smoke rbac-smoke member-smoke compose-up compose-migrate compose-bootstrap compose-down observability-up observability-down observability-smoke test-observability'
 tools:
 	bash scripts/install-tools.sh
 doctor:
@@ -99,11 +99,7 @@ test-auth:
 auth-smoke:
 	python3 scripts/test-auth.py --http
 
-.PHONY: sync-resources compose-sync-resources test-rbac rbac-smoke test-task-recovery
-sync-resources:
-	python3 scripts/system.py sync-resources
-compose-sync-resources:
-	python3 scripts/system.py --compose sync-resources
+.PHONY: test-rbac rbac-smoke
 test-rbac:
 	python3 scripts/test-rbac.py
 test-task-recovery:
