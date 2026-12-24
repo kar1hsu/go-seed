@@ -265,7 +265,7 @@ func (s *Service) ListSettings(ctx context.Context, raw string, q Query) ([]mode
 	return items, total, err
 }
 func (s *Service) CreateSetting(ctx context.Context, raw, code, kind string, in SettingInput) (*model.Setting, error) {
-	if _, reserved := model.RuntimeRule(code); reserved || !validSettingCode(code) {
+	if !validSettingCode(code) {
 		return nil, xerr.New(codes.InvalidArgument)
 	}
 	value, err := settingValue(kind, in)
@@ -297,17 +297,6 @@ func (s *Service) UpdateSetting(ctx context.Context, raw string, id uint64, in S
 		if err = revisionMatches(revision, item.UpdatedAt); err != nil {
 			return err
 		}
-		if rule, builtIn := model.RuntimeRule(item.Code); builtIn {
-			if err = a.Require(rule.Permission); err != nil {
-				return err
-			}
-			if !in.Enabled || item.Type != "integer" || in.Name != item.Name || in.Description != item.Description {
-				return xerr.New(codes.FailedPrecondition)
-			}
-			if _, err = rule.Parse(in.Value); err != nil {
-				return xerr.New(codes.InvalidArgument)
-			}
-		}
 		value, err := settingValue(item.Type, in)
 		if err != nil {
 			return err
@@ -335,7 +324,7 @@ func (s *Service) DeleteSetting(ctx context.Context, raw string, id uint64, revi
 		if err = revisionMatches(revision, item.UpdatedAt); err != nil {
 			return err
 		}
-		if _, builtIn := model.RuntimeRule(item.Code); builtIn || item.Enabled {
+		if item.Enabled {
 			return xerr.New(codes.FailedPrecondition)
 		}
 		if err = tx.Settings().DeleteSetting(ctx, id); err != nil {

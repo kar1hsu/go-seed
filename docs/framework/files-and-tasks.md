@@ -1,6 +1,6 @@
 # 文件、队列与定时任务
 
-本版使用私有文件存储和 Asynq 0.26.0 队列。admin-api 流式收发内容。system-rpc 管理元数据、归属、权限和任务。system-worker 消费任务并投递 outbox。system-scheduler 独立投递小时调度，不连接数据库。RPC 和 worker 共用领域用例，scheduler 只投递触发消息。
+本版使用私有文件存储和 Asynq 0.26.0 队列。admin-api 流式收发内容。system-rpc 管理元数据、归属、权限和任务。worker 消费任务并投递 outbox。scheduler 独立投递小时调度，不连接数据库。RPC 和 worker 共用领域用例，scheduler 只投递触发消息。
 
 ## 后台入口
 
@@ -33,7 +33,7 @@
 
 ## 存储配置
 
-`STORAGE_DRIVER=local` 使用 `STORAGE_ROOT`，本机默认 `.data/mini/files`。Compose 使用命名卷 `files-data`，挂载到 admin-api、system-rpc 和 system-worker 的同一路径。不同主机上的独立本地目录不能互通。多主机部署使用共享文件系统或 S3。
+`STORAGE_DRIVER=local` 使用 `STORAGE_ROOT`，本机默认 `.data/mini/files`。Compose 使用命名卷 `files-data`，挂载到 admin-api、system-rpc 和 worker 的同一路径。不同主机上的独立本地目录不能互通。多主机部署使用共享文件系统或 S3。
 
 `STORAGE_DRIVER=s3` 使用 S3 兼容协议，MinIO Go SDK 固定为 7.0.95。配置 `S3_ENDPOINT`（host:port，不带协议）、`S3_BUCKET`、`S3_ACCESS_KEY`、`S3_SECRET_KEY`、`S3_SECURE` 和 `S3_REGION`。预先创建私有 bucket，给进程对象读、写、删除与 bucket 检查权限。凭证仅放部署环境。三个进程必须指向同一个 bucket。
 
@@ -67,15 +67,33 @@ worker 每秒扫描到期 outbox。投递成功仅记录时间，业务完成前
 
 ## 定时调度与生命周期
 
-每次清理按[操作日志保留天数](system-settings.md#内置配置)处理过期审计记录。scheduler 每 10 秒尝试投递当前 UTC 小时的清理触发消息。同一小时的 Asynq TaskID 固定、结果保留 48 小时。worker 接收后以“调度类型 + 小时”建立数据库唯一任务和 outbox，再确认消息。重复启动和重复触发不会重复创建业务任务。
+每次清理按[操作日志保留天数](system-settings.md#默认配置)处理过期审计记录。scheduler 每 10 秒尝试投递当前 UTC 小时的清理触发消息。同一小时的 Asynq TaskID 固定、结果保留 48 小时。worker 接收后以“调度类型 + 小时”建立数据库唯一任务和 outbox，再确认消息。重复启动和重复触发不会重复创建业务任务。
 
 部署默认运行一份 scheduler，更新时先停旧实例。调度与业务均有去重保护。短暂队列故障恢复后补当前小时，长时间停机不会回放全部历史小时。任务清理以当前数据为准，无需逐小时补跑。Mini 只提供代码声明的小时清理，后台可以查看任务和重试失败记录。需要可编辑的计划和多副本调度时选择 `main`。
 
-`QUEUE_HOST/PORT/PASSWORD/DB/NAME` 配置 Asynq，默认开发 Redis DB 1、队列 `goseed_mini_dev_system`。自定义环境的队列名按[项目名](deployment.md#并行运行两版)生成。其他环境使用不同名称与凭证。生产队列使用独立 Redis、持久化和 `noeviction`。`make dev` 启动六个 Go 进程和 Vite。`make up` 启动包含 worker/scheduler 的完整环境。worker 与 scheduler 的健康端口默认 19301 / 19302，Compose 只发布到回环地址。停止时先退出投递循环、关闭接收与在途任务，再关闭连接。超时工作由持久化租约恢复。
+Asynq 默认与限流共用 [Redis 密码](deployment.md#redis-密码)，使用 Redis DB 1、队列 `goseed_mini_dev_tasks`。自定义环境的队列名按[项目名](deployment.md#并行运行两版)生成。其他环境使用不同名称与凭证。生产队列使用独立 Redis、持久化和 `noeviction`。`make dev` 启动六个 Go 进程和 Vite。`make up` 启动包含 worker/scheduler 的完整环境。worker 与 scheduler 的健康端口默认 19301 / 19302，Compose 只发布到回环地址。停止时先退出投递循环、关闭接收与在途任务，再关闭连接。超时工作由持久化租约恢复。
 
 ## 扩展与验证
 
-新增任务类型需定义版本化 payload、领域 application 用例、数据库幂等依据及 outbox，在 worker handler 显式注册。不要把 shell 命令、用户 token 或完整业务文件塞入 payload。
+**已有领域添加任务**
+
+1. 在[任务协议](../../services/system/internal/task/task.go)定义持久化的类型码，在[领域任务注册表](../../services/system/internal/application/jobs/registry.go)绑定处理函数。沿用 `system.execute.v1` 的任务只增加业务类型。任务 ID 和 generation 用来查找并校验当前记录。
+2. 业务写入、任务与 outbox 在同一事务中提交。执行外部操作前校验权限和当前尝试，按稳定业务键处理重放。消息中只携带必要标识。
+3. 定时触发使用独立消息类型。在[调度入口](../../services/system/jobs/scheduler.go)定义稳定的时段 ID，在[消费入口](../../services/system/jobs/worker.go)注册对应处理器。worker 用数据库唯一键去重，避免相同时段重复创建任务。
+
+**接入新领域**
+
+- 参考 [system/jobs](../../services/system/jobs/)，在 `services/<领域>/jobs` 返回 `taskx.WorkerModule`，按需返回 `taskx.ScheduleSource`。使用独立的版本化消息类型、投递 ID 前缀和本领域数据库连接。只消费消息的模块可省略 `Dispatch`。
+- 在[统一清单](../../services/internal/jobs/registry.go)把模块传给 `taskx.NewWorker` 和 `taskx.NewScheduler`。只为需要的进程注入配置和连接，保留各自的就绪检查与资源释放。无需新建一组进程。
+- 注册表在启动时检查重复名称、冲突的消息类型及缺失的处理器。worker 按完整类型匹配，未知消息跳过 Asynq 重试。先发布消费者，再发布新消息的生产者与调度器。
+
+完成[已有环境升级](deployment.md#已有环境升级)后，确认 MySQL、Redis 和文件存储可用，再按需单独更新任务进程。Mini 只运行一个调度器。
+
+```bash
+python3 scripts/compose.py up -d --build --no-deps --wait worker scheduler
+```
+
+**验证**
 
 - `make test`：存储原子性/大小边界/S3 条件请求、内容验证、CSV 公式处理及现有回归。
 - `make test-storage`：本地存储并发与 S3 条件请求协议测试。配置独立测试服务的 `GOSEED_S3_TEST_ENDPOINT/ACCESS/SECRET` 后额外运行真实 S3 上传/读取/冲突/删除，临时 bucket 以随机名称创建并清理。未配置时明确跳过实服务测试，不操作生产 bucket。

@@ -53,12 +53,36 @@ func check() error {
 	if err != nil || string(data) != "upload-volume-check" {
 		return fmt.Errorf("file readback failed: %v", err)
 	}
-	for _, binary := range []string{"server", "probe", "systemctl", "memberctl"} {
+	if len(os.Args) != 2 {
+		return fmt.Errorf("expected relative config path")
+	}
+	config := filepath.Join("/app", os.Args[1])
+	if err := filepath.WalkDir("/app", func(path string, d os.DirEntry, err error) error {
+		if err == nil && filepath.Ext(path) == ".yaml" && path != config {
+			return fmt.Errorf("unrelated config: %s", path)
+		}
+		return err
+	}); err != nil {
+		return err
+	}
+	if info, err := os.Stat(config); err != nil || !info.Mode().IsRegular() {
+		return fmt.Errorf("missing service config: %s", config)
+	}
+	binaries := []string{"server", "probe"}
+	for _, domain := range []string{"system", "member"} {
+		command := domain + "ctl"
+		if filepath.Dir(config) == "/app/services/"+domain+"/rpc/etc" {
+			binaries = append(binaries, command)
+		} else if _, err := os.Stat("/app/" + command); !os.IsNotExist(err) {
+			return fmt.Errorf("unrelated command: %s", command)
+		}
+	}
+	for _, binary := range binaries {
 		if out, err := exec.Command("/app/"+binary, "-h").CombinedOutput(); err != nil {
 			return fmt.Errorf("cannot execute %s without shell: %w (%s)", binary, err, out)
 		}
 	}
-	fmt.Printf("PASS: nonroot, shellless, CA roots, %s, writable fresh upload volume, service/probe/domain binaries\n", zone)
+	fmt.Printf("PASS %s %s: isolated config and commands, nonroot, shellless, CA roots, writable fresh volume\n", config, zone)
 	return nil
 }
 

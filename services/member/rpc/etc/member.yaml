@@ -28,6 +28,8 @@ MySQL:
 Cache:
   Host: ${REDIS_HOST}:${REDIS_PORT}
   Type: node
+  Pass: |2-
+    ${REDIS_PASSWORD}
   NonBlock: true
 Tokens:
   Kind: member

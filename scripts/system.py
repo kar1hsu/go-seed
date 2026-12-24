@@ -12,7 +12,7 @@ args = sys.argv[1:]
 extra = ['ADMIN_BOOTSTRAP_PASSWORD'] if 'bootstrap' in args else []
 if args and args[0] == '--compose':
     args = args[1:]
-    command = [*checked(env, maintenance=True), 'run','--rm','--no-deps','-e','ADMIN_TOKEN_PUBLIC_KEY=','-e','ADMIN_TOKEN_PRIVATE_KEY=','-e','ADMIN_REFRESH_KEY=','--entrypoint','/app/systemctl','system-rpc']
+    command = [*checked(env, maintenance=True), 'run','--rm','--no-deps','-e','REDIS_PASSWORD=','-e','ADMIN_TOKEN_PUBLIC_KEY=','-e','ADMIN_TOKEN_PRIVATE_KEY=','-e','ADMIN_REFRESH_KEY=','--entrypoint','/app/systemctl','system-rpc']
     for key in extra:
         command[command.index('--entrypoint'):command.index('--entrypoint')] = ['-e', key]
     env = docker_env(env, **{key: env[key] for key in extra})

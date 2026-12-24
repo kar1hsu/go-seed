@@ -11,4 +11,4 @@
 | 发版与恢复 | [本地验收](release.md#发版基线) · [停机备份](release.md#停机备份) · [恢复和回切](release.md#恢复和回切) |
 | 身份与权限 | [管理员认证](authentication.md) · [角色与菜单](authorization.md) · [操作日志](operation-audit.md) |
 | 业务 | [字典与系统配置](system-settings.md) · [文件与任务](files-and-tasks.md) · [会员样板](member-module.md) |
-| 进程与接口 | [管理端 HTTP](../../apps/admin/api/README.md) · [C 端 HTTP](../../apps/app/api/README.md) · [system](../../services/system/README.md) · [member](../../services/member/README.md) · [Vue 后台](../../web/admin/README.md) |
+| 进程与接口 | [管理端 HTTP](../../apps/admin/api/README.md) · [C 端 HTTP](../../apps/app/api/README.md) · [system](../../services/system/README.md) · [member](../../services/member/README.md) · [worker](../../services/worker/main.go) · [scheduler](../../services/scheduler/main.go) · [Vue 后台](../../web/admin/README.md) |

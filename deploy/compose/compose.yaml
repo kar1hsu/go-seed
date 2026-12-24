@@ -32,9 +32,9 @@ x-storage-env: &storage-env
 x-queue-env: &queue-env
   QUEUE_HOST: redis
   QUEUE_PORT: 6379
-  QUEUE_PASSWORD: ${QUEUE_PASSWORD:-}
+  QUEUE_PASSWORD: ${REDIS_PASSWORD:-}
   QUEUE_DB: ${QUEUE_DB:-1}
-  QUEUE_NAME: ${QUEUE_NAME:-goseed_mini_dev_system}
+  QUEUE_NAME: ${QUEUE_NAME:-goseed_mini_dev_tasks}
 # Development/reference stack. All host ports are loopback-only.
 services:
   mysql:
@@ -61,11 +61,27 @@ services:
     image: redis:8.2.1-alpine
     environment:
       <<: *timezone-env
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    # Keep the password out of argv and let the image entrypoint drop privileges.
+    command:
+      - sh
+      - -ec
+      - |
+        set -- redis-server --appendonly yes --maxmemory-policy noeviction
+        if [ -n "$$REDIS_PASSWORD" ]; then
+          digest=$$(printf %s "$$REDIS_PASSWORD" | sha256sum)
+          set -- "$$@" --user default on resetpass "#$${digest%% *}" '~*' '&*' '+@all'
+          unset REDIS_PASSWORD
+        fi
+        exec docker-entrypoint.sh "$$@"
     ports: ["127.0.0.1:${REDIS_PORT:-17379}:6379"]
     volumes: ["redis-data:/data"]
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test:
+        - CMD-SHELL
+        - |
+          if [ -n "$$REDIS_PASSWORD" ]; then export REDISCLI_AUTH="$$REDIS_PASSWORD"; fi
+          [ "$$(redis-cli -e ping 2>&1)" = PONG ]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -98,6 +114,7 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     volumes:
       - files-data:/app/data/files
       - ../../logs/system-rpc:/app/logs/system-rpc
@@ -139,6 +156,7 @@ services:
       MYSQL_PORT: 3306
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       SYSTEM_RPC_HOST: system-rpc
       SYSTEM_RPC_PORT: 9001
     volumes:
@@ -232,21 +250,21 @@ services:
       interval: 5s
       timeout: 4s
       retries: 10
-  system-worker:
+  worker:
     <<: *app-logs
     restart: unless-stopped
     stop_grace_period: 30s
     build:
       context: ../..
       dockerfile: deploy/docker/service.Dockerfile
-      args: { SERVICE_PATH: services/system/worker }
-    command: ["-f", "services/system/worker/etc/system-worker.yaml"]
+      args: { SERVICE_PATH: services/worker }
+    command: ["-f", "services/worker/etc/worker.yaml"]
     environment:
       LOG_MODE: file
       ENV_MODE: ${ENV_MODE:-dev}
       <<: [*timezone-env, *queue-env, *storage-env]
       TASK_HOST: 0.0.0.0
-      SYSTEM_WORKER_PORT: 19201
+      WORKER_PORT: 19201
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
       MYSQL_DATABASE: ${MYSQL_DATABASE:?}
@@ -254,8 +272,8 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
     volumes:
       - files-data:/app/data/files
-      - ../../logs/system-worker:/app/logs/system-worker
-    ports: ["127.0.0.1:${SYSTEM_WORKER_PORT:-19301}:19201"]
+      - ../../logs/worker:/app/logs/worker
+    ports: ["127.0.0.1:${WORKER_PORT:-19301}:19201"]
     depends_on:
       redis: { condition: service_healthy }
       mysql: { condition: service_healthy }
@@ -264,24 +282,24 @@ services:
       interval: 5s
       timeout: 4s
       retries: 10
-  system-scheduler:
+  scheduler:
     <<: *app-logs
     restart: unless-stopped
     stop_grace_period: 30s
     build:
       context: ../..
       dockerfile: deploy/docker/service.Dockerfile
-      args: { SERVICE_PATH: services/system/scheduler }
-    command: ["-f", "services/system/scheduler/etc/system-scheduler.yaml"]
+      args: { SERVICE_PATH: services/scheduler }
+    command: ["-f", "services/scheduler/etc/scheduler.yaml"]
     environment:
       LOG_MODE: file
       ENV_MODE: ${ENV_MODE:-dev}
       <<: [*timezone-env, *queue-env]
       TASK_HOST: 0.0.0.0
-      SYSTEM_SCHEDULER_PORT: 19202
-    ports: ["127.0.0.1:${SYSTEM_SCHEDULER_PORT:-19302}:19202"]
+      SCHEDULER_PORT: 19202
+    ports: ["127.0.0.1:${SCHEDULER_PORT:-19302}:19202"]
     volumes:
-      - ../../logs/system-scheduler:/app/logs/system-scheduler
+      - ../../logs/scheduler:/app/logs/scheduler
     depends_on:
       redis: { condition: service_healthy }
     healthcheck:

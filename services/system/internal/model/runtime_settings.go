@@ -1,11 +1,6 @@
 package model
 
-import (
-	"errors"
-	"strconv"
-
-	"github.com/kar1hsu/go-seed/services/system/resources"
-)
+import "strconv"
 
 const (
 	MemberLoginRate    = "member_login_per_minute"
@@ -13,35 +8,15 @@ const (
 	AuditRetention     = "audit_retention_days"
 )
 
-// SettingRule describes an always-enabled integer owned by the application.
-// The database stores its current value, never its editable bounds or permissions.
-type SettingRule struct {
-	Min, Max   int
-	Permission string
-}
-
-func RuntimeRule(code string) (SettingRule, bool) {
-	switch code {
-	case MemberLoginRate, MemberRegisterRate:
-		return SettingRule{1, 10000, resources.SettingMemberRate}, true
-	case AuditRetention:
-		return SettingRule{0, 3650, resources.SettingAuditRetention}, true
+// Integer checks the value at the point of use. Settings CRUD has no
+// knowledge of which keys are consumed or what range a consumer supports.
+func (s Setting) Integer(min, max int) (int, bool) {
+	if !s.Enabled || s.Type != "integer" || s.DictionaryCode != nil {
+		return 0, false
 	}
-	return SettingRule{}, false
-}
-
-func (r SettingRule) Parse(raw string) (int, error) {
-	n, err := strconv.Atoi(raw)
-	if err != nil || n < r.Min || n > r.Max || strconv.Itoa(n) != raw {
-		return 0, errors.New("invalid runtime setting value")
+	n, err := strconv.Atoi(s.Value)
+	if err != nil || n < min || n > max || strconv.Itoa(n) != s.Value {
+		return 0, false
 	}
-	return n, nil
-}
-
-func (s Setting) RuntimeValue() (int, error) {
-	rule, ok := RuntimeRule(s.Code)
-	if !ok || !s.Enabled || s.Type != "integer" || s.DictionaryCode != nil {
-		return 0, errors.New("invalid runtime setting")
-	}
-	return rule.Parse(s.Value)
+	return n, true
 }

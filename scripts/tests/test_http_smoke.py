@@ -12,7 +12,6 @@ from unittest.mock import patch
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 from http_smoke import run_http
-from project import MINI
 
 
 class HttpSmokeTests(unittest.TestCase):
@@ -55,9 +54,8 @@ class HttpSmokeTests(unittest.TestCase):
             self.assertNotIn('private-fixture', str(failure.exception))
 
     def test_non_http_suites_keep_their_packages_and_flags(self):
-        extra = {'auth': ['./pkg/dbx'], 'member': ['./pkg/authlimit'], 'rbac': ['./services/system/worker']}
-        if not MINI:
-            extra['rbac'] += ['./services/system/scheduler/internal/schedule', './pkg/taskx']
+        extra = {'auth': ['./pkg/dbx'], 'member': ['./pkg/authlimit'],
+                 'rbac': ['./services/worker/...', './services/scheduler/...', './services/internal/jobs', './services/system/jobs', './pkg/taskx']}
         for name, _, _, package in self.cases:
             with self.subTest(name=name), patch('env.environment', return_value={}), \
                     patch.object(sys, 'argv', [name]), patch('subprocess.run') as run:

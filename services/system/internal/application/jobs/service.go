@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hibiken/asynq"
 	"github.com/kar1hsu/go-seed/pkg/dbx"
 	"github.com/kar1hsu/go-seed/pkg/storage"
+	"github.com/kar1hsu/go-seed/pkg/taskx"
 	"github.com/kar1hsu/go-seed/pkg/xerr"
 	"github.com/kar1hsu/go-seed/services/system/internal/authorization"
 	"github.com/kar1hsu/go-seed/services/system/internal/model"
@@ -43,7 +43,7 @@ func New(store *repository.FilesTasks, rbac *repository.RBAC, auth *authorizatio
 }
 
 // Dispatch keeps the outbox until business completion. Periodic redelivery also repairs lost Redis data.
-func (s *Service) Dispatch(ctx context.Context, enqueue func(context.Context, *asynq.Task, ...asynq.Option) (*asynq.TaskInfo, error), queue string) error {
+func (s *Service) Dispatch(ctx context.Context, publish func(context.Context, string, task.Payload) error) error {
 	now := time.Now().UTC()
 	rows, err := s.store.PendingOutbox(ctx, now)
 	if err != nil {
@@ -65,8 +65,7 @@ func (s *Service) Dispatch(ctx context.Context, enqueue func(context.Context, *a
 			continue
 		}
 		id := fmt.Sprintf("job-%d-%d-delivery-%d", job.ID, job.Generation, o.Delivery+1)
-		_, err = enqueue(ctx, task.Message(job.ID, job.Generation), asynq.Queue(queue), asynq.TaskID(id), asynq.Timeout(time.Minute), asynq.MaxRetry(10), asynq.Retention(2*time.Minute))
-		if err != nil && !errors.Is(err, asynq.ErrTaskIDConflict) {
+		if err = publish(ctx, id, task.Payload{ID: job.ID, Generation: job.Generation}); err != nil {
 			return err
 		}
 		if err = s.store.Delivered(ctx, o, now); err != nil {
@@ -78,7 +77,7 @@ func (s *Service) Dispatch(ctx context.Context, enqueue func(context.Context, *a
 func (s *Service) Schedule(ctx context.Context, data []byte) error {
 	var p task.Schedule
 	if err := json.Unmarshal(data, &p); err != nil || p.Slot <= 0 || p.Slot%3600 != 0 {
-		return asynq.SkipRetry
+		return taskx.ErrMalformed
 	}
 	if p.Slot > time.Now().UTC().Truncate(time.Hour).Unix() {
 		return errors.New("schedule slot is ahead of the worker clock")
@@ -139,18 +138,7 @@ func (s *Service) Process(ctx context.Context, p task.Payload) error {
 	}
 	runCtx, cancel := context.WithTimeout(ctx, 50*time.Second)
 	defer cancel()
-	var size int64
-	var sum string
-	switch job.Kind {
-	case task.Export:
-		size, sum, err = s.export(runCtx, job)
-	case task.Delete:
-		err = s.deleteFile(runCtx, job.FileID)
-	case task.Cleanup:
-		err = s.cleanup(runCtx)
-	default:
-		err = xerr.New(codes.InvalidArgument)
-	}
+	size, sum, err := s.execute(runCtx, job)
 	if err == nil {
 		err = s.complete(runCtx, job, size, sum)
 	}

@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hibiken/asynq"
 	"github.com/kar1hsu/go-seed/pkg/storage"
 	"github.com/kar1hsu/go-seed/services/system/internal/application/jobs"
 	"github.com/kar1hsu/go-seed/services/system/internal/filemeta"
@@ -47,22 +46,19 @@ func TestOutboxRedeliveryUsesFreshIDWithoutBusinessAttempt(t *testing.T) {
 	job, err := f.a.ExportDictionaries(ctx, f.root, "6fd751c2-44ab-4c6d-8d04-80b2e4e0dc78")
 	require(t, err)
 	seen := map[string]bool{}
-	enqueue := func(_ context.Context, _ *asynq.Task, options ...asynq.Option) (*asynq.TaskInfo, error) {
-		var id string
-		for _, o := range options {
-			if o.Type() == asynq.TaskIDOpt {
-				id = o.Value().(string)
-			}
+	enqueue := func(_ context.Context, id string, payload task.Payload) error {
+		if payload.ID != job.ID || payload.Generation != job.Generation {
+			t.Fatal("wrong delivery payload", payload)
 		}
 		if id == "" || seen[id] {
 			t.Fatal("redelivery reused an archived transport ID")
 		}
 		seen[id] = true
 		// An uncertain enqueue result can already have created/archived this ID.
-		return nil, errors.New("lost enqueue response")
+		return errors.New("lost enqueue response")
 	}
 	for range 2 {
-		if worker.Dispatch(ctx, enqueue, "test") == nil {
+		if worker.Dispatch(ctx, enqueue) == nil {
 			t.Fatal("enqueue failure lost")
 		}
 		require(t, f.db.Model(&model.TaskOutbox{}).Where("task_id = ?", job.ID).Update("available_at", time.Now().Add(-time.Second)).Error)

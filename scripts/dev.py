@@ -6,7 +6,7 @@ import signal
 import subprocess
 import sys
 import time
-from env import environment, service_environment
+from env import SERVICE_CONFIGS, environment, service_environment
 
 root = Path(__file__).resolve().parents[1]
 os.chdir(root)
@@ -20,14 +20,10 @@ signal.signal(signal.SIGTERM, interrupted)
 signal.signal(signal.SIGINT, interrupted)
 try:
     commands = [
-        ['bin/system-worker', '-f', 'services/system/worker/etc/system-worker.yaml'],
-        ['bin/system-scheduler', '-f', 'services/system/scheduler/etc/system-scheduler.yaml'],
-        ['bin/system-rpc', '-f', 'services/system/rpc/etc/system.yaml'],
-        ['bin/member-rpc', '-f', 'services/member/rpc/etc/member.yaml'],
-        ['bin/admin-api', '-f', 'apps/admin/api/etc/admin-api.yaml'],
-        ['bin/app-api', '-f', 'apps/app/api/etc/app-api.yaml'],
-        ['pnpm', '--dir', 'web/admin', 'dev'],
+        ['bin/' + name, '-f', SERVICE_CONFIGS[name]]
+        for name in ('worker', 'scheduler', 'system-rpc', 'member-rpc', 'admin-api', 'app-api')
     ]
+    commands.append(['pnpm', '--dir', 'web/admin', 'dev'])
     for command in commands:
         service = Path(command[0]).name if command[0].startswith('bin/') else 'web'
         children.append(subprocess.Popen(command, env=service_environment(env, service), start_new_session=True))

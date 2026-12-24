@@ -24,6 +24,19 @@ for line in modules.splitlines():
                 raise SystemExit(f'API crosses domain boundary: {package} -> {dependency}')
             if '/internal' in dependency:
                 raise SystemExit(f'API imports internal implementation: {dependency}')
+        if not package.startswith(base + 'services/') or not dependency.startswith(base + 'services/'):
+            continue
+        source = package.removeprefix(base + 'services/')
+        target = dependency.removeprefix(base + 'services/')
+        process = source.split('/')[0]
+        if process in ('worker', 'scheduler'):
+            if target != 'internal/jobs' and not target.startswith(process + '/internal/'):
+                raise SystemExit(f'Task process bypasses registry: {package} -> {dependency}')
+        elif source == 'internal/jobs':
+            if not re.fullmatch(r'[^/]+/jobs', target):
+                raise SystemExit(f'Task registry imports implementation: {package} -> {dependency}')
+        elif target == 'internal/jobs':
+            raise SystemExit(f'Domain imports task registry: {package} -> {dependency}')
 
 # Check shipped documentation without traversing project drafts or dependencies.
 patterns = ('*.md', 'docs/*.md', 'docs/framework/**/*.md', 'apps/**/*.md',

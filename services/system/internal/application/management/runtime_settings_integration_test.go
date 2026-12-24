@@ -20,7 +20,7 @@ func runtimeSetting(t *testing.T, f *fixture, key string) model.Setting {
 	rows, total, err := f.a.ListSettings(ctx, f.root, Query{Page: 1, PageSize: 10, Keyword: key, Enabled: "enabled"})
 	require(t, err)
 	if total != 1 || len(rows) != 1 || rows[0].Code != key || rows[0].Type != "integer" {
-		t.Fatalf("missing built-in setting %q", key)
+		t.Fatalf("missing integer setting %q", key)
 	}
 	return rows[0]
 }
@@ -66,8 +66,8 @@ func TestUnderscoreCodeUpgrade(t *testing.T) {
 		require(t, f.db.Exec(query, args...).Error)
 	}
 	// Recreate version 17 in this test's private schema, with a referenced
-	// dictionary, a business key and a customized built-in setting.
-	exec("DELETE FROM goose_db_version WHERE version_id = 18")
+	// dictionary, a business key and a customized setting.
+	exec("DELETE FROM goose_db_version WHERE version_id >= 18")
 	exec("UPDATE settings SET code='member.login_per_minute', value='37' WHERE code=?", model.MemberLoginRate)
 	exec("INSERT INTO dictionaries(code, name, created_at, updated_at) VALUES ('order.status', '订单状态', NOW(), NOW()), ('order_status', '冲突', NOW(), NOW())")
 	exec("INSERT INTO dictionary_items(dictionary_id, value, label, sort, enabled) SELECT id, 'ok.v1', '已确认', 0, TRUE FROM dictionaries WHERE code='order.status'")
@@ -108,56 +108,79 @@ func TestUnderscoreCodeUpgrade(t *testing.T) {
 	}
 }
 
-func TestRuntimeSettingsProtectionAndLiveRead(t *testing.T) {
+func TestDefaultSettingsUseOrdinaryCRUD(t *testing.T) {
 	f := setup(t)
-	id, editor := f.user(t, "runtime_editor")
-	base := f.role(t, "runtime_base", resources.SettingRead, resources.SettingUpdate)
-	f.assign(t, id, base)
+	id, editor := f.user(t, "settings_editor")
+	readOnly := f.role(t, "settings_view", resources.SettingRead)
+	write := f.role(t, "settings_write", resources.SettingRead, resources.SettingCreate, resources.SettingUpdate, resources.SettingDelete)
+	f.assign(t, id, readOnly)
+	login := runtimeSetting(t, f, model.MemberLoginRate)
+	code(t, f.a.UpdateSetting(ctx, editor, login.ID, runtimeInput(login, "5"), Revision(login.UpdatedAt)), codes.PermissionDenied)
+	f.assign(t, id, write)
 	for _, key := range []string{model.MemberLoginRate, model.MemberRegisterRate, model.AuditRetention} {
 		item := runtimeSetting(t, f, key)
-		input := runtimeInput(item, "5")
+		input := SettingInput{Name: "已改名", Description: "自定义说明", Value: "-1", Enabled: true}
 		rev := Revision(item.UpdatedAt)
-		_, err := f.a.CreateSetting(ctx, f.root, key, "integer", input)
-		code(t, err, codes.InvalidArgument)
-		code(t, f.b.UpdateSetting(ctx, editor, item.ID, input, rev), codes.PermissionDenied)
-		code(t, f.a.DeleteSetting(ctx, f.root, item.ID, rev), codes.FailedPrecondition)
-		for _, value := range []string{"-1", "10001", "01", "3.5", ""} {
-			code(t, f.a.UpdateSetting(ctx, f.root, item.ID, runtimeInput(item, value), rev), codes.InvalidArgument)
+		_, err := f.a.CreateSetting(ctx, editor, key, "integer", input)
+		code(t, err, codes.AlreadyExists)
+		code(t, f.a.DeleteSetting(ctx, editor, item.ID, rev), codes.FailedPrecondition)
+		code(t, f.a.UpdateSetting(ctx, editor, item.ID, runtimeInput(item, "1.5"), rev), codes.InvalidArgument)
+		require(t, f.a.UpdateSetting(ctx, editor, item.ID, input, rev))
+		code(t, f.b.UpdateSetting(ctx, editor, item.ID, input, rev), codes.Aborted)
+		now := runtimeSetting(t, f, key)
+		if now.Name != input.Name || now.Description != input.Description || now.Value != input.Value {
+			t.Fatal("ordinary edit did not persist")
 		}
-		bad := "0"
-		if key == model.AuditRetention {
-			bad = "3651"
-		}
-		code(t, f.a.UpdateSetting(ctx, f.root, item.ID, runtimeInput(item, bad), rev), codes.InvalidArgument)
 		input.Enabled = false
-		code(t, f.a.UpdateSetting(ctx, f.root, item.ID, input, rev), codes.FailedPrecondition)
-		input.Enabled, input.Name = true, "renamed"
-		code(t, f.a.UpdateSetting(ctx, f.root, item.ID, input, rev), codes.FailedPrecondition)
+		require(t, f.a.UpdateSetting(ctx, editor, item.ID, input, Revision(now.UpdatedAt)))
+		require(t, f.db.First(&now, item.ID).Error)
+		require(t, f.b.DeleteSetting(ctx, editor, item.ID, Revision(now.UpdatedAt)))
+		input.Enabled, input.Value = true, "custom"
+		created, err := f.a.CreateSetting(ctx, editor, key, "text", input)
+		require(t, err)
+		if created.Type != "text" || created.Value != "custom" {
+			t.Fatal("could not reuse deleted key")
+		}
+		var logs int64
+		require(t, f.db.Model(&model.AuditLog{}).Where("actor_id = ? AND target_key = ?", id, key).Count(&logs).Error)
+		if logs != 4 {
+			t.Fatalf("%s: expected four successful audited writes, got %d", key, logs)
+		}
 	}
-	rates := f.role(t, "rates", resources.SettingRead, resources.SettingUpdate, resources.SettingMemberRate)
-	f.assign(t, id, rates)
-	audit := runtimeSetting(t, f, model.AuditRetention)
-	code(t, f.b.UpdateSetting(ctx, editor, audit.ID, runtimeInput(audit, "30"), Revision(audit.UpdatedAt)), codes.PermissionDenied)
-	login := runtimeSetting(t, f, model.MemberLoginRate)
-	require(t, f.a.UpdateSetting(ctx, editor, login.ID, runtimeInput(login, "1"), Revision(login.UpdatedAt)))
-	code(t, f.b.UpdateSetting(ctx, editor, login.ID, runtimeInput(login, "7"), Revision(login.UpdatedAt)), codes.Aborted)
-	setRuntimeValue(t, f, model.MemberRegisterRate, "10000")
-	l, r, err := f.b.MemberRateLimits(ctx)
-	require(t, err)
-	if l != 1 || r != 10000 {
-		t.Fatalf("another replica read stale rates %d/%d", l, r)
-	}
-	var logs int64
-	require(t, f.db.Model(&model.AuditLog{}).Where("actor_id = ? AND action = ? AND target_key = ?", id, resources.SettingUpdate, login.Code).Count(&logs).Error)
-	if logs != 1 {
-		t.Fatalf("unexpected rate change audit count %d", logs)
-	}
-	f.assign(t, id, base)
-	item := runtimeSetting(t, f, login.Code)
-	code(t, f.a.UpdateSetting(ctx, editor, item.ID, runtimeInput(item, "3"), Revision(item.UpdatedAt)), codes.PermissionDenied)
 }
 
-func TestRuntimeSettingsFailClosed(t *testing.T) {
+func TestMemberRateDefaultsAreIndependent(t *testing.T) {
+	f := setup(t)
+	check := func(login, register int) {
+		t.Helper()
+		l, r, err := f.b.MemberRateLimits(ctx)
+		require(t, err)
+		if l != login || r != register {
+			t.Fatalf("rates %d/%d, want %d/%d", l, r, login, register)
+		}
+	}
+	setRuntimeValue(t, f, model.MemberLoginRate, "1")
+	setRuntimeValue(t, f, model.MemberRegisterRate, "10000")
+	check(1, 10000)
+	setRuntimeValue(t, f, model.MemberLoginRate, "10001")
+	check(120, 10000)
+	setRuntimeValue(t, f, model.MemberLoginRate, "8")
+	item := runtimeSetting(t, f, model.MemberLoginRate)
+	input := runtimeInput(item, "8")
+	input.Enabled = false
+	require(t, f.a.UpdateSetting(ctx, f.root, item.ID, input, Revision(item.UpdatedAt)))
+	check(120, 10000)
+	require(t, f.db.First(&item, item.ID).Error)
+	require(t, f.a.DeleteSetting(ctx, f.root, item.ID, Revision(item.UpdatedAt)))
+	check(120, 10000)
+	input.Enabled = true
+	_, err := f.a.CreateSetting(ctx, f.root, item.Code, "text", input)
+	require(t, err)
+	setRuntimeValue(t, f, model.MemberRegisterRate, "0")
+	check(120, 10)
+}
+
+func TestRateUpdateRollsBackWithAudit(t *testing.T) {
 	f := setup(t)
 	setRuntimeValue(t, f, model.MemberLoginRate, "8")
 	callback := "test:runtime_audit_failure"
@@ -174,11 +197,13 @@ func TestRuntimeSettingsFailClosed(t *testing.T) {
 	if login != 8 {
 		t.Fatal("failed audit changed live limit")
 	}
-	require(t, f.db.Model(&item).Update("enabled", false).Error)
-	_, _, err = f.a.MemberRateLimits(ctx)
-	code(t, err, codes.Unavailable)
-	code(t, f.a.DeleteSetting(ctx, f.root, item.ID, Revision(item.UpdatedAt)), codes.FailedPrecondition)
-	require(t, f.db.Delete(&item).Error)
+	queryCallback := "test:setting_query_failure"
+	require(t, f.db.Callback().Query().Before("gorm:query").Register(queryCallback, func(tx *gorm.DB) {
+		if tx.Statement.Table == "settings" {
+			tx.AddError(errors.New("injected query failure"))
+		}
+	}))
+	t.Cleanup(func() { f.db.Callback().Query().Remove(queryCallback) })
 	_, _, err = f.a.MemberRateLimits(ctx)
 	code(t, err, codes.Unavailable)
 }
@@ -209,16 +234,15 @@ func TestPruneInvalidPolicyAndBatchBound(t *testing.T) {
 	setRuntimeValue(t, f, model.AuditRetention, "0")
 	require(t, audit.Prune(ctx, now))
 	check(2)
-	for _, value := range []string{"", "bad", "-1", "3651"} {
-		require(t, f.db.Model(&model.Setting{}).Where("code = ?", model.AuditRetention).Update("value", value).Error)
-		if audit.Prune(ctx, now) == nil {
-			t.Fatal("invalid policy accepted")
-		}
+	for _, update := range []map[string]any{
+		{"value": ""}, {"value": "bad"}, {"value": "-1"}, {"value": "3651"},
+		{"value": "1", "enabled": false}, {"enabled": true, "type": "text"},
+	} {
+		require(t, f.db.Model(&model.Setting{}).Where("code = ?", model.AuditRetention).Updates(update).Error)
+		require(t, audit.Prune(ctx, now))
 		check(2)
 	}
 	require(t, f.db.Where("code = ?", model.AuditRetention).Delete(&model.Setting{}).Error)
-	if audit.Prune(ctx, now) == nil {
-		t.Fatal("missing policy accepted")
-	}
+	require(t, audit.Prune(ctx, now))
 	check(2)
 }
