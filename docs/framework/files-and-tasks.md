@@ -1,6 +1,6 @@
 # 文件、队列与定时任务
 
-本版使用私有文件存储、MySQL 事务 outbox 和 RabbitMQ。admin-api 流式收发内容，system-rpc 校验权限并管理元数据、任务与计划。system-scheduler 负责登记到期任务，system-worker 同时负责可靠投递与消费。领域用例只在 `services/system/internal` 内共享。
+本版使用私有文件存储、MySQL 事务 outbox 和 RabbitMQ。admin-api 流式收发内容，system-rpc 校验权限并管理元数据、任务与计划。scheduler 负责登记到期任务，worker 同时负责可靠投递与消费。领域用例只在 `services/system/internal` 内共享。
 
 ## 后台入口
 
@@ -34,7 +34,7 @@
 
 ## 存储配置
 
-`STORAGE_DRIVER=local` 使用 `STORAGE_ROOT`，本机默认 `.data/files`。Compose 使用命名卷 `files-data`，挂载到 admin-api、system-rpc 和 system-worker 的同一路径。不同主机上的独立本地目录不能互通。多主机部署使用共享文件系统或 S3。
+`STORAGE_DRIVER=local` 使用 `STORAGE_ROOT`，本机默认 `.data/files`。Compose 使用命名卷 `files-data`，挂载到 admin-api、system-rpc 和 worker 的同一路径。不同主机上的独立本地目录不能互通。多主机部署使用共享文件系统或 S3。
 
 `STORAGE_DRIVER=s3` 使用 S3 兼容协议，MinIO Go SDK 固定为 7.0.95。配置 `S3_ENDPOINT`（host:port，不带协议）、`S3_BUCKET`、`S3_ACCESS_KEY`、`S3_SECRET_KEY`、`S3_SECURE` 和 `S3_REGION`。预先创建私有 bucket，给进程对象读、写、删除与 bucket 检查权限。凭证仅放部署环境。三个进程必须指向同一个 bucket。
 
@@ -87,35 +87,49 @@ worker 分别维护发布、消费连接，两路都就绪才通过探针。发�
 
 修改、删除和手动执行校验 `revision`，旧版本返回 409。人工操作和审计在同一事务提交。手动执行不改变下次时间，自动触发不改变编辑版本。查看任务详情另需 `system.task.read`。
 
-- Cron 使用 robfig/cron 的五段格式（分、时、日、月、星期），如 `0 2 * * *` 表示服务时区每天 02 点。禁止秒字段、`@every` 和单独指定时区。仅允许注册的无用户参数任务，当前提供 `system.upload_cleanup.v1`，包括过期文件清理及[操作日志保留策略](system-settings.md#内置配置)。字典导出、删除文件仍由业务入口发起。
-- 所有 scheduler 启动时立即扫描，此后每 5 秒按数据库 UTC 时钟扫描最多 100 条到期记录。按环境、库、计划 ID 和计划时刻竞争 Redis 锁，租期 10 秒，扫描超时 4 秒。获锁后以 `FOR UPDATE` 重新读取计划，核对启用状态和游标，在一个事务中写入唯一任务、outbox、最近任务 ID 和下次时间。过期持有者不能释放新锁，Redis 不可用时不绕过锁执行。
+- Cron 使用 robfig/cron 的五段格式（分、时、日、月、星期），如 `0 2 * * *` 表示服务时区每天 02 点。禁止秒字段、`@every` 和单独指定时区。仅允许注册的无用户参数任务，当前提供 `system.upload_cleanup.v1`，包括过期文件清理及[操作日志保留策略](system-settings.md#默认配置)。字典导出、删除文件仍由业务入口发起。
+- 所有 scheduler 启动时立即扫描，此后每 5 秒按数据库 UTC 时钟扫描最多 100 条到期记录。按项目、环境、领域、库、计划 ID 和计划时刻竞争 Redis 锁，租期 10 秒，扫描超时 4 秒。获锁后以 `FOR UPDATE` 重新读取计划，核对启用状态和游标，在一个事务中写入唯一任务、outbox、最近任务 ID 和下次时间。过期持有者不能释放新锁，Redis 不可用时不绕过锁执行。
 - 计划类型不受支持、Cron 无效等登记错误会保留原计划时刻，记录 `lastError` 和 `retryAfter`，一分钟后再试。退避期间不占用扫描名额。管理端显示原因和重试时间。保存修改、停用或成功推进游标会清除错误，旧副本无法覆盖较新的编辑。
 - 错过的分钟按 `once` 合并补跑一次或按 `skip` 跳过。如果恢复当分钟也到期，执行当分钟一次。重新启用或改期从新的下次时间开始。所有进程共享 `TZ`，数据库和接口时间均为 UTC。相同计划时刻只登记一次，执行端仍须允许重复投递。不同计划、不同时间或手动触发的任务允许并发。
 
 ## 升级与多副本部署
 
-从旧队列升级时，先停止旧 scheduler 和 worker，按[部署指南](deployment.md#已有环境升级)迁移并核对角色授权。未完成的持久任务从 `task_outbox` 恢复，内置小时计划沿用旧去重键。旧 Redis 队列不再消费，无需清空 Redis。
+从 Asynq 切换到 RabbitMQ 时，先停止旧 scheduler 和 worker，按[部署指南](deployment.md#已有环境升级)迁移并核对角色授权。未完成的持久任务从 `task_outbox` 恢复，内置小时计划沿用旧去重键。旧 Redis 队列不再消费，无需清空 Redis。
 
 同一环境的任务副本须共享 MySQL、Redis、队列名、虚拟主机、时区和对象存储。在 `.env` 中保存两个副本数，默认各为 1。以下示例各启用两个副本。
 
 ```dotenv
-SYSTEM_WORKER_REPLICAS=2
-SYSTEM_SCHEDULER_REPLICAS=2
+WORKER_REPLICAS=2
+SCHEDULER_REPLICAS=2
 ```
 
-运行 `make up` 即可应用副本配置和 `GRAFANA_ENABLED` 开关。临时执行 `make observability-up` 也读取相同副本配置。临时指定 `--scale` 只影响当次命令。运行 `make smoke` 核对数量及每个副本的健康状态。仅更新任务进程时也可执行以下命令。
+运行 `make up` 即可应用副本配置和 `GRAFANA_ENABLED` 开关。临时执行 `make observability-up` 也读取相同副本配置。临时指定 `--scale` 只影响当次命令。运行 `make smoke` 核对数量及每个副本的健康状态。
+
+完成[已有环境升级](deployment.md#已有环境升级)后，确认 MySQL、Redis、RabbitMQ 和文件存储可用，再按需单独更新任务进程。
 
 ```bash
-python3 scripts/compose.py up -d --no-deps --wait system-worker system-scheduler
+python3 scripts/compose.py up -d --build --no-deps --wait worker scheduler
 ```
 
-`make dev` 使用本机进程，worker 和 scheduler 默认分别监听 19201、19202。Compose 自动分配回环端口，`make smoke` 会发现各副本。开发栈中的 RabbitMQ、Redis、MySQL 都是单节点。生产环境需规划独立的高可用部署、存储和备份。配置 `RABBITMQ_HOST`、`RABBITMQ_PORT`、`RABBITMQ_USER`、`RABBITMQ_PASSWORD`、`RABBITMQ_VHOST`、`RABBITMQ_TLS` 和 `QUEUE_NAME`。默认项目使用 `goseed_dev_system`。自定义队列名按[项目名](deployment.md#并行运行两版)生成，不同环境使用独立凭证及队列名。Compose 中的内部地址和明文端口仅对应自带的开发服务。
+`make dev` 使用本机进程，worker 和 scheduler 默认分别监听 19201、19202。Compose 自动分配回环端口，`make smoke` 会发现各副本。开发栈中的 RabbitMQ、Redis、MySQL 都是单节点。生产环境需规划独立的高可用部署、存储和备份。配置 `RABBITMQ_HOST`、`RABBITMQ_PORT`、`RABBITMQ_USER`、`RABBITMQ_PASSWORD`、`RABBITMQ_VHOST`、`RABBITMQ_TLS` 和 `QUEUE_NAME`。默认项目使用 `goseed_dev_tasks`。自定义队列名按[项目名](deployment.md#并行运行两版)生成，不同环境使用独立凭证及队列名。Compose 中的内部地址和明文端口仅对应自带的开发服务。
 
 更多操作见[已有环境升级](deployment.md#已有环境升级)和[排查请求](observability.md#从一次失败请求定位原因)。
 
 ## 扩展与验证
 
-新增任务类型需定义版本化 payload、领域 application 用例、数据库幂等依据及 outbox，在 `jobs.Service.Process` 显式分发。可定时运行的类型还须加入 `jobs.ScheduleKinds`。不要把 shell 命令、用户 token 或完整业务文件塞入 payload。
+**已有领域添加任务**
+
+1. 在[任务协议](../../services/system/internal/task/task.go)定义持久化的类型码，在[领域任务注册表](../../services/system/internal/application/jobs/registry.go)绑定处理函数。沿用 `system.execute.v1` 的任务只增加业务类型。任务 ID 和 generation 用来查找并校验当前记录。
+2. 业务写入、任务与 outbox 在同一事务中提交。执行外部操作前校验权限和当前尝试，按稳定业务键处理重放。消息中只携带必要标识。
+3. 只有无需用户身份或输入参数的任务才能设置 `scheduleName`。后台可选项、计划保存、手动执行与到期扫描共享同一份声明。字典导出和文件删除只接受原有业务入口发起。
+
+**接入新领域**
+
+- 参考 [system/jobs](../../services/system/jobs/)，在 `services/<领域>/jobs` 返回 `taskx.WorkerModule`，按需返回 `taskx.ScheduleSource`。使用独立的版本化消息类型、投递 ID 前缀和本领域数据库连接。只消费消息的模块可省略 `Dispatch`。
+- 在[统一清单](../../services/internal/jobs/registry.go)把模块传给 `taskx.NewWorker` 和 `taskx.NewScheduler`。只为需要的进程注入配置和连接，保留各自的就绪检查与资源释放。无需新建一组进程。
+- 注册表在启动时检查重复名称、冲突的消息类型及缺失的处理器。worker 按完整类型匹配，未知消息进入死信队列。先发布消费者，再发布新消息的生产者与调度器。
+
+**验证**
 
 - `make test`：存储原子性/大小边界/S3 条件请求、内容验证、CSV 公式处理及现有回归。
 - `make test-storage`：本地存储并发与 S3 条件请求协议测试。配置独立测试服务的 `GOSEED_S3_TEST_ENDPOINT/ACCESS/SECRET` 后额外运行真实 S3 上传/读取/冲突/删除，临时 bucket 以随机名称创建并清理。未配置时明确跳过实服务测试，不操作生产 bucket。

@@ -1,4 +1,4 @@
-// Package taskx owns the RabbitMQ transport. Business payloads belong to each domain.
+// Package taskx connects task processes to domain registrations and the queue.
 package taskx
 
 import (
@@ -21,7 +21,7 @@ type Config struct {
 
 func (c Config) Validate() error {
 	host, port, err := net.SplitHostPort(c.Addr)
-	if err != nil || host == "" || port == "" || c.User == "" || c.Password == "" || c.Vhost == "" || !regexp.MustCompile(`^[a-z][a-z0-9_-]{0,106}_system$`).MatchString(c.Name) {
+	if err != nil || host == "" || port == "" || c.User == "" || c.Password == "" || c.Vhost == "" || !regexp.MustCompile(`^[a-z][a-z0-9_-]{0,113}$`).MatchString(c.Name) {
 		return errors.New("invalid RabbitMQ configuration")
 	}
 	return nil

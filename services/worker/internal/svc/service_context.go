@@ -3,21 +3,20 @@ package svc
 import (
 	"context"
 	"errors"
+
 	"github.com/kar1hsu/go-seed/pkg/dbx"
 	"github.com/kar1hsu/go-seed/pkg/storage"
 	"github.com/kar1hsu/go-seed/pkg/taskx"
-	"github.com/kar1hsu/go-seed/services/system/internal/application/jobs"
-	"github.com/kar1hsu/go-seed/services/system/internal/authorization"
-	"github.com/kar1hsu/go-seed/services/system/internal/repository"
-	"github.com/kar1hsu/go-seed/services/system/worker/internal/config"
+	"github.com/kar1hsu/go-seed/services/internal/jobs"
+	"github.com/kar1hsu/go-seed/services/worker/internal/config"
 	"gorm.io/gorm"
 )
 
 type ServiceContext struct {
-	DB      *gorm.DB
-	Objects storage.Store
-	Jobs    *jobs.Service
-	Broker  *taskx.Broker
+	DB       *gorm.DB
+	Objects  storage.Store
+	Registry *taskx.Worker
+	Broker   *taskx.Broker
 }
 
 func New(c config.Config) (*ServiceContext, error) {
@@ -32,9 +31,19 @@ func New(c config.Config) (*ServiceContext, error) {
 	if err != nil {
 		return nil, err
 	}
-	jobsSvc := jobs.New(repository.NewFilesTasks(db), repository.NewRBAC(db), authorization.NewDeferred(), objects)
-	return &ServiceContext{DB: db, Objects: objects, Jobs: jobsSvc, Broker: &taskx.Broker{Config: c.Queue, Concurrency: c.Concurrency}}, nil
+	registry, err := jobs.NewWorker(db, objects)
+	if err != nil {
+		if pool, dbErr := db.DB(); dbErr == nil {
+			_ = pool.Close()
+		}
+		return nil, err
+	}
+	return &ServiceContext{
+		DB: db, Objects: objects, Registry: registry,
+		Broker: &taskx.Broker{Config: c.Queue, Concurrency: c.Concurrency},
+	}, nil
 }
+
 func (s *ServiceContext) Ready(ctx context.Context) error {
 	db, err := s.DB.DB()
 	if err != nil {
@@ -48,6 +57,7 @@ func (s *ServiceContext) Ready(ctx context.Context) error {
 	}
 	return s.Objects.Check(ctx)
 }
+
 func (s *ServiceContext) Close() {
 	if db, err := s.DB.DB(); err == nil {
 		db.Close()

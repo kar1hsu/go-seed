@@ -3,18 +3,19 @@ package main
 import (
 	"context"
 	"flag"
-	"github.com/kar1hsu/go-seed/pkg/taskx"
-	"github.com/kar1hsu/go-seed/pkg/timezone"
-	"github.com/kar1hsu/go-seed/services/system/scheduler/internal/config"
-	"github.com/kar1hsu/go-seed/services/system/scheduler/internal/svc"
-	"github.com/robfig/cron/v3"
-	"github.com/zeromicro/go-zero/core/conf"
-	"github.com/zeromicro/go-zero/core/logx"
 	"log"
 	"net/http"
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/kar1hsu/go-seed/pkg/taskx"
+	"github.com/kar1hsu/go-seed/pkg/timezone"
+	"github.com/kar1hsu/go-seed/services/scheduler/internal/config"
+	"github.com/kar1hsu/go-seed/services/scheduler/internal/svc"
+	"github.com/robfig/cron/v3"
+	"github.com/zeromicro/go-zero/core/conf"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 func main() {
@@ -27,7 +28,7 @@ func main() {
 }
 
 func run() error {
-	path := flag.String("f", "services/system/scheduler/etc/system-scheduler.yaml", "configuration")
+	path := flag.String("f", "services/scheduler/etc/scheduler.yaml", "configuration")
 	flag.Parse()
 	var c config.Config
 	conf.MustLoad(*path, &c, conf.UseEnv())
@@ -47,13 +48,12 @@ func run() error {
 	var listenerError error
 	failed := make(chan error, 1)
 	go func() { failed <- health.ListenAndServe() }()
-	// MySQL owns next_run_at. All replicas immediately see changes and recover
-	// due work after restarts without keeping stale process-local cron entries.
+	// Scan at startup and skip overlaps while a previous pass is still running.
 	runner := cron.New(cron.WithChain(cron.SkipIfStillRunning(cron.DiscardLogger)))
 	scan := func() {
 		call, stop := context.WithTimeout(ctx, 4*time.Second)
 		defer stop()
-		if err := s.Runner.Scan(call); err != nil && ctx.Err() == nil {
+		if err := s.Registry.Scan(call); err != nil && ctx.Err() == nil {
 			logx.Errorw("schedule scan failed; due entries will be retried")
 		}
 	}

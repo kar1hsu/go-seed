@@ -10,9 +10,11 @@ import subprocess
 import tempfile
 import time
 
+from env import service_environment
+
 ROOT = Path(__file__).resolve().parents[1]
 INFRA = ('mysql', 'redis', 'rabbitmq')
-APPS = ('system-worker', 'system-scheduler')
+APPS = ('worker', 'scheduler')
 
 
 def isolated_stack(directory):
@@ -21,7 +23,8 @@ def isolated_stack(directory):
     init['initialize'](directory)
     keys = init['entries']((directory / '.env').read_text())
     env = {k: v for k, v in os.environ.items() if k not in keys and not k.startswith('COMPOSE_')}
-    env.update(SYSTEM_WORKER_REPLICAS='2', SYSTEM_SCHEDULER_REPLICAS='2', TZ='UTC')
+    env.update(WORKER_REPLICAS='2', SCHEDULER_REPLICAS='2', TZ='UTC',
+               REDIS_PASSWORD=secrets.token_urlsafe(24))
     project = 'goseed-recovery-' + secrets.token_hex(6)
     print('Test project', project)
     base = ['docker', 'compose', '--env-file', str(directory / '.env'), '-p', project, '-f']
@@ -39,11 +42,20 @@ def isolated_stack(directory):
             # Disposable fixtures must not mount the checkout's real logs.
             service['environment']['LOG_MODE'] = 'console'
             service['volumes'] = [v for v in service.get('volumes', [])
-                                  if v['target'] not in ('/app/logs/system-worker', '/app/logs/system-scheduler')]
+                                  if v['target'] not in ('/app/logs/worker', '/app/logs/scheduler')]
         for mount in service.get('volumes', []):
             if mount['type'] != 'volume':
                 raise RuntimeError('Recovery tests require project-scoped named volumes')
             volumes[mount['source']] = {}
+    # Migrate once with the owning domain's command. No RPC process or
+    # token material is required by the isolated task deployment.
+    rpc = source['system-rpc']
+    services['migrate'] = {
+        'build': rpc['build'],
+        'environment': service_environment(rpc['environment'], 'system-command'),
+        'entrypoint': ['/app/systemctl'],
+        'command': ['-f', 'services/system/rpc/etc/system.yaml', 'migrate'],
+    }
     # Reuse the stack's Alpine image to seed and inspect the shared volume.
     # This one-off service has no network, credentials or host bind mounts.
     services['objects'] = {'image': services['redis']['image'], 'network_mode': 'none',
@@ -51,8 +63,9 @@ def isolated_stack(directory):
                            'volumes': [{'type': 'volume', 'source': 'files-data', 'target': '/objects',
                                         'volume': {'nocopy': True}}]}
     # Compose will interpolate the normalized configuration a second time.
-    check = services['mysql']['healthcheck']['test']
-    check[1] = check[1].replace('$$', '$').replace('$', '$$')
+    for command in (services['mysql']['healthcheck']['test'], services['redis']['healthcheck']['test'],
+                    services['redis']['command']):
+        command[-1] = command[-1].replace('$$', '$').replace('$', '$$')
     path = directory / 'compose.json'
     path.write_text(json.dumps({'services': services, 'volumes': volumes}))
 
@@ -96,10 +109,9 @@ def exercise(compose):
             if len(compose('ps', '-q', name).splitlines()) != 2:
                 raise RuntimeError(f'Expected two healthy {name} containers')
 
-    compose('build', *APPS)
+    compose('build', 'migrate', *APPS)
     compose('up', '-d', '--wait', '--wait-timeout', '150', *INFRA)
-    compose('run', '--rm', '--no-deps', '--entrypoint', '/app/systemctl', 'system-worker',
-            '-f', 'services/system/worker/etc/system-worker.yaml', 'migrate')
+    compose('run', '--rm', '--no-deps', '-T', 'migrate')
     sql('UPDATE schedules SET enabled=0 WHERE builtin=1')
     replicas()
     replicas()
@@ -140,14 +152,14 @@ def exercise(compose):
     plan('crash')
     expect("SELECT COUNT(*)>0 FROM files WHERE status='deleted'", '1')
     interrupted = time.monotonic()
-    compose('kill', '-s', 'SIGKILL', 'system-worker')
+    compose('kill', '-s', 'SIGKILL', 'worker')
     expect(state('crash'), '1\trunning\t1\t1', 0)
     sql('DROP TRIGGER slow_cleanup', admin=True)
     processed = int(sql("SELECT COUNT(*) FROM files WHERE status='deleted'"))
     if not 0 < processed < 100:
         raise RuntimeError('Failed to interrupt the cleanup batch')
     print(f'Worker interrupted after {processed}/100, waiting for real lease expiry')
-    compose('up', '-d', '--wait', '--no-deps', '--force-recreate', 'system-worker')
+    compose('up', '-d', '--wait', '--no-deps', '--force-recreate', 'worker')
     expect(state('crash'), '1\trunning\t1\t1', 0)
     expect(state('crash'), '1\tsucceeded\t2\t0', 180)
     elapsed = time.monotonic() - interrupted

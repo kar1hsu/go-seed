@@ -38,7 +38,7 @@ func (s *Service) ListSchedules(ctx context.Context, raw string, q Query) ([]mod
 	return items, total, err
 }
 func (s *Service) applySchedule(ctx context.Context, store *repository.Schedules, row *model.Schedule, in ScheduleInput) error {
-	if !validName(in.Name) || !jobs.Registered(row.Kind) || (in.Misfire != "once" && in.Misfire != "skip") {
+	if !validName(in.Name) || !jobs.Schedulable(row.Kind) || (in.Misfire != "once" && in.Misfire != "skip") {
 		return xerr.New(codes.InvalidArgument)
 	}
 	now, err := store.Now(ctx)
@@ -126,7 +126,7 @@ func (s *Service) RunSchedule(ctx context.Context, raw string, id uint64, revisi
 		if err != nil {
 			return err
 		}
-		if !jobs.Registered(row.Kind) || !row.Enabled {
+		if !jobs.Schedulable(row.Kind) || !row.Enabled {
 			return xerr.New(codes.FailedPrecondition)
 		}
 		dedup := fmt.Sprintf("manual:%d:%d:%s", id, a.Admin.ID, key)

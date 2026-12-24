@@ -192,11 +192,6 @@ message DictionaryRecord {
   string created_at = 7;
   int64 item_count = 8;
 }
-message SettingRule {
-  int32 min = 1;
-  int32 max = 2;
-  string permission = 3;
-}
 message SettingRecord {
   string id = 1;
   string code = 2;
@@ -210,7 +205,8 @@ message SettingRecord {
   string dictionary_code = 10;
   string dictionary_name = 11;
   string value_label = 12;
-  SettingRule rule = 13;
+  reserved 13;
+  reserved "rule";
 }
 message GetDictionaryRequest {
   string id = 1;

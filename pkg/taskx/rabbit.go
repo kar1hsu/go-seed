@@ -21,10 +21,7 @@ type Broker struct {
 	consuming   atomic.Bool
 }
 type Handler func(context.Context, string, []byte) error
-type Publish func(context.Context, string, string, []byte) error
-type Dispatch func(context.Context, Publish) error
 
-var ErrMalformed = errors.New("invalid task message")
 var errDisconnected = errors.New("RabbitMQ session unavailable")
 
 func (b *Broker) Ready() bool { return b.publishing.Load() && b.consuming.Load() }

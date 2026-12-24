@@ -1,13 +1,13 @@
-Name: system-worker
+Name: worker
 Mode: ${ENV_MODE}
 Shutdown:
   WaitTime: 20s
-ListenOn: ${TASK_HOST}:${SYSTEM_WORKER_PORT}
+ListenOn: ${TASK_HOST}:${WORKER_PORT}
 Log:
-  ServiceName: system-worker
+  ServiceName: worker
   Mode: ${LOG_MODE}
   Encoding: json
-  Path: logs/system-worker/${HOSTNAME}
+  Path: logs/worker/${HOSTNAME}
   Rotation: size
   MaxSize: 20
   MaxBackups: 4
@@ -19,7 +19,8 @@ Queue:
   Password: "${RABBITMQ_PASSWORD}"
   Vhost: "${RABBITMQ_VHOST}"
   TLS: ${RABBITMQ_TLS}
-  Name: ${QUEUE_NAME}
+  Name: |2-
+    ${QUEUE_NAME}
 MySQL:
   Host: ${MYSQL_HOST}
   Port: ${MYSQL_PORT}

@@ -3,18 +3,18 @@ package main
 import (
 	"context"
 	"flag"
-	"github.com/kar1hsu/go-seed/pkg/taskx"
-	"github.com/kar1hsu/go-seed/pkg/timezone"
-	"github.com/kar1hsu/go-seed/services/system/worker/internal/config"
-	"github.com/kar1hsu/go-seed/services/system/worker/internal/handler"
-	"github.com/kar1hsu/go-seed/services/system/worker/internal/svc"
-	"github.com/zeromicro/go-zero/core/conf"
-	"github.com/zeromicro/go-zero/core/logx"
 	"log"
 	"net/http"
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/kar1hsu/go-seed/pkg/taskx"
+	"github.com/kar1hsu/go-seed/pkg/timezone"
+	"github.com/kar1hsu/go-seed/services/worker/internal/config"
+	"github.com/kar1hsu/go-seed/services/worker/internal/svc"
+	"github.com/zeromicro/go-zero/core/conf"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 func main() {
@@ -27,7 +27,7 @@ func main() {
 }
 
 func run() error {
-	path := flag.String("f", "services/system/worker/etc/system-worker.yaml", "configuration")
+	path := flag.String("f", "services/worker/etc/worker.yaml", "configuration")
 	flag.Parse()
 	var c config.Config
 	conf.MustLoad(*path, &c, conf.UseEnv())
@@ -46,7 +46,7 @@ func run() error {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		s.Broker.Run(ctx, handler.Dispatch(s.Jobs), handler.Consume(s.Jobs))
+		s.Broker.Run(ctx, s.Registry.Dispatch, s.Registry.Handle)
 	}()
 	health := taskx.HealthServer(c.ListenOn, s.Ready)
 	var listenerError error

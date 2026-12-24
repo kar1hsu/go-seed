@@ -4,11 +4,18 @@ package management
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	"io"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
 	"github.com/kar1hsu/go-seed/pkg/storage"
 	"github.com/kar1hsu/go-seed/pkg/taskx"
 	"github.com/kar1hsu/go-seed/pkg/taskx/taskxtest"
+	registered "github.com/kar1hsu/go-seed/services/internal/jobs"
 	"github.com/kar1hsu/go-seed/services/system/internal/application/jobs"
 	"github.com/kar1hsu/go-seed/services/system/internal/model"
 	"github.com/kar1hsu/go-seed/services/system/internal/repository"
@@ -16,12 +23,6 @@ import (
 	"github.com/kar1hsu/go-seed/services/system/resources"
 	"google.golang.org/grpc/codes"
 	"gorm.io/gorm"
-	"io"
-	"os"
-	"strings"
-	"sync"
-	"testing"
-	"time"
 )
 
 func fileJobs(t *testing.T, f *fixture) (storage.Store, *jobs.Service) {
@@ -263,27 +264,15 @@ func TestTaskAuditRollbackAndHourlyCleanup(t *testing.T) {
 }
 func TestRabbitMQDeliveryThroughWorker(t *testing.T) {
 	f := setup(t)
-	_, worker := fileJobs(t, f)
+	objects, _ := fileJobs(t, f)
+	worker, err := registered.NewWorker(f.db, objects)
+	require(t, err)
 	broker := &taskx.Broker{Config: taskxtest.Queue(t), Concurrency: 2}
 	run, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		broker.Run(run, func(ctx context.Context, publish taskx.Publish) error {
-			return worker.Dispatch(ctx, func(ctx context.Context, id string, p task.Payload) error {
-				raw, err := json.Marshal(p)
-				if err != nil {
-					return err
-				}
-				return publish(ctx, id, task.Execute, raw)
-			})
-		}, func(ctx context.Context, kind string, body []byte) error {
-			p, err := task.Decode(body)
-			if kind != task.Execute || err != nil {
-				return taskx.ErrMalformed
-			}
-			return worker.Process(ctx, p)
-		})
+		broker.Run(run, worker.Dispatch, worker.Handle)
 	}()
 	defer func() { cancel(); <-done }()
 	job, err := f.a.ExportDictionaries(ctx, f.root, "6fd751c2-44ab-4c6d-8d04-80b2e4e0dc62")

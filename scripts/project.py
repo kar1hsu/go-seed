@@ -18,7 +18,7 @@ RESERVED_NAMES = {'app', 'mini', 'root', 'guest'}
 # Keep the last slot for a future service. The two editions never share a block.
 PORTS = ('GATEWAY_PORT', 'WEB_PORT', 'ADMIN_API_PORT', 'APP_API_PORT',
          'MYSQL_PORT', 'REDIS_PORT', 'SYSTEM_RPC_PORT', 'MEMBER_RPC_PORT',
-         'SYSTEM_WORKER_PORT', 'SYSTEM_SCHEDULER_PORT', 'GRAFANA_PORT',
+         'WORKER_PORT', 'SCHEDULER_PORT', 'GRAFANA_PORT',
          'LOKI_PORT', 'TEMPO_PORT', 'OTLP_GRPC_PORT', 'RABBITMQ_PORT')
 
 
@@ -128,7 +128,7 @@ def local_defaults(root, template, existing):
         sql = project.replace('-', '_')
         defaults.update(APP_NAMESPACE=project, MYSQL_USER=sql, MYSQL_DATABASE=sql + '_system',
                         MEMBER_MYSQL_USER=sql + '_member', MEMBER_MYSQL_DATABASE=sql + '_member',
-                        QUEUE_NAME=sql + '_dev_system', GRAFANA_COOKIE_NAME=project + '_grafana_session')
+                        QUEUE_NAME=sql + '_dev_tasks', GRAFANA_COOKIE_NAME=project + '_grafana_session')
         if not MINI:
             defaults['RABBITMQ_USER'] = sql
         if initial or any(not existing.get(key) for key in (*PORTS, 'INGRESS_PREFIX') if key in template):

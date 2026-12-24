@@ -17,11 +17,12 @@ class RuntimeSettingsTests(unittest.TestCase):
     def test_migration_discovery_and_service_isolation(self):
         self.assertIn(13, up.migrations('system'))
         self.assertIn(18, up.migrations('system'))
+        self.assertIn(19, up.migrations('system'))
         for file in ('.env.example', 'deploy/compose/compose.yaml'):
             text = (ROOT / file).read_text()
             for key in self.legacy:
                 self.assertNotIn(key, text)
-        for service in ('admin-api', 'app-api', 'system-rpc', 'system-worker', 'member-rpc', 'system-scheduler'):
+        for service in ('admin-api', 'app-api', 'system-rpc', 'worker', 'member-rpc', 'scheduler'):
             self.assertFalse(self.legacy.keys() & env.service_environment(self.legacy, service).keys())
 
     def test_commands_do_not_import_legacy_values(self):

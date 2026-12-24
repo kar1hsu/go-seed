@@ -42,13 +42,13 @@ Compose 的 gateway 使用独立 ingress 网络。`INGRESS_PREFIX` 指定私有 
 
 Nginx 参考配置包含 CSP、nosniff、Referrer-Policy 和禁止被嵌入的响应头。Element Plus 运行时样式需要 `style-src 'unsafe-inline'`。脚本仍限定同源。仅在真实 HTTPS 入口添加 `Strict-Transport-Security`，例如 `max-age=31536000`。本地 HTTP 示例不发送 HSTS。多级代理应在边缘覆盖不可信的转发头，并明确每一跳的信任关系。
 
-生产环境必须替换本地的 `admin / admin123`、`root / root` 并设置独立 `APP_NAMESPACE`。先配置 `ADMIN_BOOTSTRAP_PASSWORD` 和 `MYSQL_ROOT_PASSWORD`。首次 `make init` 为两个 MySQL 业务账号、RabbitMQ、认证与 RPC 生成随机凭证。保留已有 `.env`，不会自动更换正在使用的数据库密码。worker 不需要管理员 JWT 密钥。生产使用独立密码/服务密钥、数据库最小权限、受控 Redis 与私有对象存储。
+生产环境必须替换本地的 `admin / admin123`、`root / root` 并设置独立 `APP_NAMESPACE`。先配置 `ADMIN_BOOTSTRAP_PASSWORD`、`MYSQL_ROOT_PASSWORD` 和 [`REDIS_PASSWORD`](deployment.md#redis-密码)。首次 `make init` 为两个 MySQL 业务账号、RabbitMQ、认证与 RPC 生成随机凭证。保留已有 `.env`，不会自动更换正在使用的数据库密码。worker 不需要管理员 JWT 密钥。生产使用独立密码/服务密钥、数据库最小权限、受控 Redis 与私有对象存储。
 
 ## 数据与迁移
 
-部署任务使用本版新镜像依次执行 [system](../../services/system/migrations/) 和 [member](../../services/member/migrations/) 的待应用迁移。字典引用依赖 system `00012`，内置限额与保留期依赖 `00013`。定时任务和恢复机制还依赖 `00010` 与 `00011`。菜单表与授权关系升级依赖 `00014` 至 `00017`，按[已有环境升级](deployment.md#已有环境升级)暂停旧版写入并验证数据。普通角色单独授权。迁移进程使用独立连接，取消 2 秒读超时，由 10 分钟命令上下文限定 DDL。不自动回滚/截断审计历史。SQL 的 Down 仅用于可容纳原有列宽的数据，生产回滚前须检查 64 字符以上的审计名称。
+部署任务使用本版新镜像依次执行 [system](../../services/system/migrations/) 和 [member](../../services/member/migrations/) 的待应用迁移。字典引用依赖 system `00012`，会员限额和操作日志保留天数由 `00013` 初始化，`00019` 将其纳入普通配置权限。定时任务和恢复机制还依赖 `00010` 与 `00011`。菜单表与授权关系升级依赖 `00014` 至 `00017`，按[已有环境升级](deployment.md#已有环境升级)暂停旧版写入并验证数据。普通角色单独授权。迁移进程使用独立连接，取消 2 秒读超时，由 10 分钟命令上下文限定 DDL。不自动回滚/截断审计历史。SQL 的 Down 仅用于可容纳原有列宽的数据，生产回滚前须检查 64 字符以上的审计名称。
 
-[系统配置](system-settings.md#内置配置)中的 `audit_retention_days` 默认为 0，保留所有历史。设置非零值前先制定归档策略。系统不会替运维选择保留期。迁移、部署、备份和证书管理仍由发布流程负责。
+[系统配置](system-settings.md#默认配置)中的 `audit_retention_days` 默认为 0，保留所有历史。设置非零值前先制定归档策略。系统不会替运维选择保留期。迁移、部署、备份和证书管理仍由发布流程负责。
 
 ## 服务时区
 
@@ -76,11 +76,11 @@ Nginx 参考配置包含 CSP、nosniff、Referrer-Policy 和禁止被嵌入的�
 
 ## Go 运行镜像
 
-六个 Go 服务使用 `gcr.io/distroless/static-debian13:nonroot`，Dockerfile 固定多架构 manifest digest，保留 UID/GID 65532。构建阶段继续使用固定 Go 版本并 `CGO_ENABLED=0`。运行镜像只复制服务、probe、领域命令、配置文件和预设权限的数据目录，没有 shell、包管理器或编译工具。网关与基础设施分别使用 [Compose 文件](../../deploy/compose/compose.yaml) 声明的镜像。
+六个 Go 服务使用 `gcr.io/distroless/static-debian13:nonroot`，Dockerfile 固定多架构 manifest digest，保留 UID/GID 65532。构建阶段继续使用固定 Go 版本并 `CGO_ENABLED=0`。每个镜像只带本进程的配置、服务二进制、probe 和预设权限的数据目录。只有 system-rpc 和 member-rpc 镜像额外携带各自的管理命令。运行环境没有 shell、包管理器或编译工具。网关与基础设施分别使用 [Compose 文件](../../deploy/compose/compose.yaml) 声明的镜像。
 
 CA 证书与 tzdata 由 static 镜像提供，`TZ` 及 Go 内嵌时区数据继续生效。健康检查通过 exec 形式调用 `/app/probe`，`make compose-migrate`、`make compose-bootstrap` 直接执行领域二进制，不依赖 shell。上传目录 `/app/data/files` 预设为 65532 所有，命名卷沿用该权限。生产 bind mount 也需授予该 UID 写权限。
 
-`make test-runtime` 构建 system-rpc 作为共享 Dockerfile 的代表镜像，在隔离网络、只读根文件系统和临时文件卷中检查 UID/GID、CA、三个时区、文件读写，以及服务、probe、领域命令的直接执行。该检查已接入 CI。完整业务联调仍使用 Compose 和各 smoke 命令。
+`make test-runtime` 逐一构建六个 Go 镜像，在隔离网络、只读根文件系统和临时文件卷中检查 UID/GID、CA、文件读写、配置隔离和可执行文件。system-rpc 额外覆盖三个时区。该检查已接入 CI。完整业务联调仍使用 Compose 和各 smoke 命令。
 
 诊断使用容器日志、probe 或单独的调试容器。运行镜像不支持 `docker exec ... sh/date/ls`。更新基础镜像时显式更新 digest，并重跑容器健康、迁移、认证、时区和文件写入检查。官方资料：[运行镜像内容](https://github.com/GoogleContainerTools/distroless/blob/main/base/README.md)、[维护中的镜像](https://github.com/GoogleContainerTools/distroless#what-images-are-available)。
 

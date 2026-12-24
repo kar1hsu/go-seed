@@ -45,7 +45,7 @@ func TestMenuUpgradeRetryAndPreserveGrants(t *testing.T) {
 	existing := model.Setting{Code: model.MemberRegisterRate, Name: "Business", Type: "text", Value: "keep", Enabled: true}
 	require(t, db.Create(&existing).Error)
 	if _, err = provider.Up(ctx); err == nil {
-		t.Fatal("overwrote an existing reserved key")
+		t.Fatal("overwrote an existing business key")
 	}
 	var count int64
 	require(t, db.Model(&model.Setting{}).Count(&count).Error)
@@ -60,6 +60,7 @@ func TestMenuUpgradeRetryAndPreserveGrants(t *testing.T) {
 	exec("INSERT INTO administrators(id,username,display_name,password_hash,created_at,updated_at) VALUES(50,'owner','Owner','fixture',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))")
 	exec("INSERT INTO admin_roles(admin_id,role_id) VALUES(50,19)")
 	exec("INSERT INTO permissions (code,name,group_name,kind,active) VALUES ('system.dictionary.read','查看','字典','menu',TRUE),('system.dictionary.create','新增','字典','button',TRUE),('custom.history.read','历史','自定义','menu',FALSE),('custom.history.export','导出历史','自定义','button',TRUE)")
+	exec("INSERT INTO permissions (code,name,group_name,kind,active) VALUES ('system.setting.read','查看','配置','menu',TRUE),('system.setting.update','编辑','配置','button',TRUE),('system.setting.member_rate','限额','配置','button',TRUE),('system.setting.audit_retention','保留期','配置','button',TRUE)")
 	exec("INSERT INTO role_permissions SELECT 19,code FROM permissions")
 	exec("UPDATE settings SET value='34' WHERE code=?", model.MemberLoginRate)
 	exec("UPDATE menu_layouts SET revision=12,layout=? WHERE id=1", `[{"id":"custom","title":"旧目录","icon":"Menu","pages":[{"path":"/unknown"}]}]`)
@@ -67,7 +68,7 @@ func TestMenuUpgradeRetryAndPreserveGrants(t *testing.T) {
 		t.Fatal("unmappable layout silently discarded")
 	}
 	require(t, db.Table("role_permissions").Count(&count).Error)
-	if count != 4 {
+	if count != 8 {
 		t.Fatal("lost historical grants after failed upgrade")
 	}
 	require(t, db.Model(&model.Menu{}).Where("title=?", "旧目录").Count(&count).Error)
@@ -85,13 +86,13 @@ func TestMenuUpgradeRetryAndPreserveGrants(t *testing.T) {
 	}
 	snapshot, err := repository.NewRBAC(db).Snapshot(ctx)
 	require(t, err)
-	if snapshot.MenuRevision != 13 || len(snapshot.Memberships) != 1 || snapshot.Memberships[0] != (model.AdminRole{AdminID: 50, RoleID: 19}) {
+	if snapshot.MenuRevision != 14 || len(snapshot.Memberships) != 1 || snapshot.Memberships[0] != (model.AdminRole{AdminID: 50, RoleID: 19}) {
 		t.Fatal("layout version or admin grants changed")
 	}
-	if got := model.AssignedCodes(snapshot.Menus, snapshot.Grants, 19); !slices.Equal(got, []string{"custom.history.export", "custom.history.read", resources.DictionaryCreate, resources.DictionaryRead}) {
+	if got := model.AssignedCodes(snapshot.Menus, snapshot.Grants, 19); !slices.Equal(got, []string{"custom.history.export", "custom.history.read", resources.DictionaryCreate, resources.DictionaryRead, resources.SettingRead, resources.SettingUpdate}) {
 		t.Fatalf("unexpected grants %v", got)
 	}
-	tree := model.Tree(snapshot.Menus, 13, nil)
+	tree := model.Tree(snapshot.Menus, snapshot.MenuRevision, nil)
 	if len(tree.Groups) < 2 || tree.Groups[0].Title != "旧目录" || !tree.Groups[0].Hidden || len(tree.Groups[0].Pages) != 1 || tree.Groups[1].Title != "常用" || tree.Groups[1].Pages[0].Path != "/monitor" {
 		t.Fatal("custom order or groups lost")
 	}
@@ -100,6 +101,9 @@ func TestMenuUpgradeRetryAndPreserveGrants(t *testing.T) {
 		t.Fatal("migration rewrote custom page or button")
 	}
 	for _, m := range snapshot.Menus {
+		if m.Permission == "system.setting.member_rate" || m.Permission == "system.setting.audit_retention" {
+			t.Fatal("retired permission still appears in menu tree")
+		}
 		if m.Permission == "custom.history.export" && (m.Kind != model.Button || !m.Active || !m.Assigned || len(m.Requires) != 0) {
 			t.Fatal("lost a custom button or invented a new dependency")
 		}

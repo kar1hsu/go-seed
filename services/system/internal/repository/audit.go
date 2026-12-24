@@ -64,12 +64,13 @@ func (r *Audit) Prune(ctx context.Context, now time.Time) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var setting model.Setting
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Where("code = ?", model.AuditRetention).Take(&setting).Error; err != nil {
+			Where("code = ?", model.AuditRetention).Limit(1).Find(&setting).Error; err != nil {
 			return err
 		}
-		days, err := setting.RuntimeValue()
-		if err != nil || days == 0 {
-			return err
+		// Missing, disabled or unusable settings must never trigger a delete.
+		days, ok := setting.Integer(1, 3650)
+		if !ok {
+			return nil
 		}
 		return tx.Exec("DELETE FROM audit_logs WHERE created_at < ? ORDER BY created_at, id LIMIT 1000", now.AddDate(0, 0, -days)).Error
 	})
