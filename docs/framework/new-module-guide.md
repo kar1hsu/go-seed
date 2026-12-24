@@ -41,7 +41,7 @@ make check test build
 3. 先写 `.api` / `.proto`，分别定义公开 DTO 与管理 DTO。把 HTTP 契约导入入口 `.api`，在每条路由的 `@doc` 声明 `permission` 或 `access`。ID 用字符串。revision 用不透明版本值。不要直接返回 GORM 实体。
 4. 把新领域加入 `scripts/gen.sh` 的默认列表和校验白名单。用 `make gen-api` 生成 HTTP 入口，再用 `make gen-rpc DOMAIN=member` 这样的命令生成 RPC，替换为实际领域名。初始 logic、handler、ServiceContext 可以实现，pb/client/server/routes/types 通过生成维护。
 5. 实现应用层和仓储。管理操作由用例固定权限键，经 system CheckAccess 获取可信 actor ID。system 的 `DomainCallers` 为新服务配置独立凭证与精确权限前缀，不能授予 `system.` 范围。C 端其他领域的用户会话查询需先设计 member 公开授权契约，不能借用管理员 CheckAccess。
-6. 在本领域事务内修改业务数据和审计/可靠任务。参考 member 的单行锁与 revision。需要队列时参考 [system outbox](files-and-tasks.md)，不把 MySQL 事务跨 RPC 传递。
+6. 在本领域事务内修改业务数据和审计/可靠任务。参考 member 的单行锁与 revision。需要异步执行时，在领域内创建 `jobs/` 并接入[统一任务注册](files-and-tasks.md#扩展与验证)。事务只覆盖本领域数据。
 7. 添加独立数据库账号、显式迁移命令、启动配置与健康检查。同步 `.env.example`、初始化脚本、`scripts/env.py` 的进程配置映射、Makefile、`scripts/dev.py`、Compose 和 Dockerfile。本地配置只追加缺省值，不覆盖已有密码。
 8. 在领域用例检查固定的操作权限，例如 `member.user.read`。发布 `*Page.vue` 组件后，在菜单管理中配置页面路径、组件与同名权限标识，在页面下新增操作按钮，例如 `member.user.update_status`。在角色管理中显式授权并测试越权拒绝。
 9. 前端按 `features/<domain>/<resource>` 组织，只依赖共享组件/工具与生成的 HTTP 类型。按钮权限只控制交互，后端继续执行最终授权。复制列表时保留请求序号和卸载防护，详情和提交错误可重试，冲突要重新读取。

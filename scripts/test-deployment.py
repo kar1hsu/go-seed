@@ -126,6 +126,14 @@ class Deployment:
         for kind in ('container', 'network', 'volume', 'image'):
             require(not self.resources(kind), f'Fixture {kind} already exists or was not removed.')
 
+    def rebuild(self):
+        # Reusing the same Compose tags would leave the first build untagged.
+        require(not self.resources('container'), 'Stop the test deployment before rebuilding.')
+        images = self.resources('image')
+        if images:
+            self.run('docker', 'image', 'rm', *images)
+        self.run('make', 'rebuild')
+
     def config(self):
         settings = entries((self.root / ENV_FILE).read_text())
         require(settings['PROJECT_NAME'] == self.base, 'Unexpected project in generated config.')
@@ -173,7 +181,9 @@ class Deployment:
             result = self.dc('exec', '-T', 'mysql', 'sh', '-ec', 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -NB',
                              stdin=sql + f'SELECT marker FROM {table} WHERE id=1;\n')
             require(result == value, f'Unexpected {field} sentinel.')
-        redis = ['exec', '-T', 'redis', 'redis-cli', '--raw']
+        redis = ['exec', '-T', 'redis', 'sh', '-ec',
+                 'if [ -n "$REDIS_PASSWORD" ]; then export REDISCLI_AUTH="$REDIS_PASSWORD"; fi; '
+                 'exec redis-cli -e --raw "$@"', 'redis-cli']
         if write:
             self.dc(*redis, 'SET', self.project, value)
         require(self.dc(*redis, 'GET', self.project) == value, 'Unexpected Redis sentinel.')
@@ -279,9 +289,23 @@ class Deployment:
         self.run('make', 'preflight')
         require(not (self.root / ENV_FILE).exists() and not self.data.exists(), 'Preflight wrote deployment state.')
         require('Login verified' in self.run('make', 'up'), 'First install did not exercise login.')
+        # Exercise passwordless bootstrap, then enable authentication on the same data.
+        plain = ['exec', '-T', 'redis', 'redis-cli', '--raw']
+        require(self.dc(*plain, 'PING') == 'PONG', 'Default Redis must accept local clients.')
         self.markers('backup', write=True)
+        path = self.root / ENV_FILE
+        password = secrets.token_urlsafe(24) + ' #$"\\:end'
+        content, count = re.subn(r'^REDIS_PASSWORD=$', lambda _: "REDIS_PASSWORD='" + password + "'",
+                                 path.read_text(), flags=re.M)
+        require(count == 1, 'Missing or ambiguous Redis password setting.')
+        path.write_text(content)
         self.run('make', 'up')
+        require('NOAUTH' in self.dc(*plain, 'PING'), 'Redis accepted an unauthenticated client.')
+        require('NOAUTH' in self.dc('exec', '-T', '-e', 'REDISCLI_AUTH=wrong', 'redis', 'redis-cli', '--raw', 'PING'),
+                'Redis accepted an incorrect password.')
         self.markers('backup')
+        up.verify_first_login(self.config())
+        print('PASS Redis password enabled, anonymous and incorrect credentials rejected, data retained', flush=True)
         self.run('make', 'status')
         print('PASS first login, health, logging and persistent data on repeated startup', flush=True)
         self.web_rollout()
@@ -297,7 +321,7 @@ class Deployment:
         confirm = 'CONFIRM=' + self.project
         self.run('make', 'verify-backup', backup)
         self.run('make', 'restore', backup, reject=confirm)
-        self.run('make', 'rebuild')
+        self.rebuild()
         self.markers('backup')
         print('PASS rebuilt services and Vue with existing data', flush=True)
         self.markers('newer', write=True)

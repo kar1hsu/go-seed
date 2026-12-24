@@ -52,6 +52,9 @@ def environment(root=Path(__file__).resolve().parents[1]):
     validate_prefix(env['INGRESS_PREFIX'])
     app_namespace(env['APP_NAMESPACE'])
     env['ADMIN_WEB_PATH'] = admin_web_path(env['ADMIN_WEB_PATH'])
+    # Never send the cache credential to a separate queue endpoint.
+    if (env['QUEUE_HOST'], env['QUEUE_PORT']) == (env['REDIS_HOST'], env['REDIS_PORT']):
+        env['QUEUE_PASSWORD'] = env['REDIS_PASSWORD']
     # Shell overrides for host-side runtime settings; credentials stay scoped.
     for key in ('TZ', 'OTEL_ENDPOINT', 'LOG_MODE', 'GRAFANA_ENABLED', 'COMPOSE_OTEL_ENDPOINT'):
         env[key] = os.environ.get(key, env[key])
@@ -60,13 +63,13 @@ def environment(root=Path(__file__).resolve().parents[1]):
 # Keep host execution facilities, not arbitrary application credentials. In
 # particular, dotenv/private keys must never flow into Vite's process environment.
 _HOST_KEYS = frozenset('PATH HOME USER LOGNAME SHELL TMPDIR TMP TEMP LANG LC_ALL LC_CTYPE TERM SYSTEMROOT COMSPEC USERPROFILE LOCALAPPDATA APPDATA PATHEXT GOCACHE GOMODCACHE GOPATH GOTOOLCHAIN GOPROXY GOSUMDB GOPRIVATE GONOSUMDB GONOPROXY GOFLAGS CGO_ENABLED CC CXX SDKROOT DEVELOPER_DIR SSL_CERT_FILE SSL_CERT_DIR HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY http_proxy https_proxy all_proxy no_proxy PNPM_HOME COREPACK_HOME NVM_BIN'.split())
-_CONFIGS = {
+SERVICE_CONFIGS = {
     'admin-api': 'apps/admin/api/etc/admin-api.yaml',
     'app-api': 'apps/app/api/etc/app-api.yaml',
     'system-rpc': 'services/system/rpc/etc/system.yaml',
     'member-rpc': 'services/member/rpc/etc/member.yaml',
-    'system-worker': 'services/system/worker/etc/system-worker.yaml',
-    'system-scheduler': 'services/system/scheduler/etc/system-scheduler.yaml',
+    'worker': 'services/worker/etc/worker.yaml',
+    'scheduler': 'services/scheduler/etc/scheduler.yaml',
 }
 
 def service_environment(source, service, extra=()):
@@ -76,7 +79,7 @@ def service_environment(source, service, extra=()):
         required = {'WEB_PORT', 'ADMIN_WEB_PATH', 'ADMIN_API_PORT', 'APP_API_PORT'}
     else:
         config_service = service.replace('-command', '-rpc')
-        required = set(re.findall(r'\$\{([A-Z][A-Z0-9_]*)\}', (root / _CONFIGS[config_service]).read_text()))
+        required = set(re.findall(r'\$\{([A-Z][A-Z0-9_]*)\}', (root / SERVICE_CONFIGS[config_service]).read_text()))
         if service.endswith('-command'):
             # The shared YAML is interpolated before decoding the MySQL-only
             # command config. Keep public address fields so Host:Port remains
@@ -96,7 +99,7 @@ def prepare_logs(root, gid):
     if logs.is_symlink():
         raise SystemExit('Refusing a symlinked logs directory')
     logs.mkdir(mode=0o700, exist_ok=True)
-    for name in (*_CONFIGS, 'gateway'):
+    for name in (*SERVICE_CONFIGS, 'gateway'):
         directory = logs / name
         if directory.is_symlink() or (directory.exists() and not directory.is_dir()):
             raise SystemExit(f'Expected a real log directory: {directory}')

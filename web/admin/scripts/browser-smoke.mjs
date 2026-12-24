@@ -83,6 +83,7 @@ const permissions = [
   'system.dictionary.create',
   'system.dictionary.update',
   'system.setting.create',
+  'system.setting.update',
   'system.setting.delete',
 ]
 const dictionary = {
@@ -105,8 +106,19 @@ const example = {
   type: 'json',
   value: '{"id":9007199254740993}',
 }
+const retention = {
+  id: '24',
+  code: 'audit_retention_days',
+  name: '操作日志保留天数',
+  enabled: true,
+  revision: '1',
+  description: '0 表示永久保留',
+  type: 'integer',
+  value: '0',
+}
 const settings = [
   example,
+  retention,
   {
     id: '23',
     code: 'site_title',
@@ -216,6 +228,18 @@ async function intercept(route) {
         settings.push(created)
         return ok(created)
       }
+      case 'PUT /admin-api/v1/system/settings/24': {
+        const change = request.postDataJSON()
+        if (change.revision !== retention.revision)
+          errors.push('Missing setting revision')
+        Object.assign(retention, change, { revision: '2' })
+        return ok({ success: true })
+      }
+      case 'DELETE /admin-api/v1/system/settings/24':
+        if (retention.enabled || url.searchParams.get('revision') !== '2')
+          errors.push('Deleting an enabled or stale setting')
+        settings.splice(settings.indexOf(retention), 1)
+        return ok({ success: true })
       case 'GET /admin-api/v1/system/audit-logs':
         return ok({ ...list([]), actions: [] })
     }
@@ -458,12 +482,34 @@ async function checkConfirmationNavigation() {
   await button(setting, '删除').click()
   const message = page.getByText('确定删除配置“站点名称”？此操作无法撤销。')
   await expect(message).toBeVisible()
-  // The global message box must close with its owner. The request interceptor
-  // rejects any DELETE, including one triggered during route disposal.
+  // The interceptor rejects any deletion of this row, including on route disposal.
   await page.goBack()
   await expect(page).toHaveURL(origin + base + '/system/dictionaries')
   await expect(message).toBeHidden()
   await expect(page.getByText('待处理', { exact: true })).toBeVisible()
+}
+
+async function checkOrdinarySetting() {
+  await visit('系统配置')
+  const setting = page.getByRole('row').filter({ hasText: retention.code })
+  await expect(setting.getByText('0', { exact: true })).toBeVisible()
+  await expect(button(setting, '删除')).toBeDisabled()
+  await button(setting, '编辑').click()
+  const edit = dialog('编辑配置')
+  await expect(edit.getByLabel('配置键')).toBeDisabled()
+  await edit.getByLabel('配置名称').fill('保留天数')
+  await edit.getByLabel('说明').fill('自定义说明')
+  await edit.getByLabel('配置值').fill('1')
+  await edit.getByRole('switch').press('Space')
+  await button(edit, '保存配置').click()
+  await expect(edit).toBeHidden()
+  await expect(setting.getByText('保留天数', { exact: true })).toBeVisible()
+  assert.equal(retention.description, '自定义说明')
+  assert.equal(retention.value, '1')
+  assert.equal(retention.enabled, false)
+  await button(setting, '删除').click()
+  await button(page.locator('.el-message-box'), '删除').click()
+  await expect(setting).toHaveCount(0)
 }
 
 async function checkSettings() {
@@ -544,7 +590,7 @@ async function checkPaging() {
   await expect(pager.locator('.is-active')).toHaveText('2')
   remainingSettings = 0
   await button(page, '刷新配置列表').click()
-  await expect(page.getByText('暂无配置，可新增普通业务参数')).toBeVisible()
+  await expect(page.getByText('暂无配置，可新增业务参数')).toBeVisible()
   await expect(pager.locator('.is-active')).toHaveText('1')
   await button(page, '重置').click()
   await expect(button(page, '查看 JSON')).toBeVisible()
@@ -707,6 +753,7 @@ try {
     checkDictionaries,
     checkDraftNavigation,
     checkConfirmationNavigation,
+    checkOrdinarySetting,
     checkSettings,
     checkPaging,
     checkAudit,

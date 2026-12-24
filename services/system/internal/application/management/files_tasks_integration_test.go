@@ -6,15 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/hibiken/asynq"
-	"github.com/kar1hsu/go-seed/pkg/storage"
-	"github.com/kar1hsu/go-seed/services/system/internal/application/jobs"
-	"github.com/kar1hsu/go-seed/services/system/internal/model"
-	"github.com/kar1hsu/go-seed/services/system/internal/repository"
-	"github.com/kar1hsu/go-seed/services/system/internal/task"
-	"github.com/kar1hsu/go-seed/services/system/resources"
-	"google.golang.org/grpc/codes"
-	"gorm.io/gorm"
 	"io"
 	"os"
 	"strconv"
@@ -22,6 +13,18 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/hibiken/asynq"
+	"github.com/kar1hsu/go-seed/pkg/storage"
+	"github.com/kar1hsu/go-seed/pkg/taskx"
+	registered "github.com/kar1hsu/go-seed/services/internal/jobs"
+	"github.com/kar1hsu/go-seed/services/system/internal/application/jobs"
+	"github.com/kar1hsu/go-seed/services/system/internal/model"
+	"github.com/kar1hsu/go-seed/services/system/internal/repository"
+	"github.com/kar1hsu/go-seed/services/system/internal/task"
+	"github.com/kar1hsu/go-seed/services/system/resources"
+	"google.golang.org/grpc/codes"
+	"gorm.io/gorm"
 )
 
 func fileJobs(t *testing.T, f *fixture) (storage.Store, *jobs.Service) {
@@ -126,9 +129,7 @@ func TestExportOutboxIdempotencyCrashAndPermissions(t *testing.T) {
 	if ids[0] == 0 || ids[0] != ids[1] {
 		t.Fatal("request idempotency broken")
 	}
-	err = worker.Dispatch(ctx, func(context.Context, *asynq.Task, ...asynq.Option) (*asynq.TaskInfo, error) {
-		return nil, errors.New("queue unavailable")
-	}, "goseed_test_system")
+	err = worker.Dispatch(ctx, func(context.Context, string, task.Payload) error { return errors.New("queue unavailable") })
 	if err == nil {
 		t.Fatal("queue error ignored")
 	}
@@ -238,8 +239,8 @@ func TestTaskAuditRollbackAndHourlyCleanup(t *testing.T) {
 	require(t, f.db.Model(failed).Update("status", "failed").Error)
 	require(t, f.db.Model(&model.File{}).Where("id = ?", failed.FileID).Update("created_at", time.Now().Add(-25*time.Hour)).Error)
 	tick := task.TickMessage(time.Now())
-	require(t, worker.Schedule(ctx, tick.Payload()))
-	require(t, worker.Schedule(ctx, tick.Payload()))
+	require(t, worker.Schedule(ctx, tick))
+	require(t, worker.Schedule(ctx, tick))
 	var scheduled []model.Task
 	require(t, f.db.Where("kind = ?", task.Cleanup).Find(&scheduled).Error)
 	if len(scheduled) != 1 {
@@ -255,18 +256,20 @@ func TestTaskAuditRollbackAndHourlyCleanup(t *testing.T) {
 	if failedFile.Status != "deleted" {
 		t.Fatal("failed export residue not cleaned")
 	}
-
 }
+
 func TestAsynqDeliveryThroughWorker(t *testing.T) {
 	f := setup(t)
-	_, worker := fileJobs(t, f)
+	objects, _ := fileJobs(t, f)
+	worker, err := registered.NewWorker(f.db, objects)
+	require(t, err)
 	dbIndex, err := strconv.Atoi(os.Getenv("QUEUE_DB"))
 	require(t, err)
 	opt := asynq.RedisClientOpt{Addr: os.Getenv("QUEUE_HOST") + ":" + os.Getenv("QUEUE_PORT"), Password: os.Getenv("QUEUE_PASSWORD"), DB: dbIndex}
 	client := asynq.NewClient(opt)
 	defer client.Close()
 	require(t, client.Ping())
-	queue := fmt.Sprintf("goseed_test_%d_system", time.Now().UnixNano())
+	queue := fmt.Sprintf("goseed_test_%d_tasks", time.Now().UnixNano())
 	inspector := asynq.NewInspector(opt)
 	defer inspector.Close()
 	defer func() {
@@ -275,26 +278,31 @@ func TestAsynqDeliveryThroughWorker(t *testing.T) {
 		}
 	}()
 	server := asynq.NewServer(opt, asynq.Config{Concurrency: 2, Queues: map[string]int{queue: 1}, ShutdownTimeout: time.Second, TaskCheckInterval: 100 * time.Millisecond})
-	mux := asynq.NewServeMux()
-	mux.HandleFunc(task.Execute, func(ctx context.Context, msg *asynq.Task) error {
-		p, err := task.Decode(msg.Payload())
-		if err != nil {
-			return err
-		}
-		return worker.Process(ctx, p)
-	})
-	require(t, server.Start(mux))
+	require(t, server.Start(worker))
 	defer server.Shutdown()
 	job, err := f.a.ExportDictionaries(ctx, f.root, "6fd751c2-44ab-4c6d-8d04-80b2e4e0dc62")
 	require(t, err)
-	require(t, worker.Dispatch(ctx, client.EnqueueContext, queue))
+	// Exercise the real scheduler and worker entry points against the same queue.
+	scheduler, err := registered.NewScheduler(client.EnqueueContext, queue)
+	require(t, err)
+	require(t, scheduler.Scan(ctx))
+	publish := taskx.Publisher(client.EnqueueContext, queue)
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
+		require(t, worker.Dispatch(ctx, publish))
 		require(t, f.db.First(job, job.ID).Error)
-		if job.Status == "succeeded" {
+		var cleanups []model.Task
+		require(t, f.db.Where("kind = ?", task.Cleanup).Find(&cleanups).Error)
+		if len(cleanups) > 1 {
+			t.Fatal("one scheduler scan created multiple cleanup tasks")
+		}
+		if job.Status == "succeeded" && len(cleanups) == 1 && cleanups[0].Status == "succeeded" {
+			if cleanups[0].Attempts != 1 {
+				t.Fatal("hourly cleanup ran more than once")
+			}
 			return
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	t.Fatalf("Asynq did not complete export: %s", job.Status)
+	t.Fatalf("Asynq did not complete both tasks, export status: %s", job.Status)
 }

@@ -3,18 +3,18 @@ package main
 import (
 	"context"
 	"flag"
-	"github.com/kar1hsu/go-seed/pkg/taskx"
-	"github.com/kar1hsu/go-seed/pkg/timezone"
-	"github.com/kar1hsu/go-seed/services/system/scheduler/internal/config"
-	"github.com/kar1hsu/go-seed/services/system/scheduler/internal/schedule"
-	"github.com/kar1hsu/go-seed/services/system/scheduler/internal/svc"
-	"github.com/zeromicro/go-zero/core/conf"
-	"github.com/zeromicro/go-zero/core/logx"
 	"log"
 	"net/http"
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/kar1hsu/go-seed/pkg/taskx"
+	"github.com/kar1hsu/go-seed/pkg/timezone"
+	"github.com/kar1hsu/go-seed/services/scheduler/internal/config"
+	"github.com/kar1hsu/go-seed/services/scheduler/internal/svc"
+	"github.com/zeromicro/go-zero/core/conf"
+	"github.com/zeromicro/go-zero/core/logx"
 )
 
 func main() {
@@ -27,7 +27,7 @@ func main() {
 }
 
 func run() error {
-	path := flag.String("f", "services/system/scheduler/etc/system-scheduler.yaml", "configuration")
+	path := flag.String("f", "services/scheduler/etc/scheduler.yaml", "configuration")
 	flag.Parse()
 	var c config.Config
 	conf.MustLoad(*path, &c, conf.UseEnv())
@@ -51,10 +51,10 @@ func run() error {
 	defer ticker.Stop()
 	for {
 		call, stop := context.WithTimeout(ctx, 3*time.Second)
-		err = schedule.Submit(call, s.Client, c.Queue.Name, time.Now())
+		err = s.Registry.Scan(call)
 		stop()
 		if err != nil && ctx.Err() == nil {
-			logx.Errorw("scheduler delivery unavailable; retrying current hourly slot")
+			logx.Errorw("scheduler delivery unavailable; scan will be retried")
 		}
 		select {
 		case <-ctx.Done():

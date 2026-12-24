@@ -1,10 +1,11 @@
-// Package taskx contains queue connection configuration, without domain payloads.
+// Package taskx connects task processes to domain registrations and the queue.
 package taskx
 
 import (
 	"fmt"
-	"github.com/hibiken/asynq"
 	"regexp"
+
+	"github.com/hibiken/asynq"
 )
 
 type Config struct {
@@ -15,7 +16,7 @@ type Config struct {
 }
 
 func (c Config) Validate() error {
-	if c.Addr == "" || c.DB < 0 || !regexp.MustCompile(`^[a-z][a-z0-9_-]{0,106}_system$`).MatchString(c.Name) {
+	if c.Addr == "" || c.DB < 0 || !regexp.MustCompile(`^[a-z][a-z0-9_-]{0,113}$`).MatchString(c.Name) {
 		return fmt.Errorf("invalid queue configuration")
 	}
 	return nil

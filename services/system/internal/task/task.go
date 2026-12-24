@@ -4,7 +4,6 @@ package task
 import (
 	"encoding/json"
 	"errors"
-	"github.com/hibiken/asynq"
 	"time"
 )
 
@@ -22,10 +21,6 @@ type Schedule struct {
 	Slot int64 `json:"slot"`
 }
 
-func Message(id uint64, generation int64) *asynq.Task {
-	p, _ := json.Marshal(Payload{id, generation})
-	return asynq.NewTask(Execute, p)
-}
 func Decode(data []byte) (Payload, error) {
 	var p Payload
 	err := json.Unmarshal(data, &p)
@@ -34,7 +29,7 @@ func Decode(data []byte) (Payload, error) {
 	}
 	return p, nil
 }
-func TickMessage(now time.Time) *asynq.Task {
+func TickMessage(now time.Time) []byte {
 	p, _ := json.Marshal(Schedule{now.UTC().Truncate(time.Hour).Unix()})
-	return asynq.NewTask(Tick, p)
+	return p
 }

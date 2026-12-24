@@ -22,9 +22,9 @@ flowchart TB
   System --> SystemDB[(system 数据库)]
   AdminAPI -->|文件流| Store[私有文件存储]
   System -->|校验对象| Store
-  Worker[system-worker] --> Store
+  Worker[worker] --> Store
   Worker -->|领取任务与 outbox| SystemDB
-  Scheduler[system-scheduler] -->|当前 UTC 小时| Queue[(Asynq 队列 Redis DB 1)]
+  Scheduler[scheduler] -->|当前 UTC 小时| Queue[(Asynq 队列 Redis DB 1)]
   Worker -->|投递业务任务| Queue
   Queue -->|清理触发与业务消息| Worker
 ```
@@ -43,21 +43,19 @@ API 的 `/healthz` 检查进程，`/readyz` 检查下游依赖，停机时提前
 | [app-api](../../apps/app/api/README.md) | 会员注册登录、个人资料、会话与基础探测 | member RPC、system 探测 |
 | [system-rpc](../../services/system/README.md#rpc-调用范围) | 管理员、策略、菜单、审计、字典、配置、文件和任务 | system 数据库、Redis、存储 |
 | [member-rpc](../../services/member/README.md#rpc-调用范围) | 会员身份、会话、后台管理与本域变更事件 | member 数据库、Redis、system 授权与限额 RPC |
-| [system-worker](../../services/system/README.md#任务进程) | 扫描 outbox、消费任务、导出、删除和清理 | system 数据库、Asynq / Redis、存储 |
-| [system-scheduler](../../services/system/README.md#任务进程) | 按 UTC 小时投递清理触发消息 | Asynq 队列 Redis |
+| [worker](../../services/worker/main.go) | 扫描 outbox、消费任务、导出、删除和清理 | system 数据库、Asynq / Redis、存储 |
+| [scheduler](../../services/scheduler/main.go) | 按 UTC 小时投递清理触发消息 | Asynq 队列 Redis |
 
 新增服务前先明确数据所有权与生命周期，见[新增模块教程](new-module-guide.md)。
 
 ## 代码分层
 
-同步请求和异步处理在领域用例层复用业务规则。
+同步请求和异步处理在领域用例层复用业务规则。scheduler 负责触发到期任务，worker 负责执行。两者分别从[统一注册入口](../../services/internal/jobs/registry.go)取得调度来源和消费处理器。
 
 ```text
-HTTP handler → API logic → RPC client
-                            ↓
-                    RPC server → RPC logic → application → repository → MySQL
-                                                  ↑
-                                           worker handler
+HTTP handler → API logic → RPC client → RPC server → RPC logic ─┐
+                                                               ├→ application → repository → MySQL
+worker → services/internal/jobs → services/<领域>/jobs ──────────┘
 ```
 
 - **handler/server**：处理协议输入输出，保持生成结构稳定。
@@ -78,6 +76,8 @@ HTTP handler → API logic → RPC client
 
 ## 异步任务与审计
 
+[调度进程](../../services/scheduler/main.go)和[消费进程](../../services/worker/main.go)可以独立构建、启动与发布。[统一注册入口](../../services/internal/jobs/registry.go)按进程组装领域模块。调度负责发起任务，消费负责执行任务。系统领域仍持有相关数据表和业务事务，其他领域通过各自的 `jobs` 入口接入。
+
 1. 文件删除、字典导出等可靠任务与 `task_outbox` 在 system 数据库的本地事务中登记。worker 扫描到期记录并发布 `system.execute.v1`，只传任务 ID 与 generation。
 2. worker 从数据库加载发起者和任务，按任务类型检查授权与状态，领取执行租约。业务以至少一次投递为前提，使用唯一键、条件更新、不可覆盖的对象写入和幂等删除处理重复消息。
 3. scheduler 只向 Asynq 投递当前 UTC 小时的清理触发消息。worker 按调度唯一键登记清理任务与 outbox。只部署一个 scheduler，长时间停机后不逐小时补跑。
@@ -87,6 +87,6 @@ HTTP handler → API logic → RPC client
 
 ## 文件与部署
 
-`admin-api` 在授权后直连私有存储传输文件，`system-rpc` 校验对象和归属，`system-worker` 导出和清理。三者必须看到同一个卷或 S3 bucket，RPC 只传元数据。
+`admin-api` 在授权后直连私有存储传输文件，`system-rpc` 校验对象和归属，`worker` 导出和清理。三者必须看到同一个卷或 S3 bucket，RPC 只传元数据。
 
 [Compose](deployment.md) 通过网关提供后台和 HTTP API，RPC 仅在内部网络通信。[生产部署](production.md)要求 HTTPS 和受验证的 RPC TLS。[日志与链路](observability.md)说明如何用 Trace ID 关联 API、RPC 和数据库故障。

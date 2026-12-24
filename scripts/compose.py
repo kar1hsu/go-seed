@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 
-from env import environment
+from env import environment, prepare_logs
 from project import ENV_FILE, MINI, ROOT, compose_name, entries, project_name
 
 INFRA = ['mysql', 'redis'] + ([] if MINI else ['rabbitmq'])
@@ -234,7 +234,7 @@ def docker_env(settings, **extra):
     keys = entries((ROOT / '.env.example').read_text())
     result = {k: v for k, v in os.environ.items() if k not in keys and not k.startswith('COMPOSE_')}
     result.pop('CONFIRM_DATA_CHANGE', None)
-    for k in ('TZ', 'COMPOSE_OTEL_ENDPOINT', 'SYSTEM_WORKER_REPLICAS', 'SYSTEM_SCHEDULER_REPLICAS'):
+    for k in ('TZ', 'COMPOSE_OTEL_ENDPOINT'):
         if k in os.environ:
             result[k] = os.environ[k]
     result.update(PROJECT_NAME=settings['PROJECT_NAME'], CHECKOUT_ID=checkout(ROOT), COMPOSE_PROFILES='')
@@ -270,7 +270,9 @@ def project_lock(project):
 
 
 def check_owner(project, root=ROOT, *, starting=False, creating=False, restoring=False, maintenance=False,
-                confirm_data_change=None):
+                confirm_data_change=None, verify_data=False):
+    # Status validates persisted data but remains available during an upgrade.
+    verify_data = starting or verify_data
     label = 'label=com.docker.compose.project=' + project
     expected = checkout(root)
     prefix = project + '_'
@@ -298,14 +300,24 @@ def check_owner(project, root=ROOT, *, starting=False, creating=False, restoring
                 volumes.add(name)
     containers = output('ps', '-aq', '--filter', label)
     if containers:
-        fmt = '{{index .Config.Labels "com.docker.compose.project.working_dir"}}'
-        paths = output('inspect', '--format', fmt, *containers)
-        if len(paths) != len(containers) or any(Path(p).resolve() != root.resolve() / 'deploy/compose' for p in paths):
+        fmt = ('{{index .Config.Labels "com.docker.compose.service"}}|{{.State.Status}}|'
+               '{{index .Config.Labels "com.docker.compose.project.working_dir"}}')
+        records = output('inspect', '--format', fmt, *containers)
+        if len(records) != len(containers):
             raise SystemExit(other)
+        for row in records:
+            service, _, remaining = row.partition('|')
+            status, _, path = remaining.partition('|')
+            if not path or Path(path).resolve() != root.resolve() / 'deploy/compose':
+                raise SystemExit(other)
+            # Compose omits older service names from the new model, including
+            # when only the new worker and scheduler are being rolled out.
+            if starting and service in ('system-worker', 'system-scheduler') and status not in ('exited', 'dead'):
+                raise SystemExit('Previous task processes still active. Stop them with the previous Compose file before upgrading. ' + GUIDE)
     if not (volumes or containers):
         if maintenance:
             raise SystemExit('No existing infrastructure. Run make up or make infra-up first.')
-        if starting:
+        if verify_data:
             check_volumes(project, root, volumes, {})
             if creating and not deployment(project, root):
                 save_record(dict(version=1, project=project, checkout=expected, stage='creating', volumes={},
@@ -314,7 +326,7 @@ def check_owner(project, root=ROOT, *, starting=False, creating=False, restoring
     path = root / ENV_FILE
     if not path.is_file() and not restoring:
         raise SystemExit(f'{project} already exists. Restore its original {ENV_FILE} before starting.')
-    if starting:
+    if verify_data:
         configured = entries(path.read_text())
         if any(not configured.get(key) for key in REQUIRED_CREDENTIALS):
             raise SystemExit(f'Existing deployment has incomplete credentials. Restore {ENV_FILE}.')
@@ -405,6 +417,13 @@ def main(args):
     settings = environment()
     with project_lock(compose_name(settings['PROJECT_NAME'])):
         base = checked(settings, starting=verb in ('up', 'create', 'start', 'restart', 'run'))
+        # Direct releases bypass make init. Prepare bind sources before Docker
+        # can create root-owned directories for the nonroot task processes.
+        if verb in ('up', 'create', 'run'):
+            group = settings.get('LOG_GID') or '65532'
+            if not group.isascii() or not group.isdigit():
+                raise SystemExit('LOG_GID must be a non-root group.')
+            prepare_logs(ROOT, int(group))
         infra = verb == 'up' and set(INFRA) <= set(args)
         if infra:
             check_owner(compose_name(settings['PROJECT_NAME']), starting=True, creating=True)

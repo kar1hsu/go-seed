@@ -941,7 +941,6 @@ export interface components {
             id: string;
             name: string;
             revision: string;
-            rule?: components["schemas"]["SettingRule"];
             type: string;
             value: string;
             valueLabel?: string;
@@ -951,11 +950,6 @@ export interface components {
             data: components["schemas"]["SettingRecord"];
             message: string;
             traceId: string;
-        };
-        SettingRule: {
-            max: number;
-            min: number;
-            permission: string;
         };
         TaskData: {
             record: components["schemas"]["TaskRecord"];

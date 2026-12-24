@@ -22,7 +22,7 @@ import (
 func TestLiveIPQuotasShareCounters(t *testing.T) {
 	cache, err := redis.NewRedis(redis.RedisConf{
 		Host: net.JoinHostPort(os.Getenv("REDIS_HOST"), os.Getenv("REDIS_PORT")),
-		Type: redis.NodeType, PingTimeout: 3 * time.Second,
+		Type: redis.NodeType, Pass: os.Getenv("REDIS_PASSWORD"), PingTimeout: 3 * time.Second,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -125,7 +125,7 @@ def inspect(*, strict):
     else:
         print('MySQL offline. Schema checks deferred until startup.')
     if not strict:
-        compose.check_owner(project, starting=True)
+        compose.check_owner(project, verify_data=True)
     else:
         print('Preflight passed. No changes made.')
 

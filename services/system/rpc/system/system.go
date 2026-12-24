@@ -77,7 +77,6 @@ type (
 	RoleResponse                    = pb.RoleResponse
 	SettingRecord                   = pb.SettingRecord
 	SettingResponse                 = pb.SettingResponse
-	SettingRule                     = pb.SettingRule
 	TaskRecord                      = pb.TaskRecord
 	TaskResponse                    = pb.TaskResponse
 	TasksResponse                   = pb.TasksResponse

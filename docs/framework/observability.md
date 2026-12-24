@@ -26,7 +26,7 @@ API 在创建 span 前丢弃外部的 traceparent、tracestate、baggage，从�
 | `logs/gateway/` | 5xx 写入 `error.log`，其他访问写入 `access.log`。页面访问由网关记录，admin-web 关闭重复的访问日志 |
 | `logs/admin-api/`、`logs/app-api/` | API 请求、响应状态和错误 |
 | `logs/system-rpc/`、`logs/member-rpc/` | 领域 RPC 与存储故障 |
-| `logs/system-worker/<hostname>/`、`logs/system-scheduler/<hostname>/` | 按容器隔离，避免多个任务副本同时写入和轮转同一个文件 |
+| `logs/worker/<hostname>/`、`logs/scheduler/<hostname>/` | 按容器隔离，避免多个任务副本同时写入和轮转同一个文件 |
 
 `make logs` 跟踪当前的 `access.log` 和 `error.log`，重建任务容器后重新执行即可。`make logs-smoke` 对运行中的服务发出测试请求，检查文件写入、链路关联和敏感字段过滤。数据库等基础设施日志、进程启动失败以及 Nginx 原始诊断仍可用 `python3 scripts/compose.py logs` 查看。
 

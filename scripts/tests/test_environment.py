@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import compose
 from project import ENV_FILE, MINI, compose_name
-from env import environment, prepare_logs, service_environment, validate_local
+from env import SERVICE_CONFIGS, environment, prepare_logs, service_environment, validate_local
 import stack
 spec = importlib.util.spec_from_file_location('init_env', ROOT / 'scripts/init-env.py')
 init_env = importlib.util.module_from_spec(spec)
@@ -92,6 +92,29 @@ docker() { return 0; }
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('wrong-version', result.stderr)
 
+    def test_only_task_registry_composes_domain_jobs(self):
+        check = self.root / 'scripts/check.py'
+        shutil.copy(ROOT / 'scripts/check.py', check)
+        for source, dependency, allowed in [
+            ('services/worker/internal/svc', 'services/internal/jobs', True),
+            ('services/scheduler', 'services/scheduler/internal/config', True),
+            ('services/internal/jobs', 'services/report/jobs', True),
+            ('services/internal/jobs', 'services/system/internal/model', False),
+            ('services/worker', 'services/system/jobs', False),
+            ('services/scheduler/internal/svc', 'services/system/rpc/system', False),
+            ('services/system/jobs', 'services/internal/jobs', False),
+            ('apps/admin/api', 'services/system/jobs', False),
+            ('pkg/taskx', 'services/system/jobs', False),
+        ]:
+            imports = f'example.com/demo/{source} example.com/demo/{dependency}'
+            with self.subTest(source=source, dependency=dependency), patch('builtins.print'), \
+                 patch('subprocess.check_output', side_effect=['', imports, 'example.com/demo']):
+                if allowed:
+                    runpy.run_path(str(check))
+                else:
+                    with self.assertRaises(SystemExit):
+                        runpy.run_path(str(check))
+
     def test_project_rules_are_independent_of_framework_link_checks(self):
         check = self.root / 'scripts/check.py'
         shutil.copy(ROOT / 'scripts/check.py', check)
@@ -147,7 +170,7 @@ class EnvironmentTests(unittest.TestCase):
         self.assertEqual(env['MYSQL_USER'], sql)
         self.assertEqual(env['MEMBER_MYSQL_DATABASE'], sql + '_member')
         self.assertEqual(env['MEMBER_MYSQL_USER'], sql + '_member')
-        self.assertEqual(env['QUEUE_NAME'], sql + '_dev_system')
+        self.assertEqual(env['QUEUE_NAME'], sql + '_dev_tasks')
         if MINI:
             self.assertEqual(env['QUEUE_PORT'], env['REDIS_PORT'])
         else:
@@ -183,6 +206,23 @@ class EnvironmentTests(unittest.TestCase):
         with patch.dict(os.environ, PROJECT_NAME='foreign'), self.assertRaisesRegex(SystemExit, 'belongs to'):
             init_env.initialize(self.root)
         self.assertEqual(first, path.read_bytes())
+
+    def test_existing_queue_and_task_ports_survive_reinitialization(self):
+        (self.root / 'go.mod').write_text('module example.com/team/store\n')
+        init_env.initialize(self.root)
+        path = self.root / ENV_FILE
+        values = environment(self.root)
+        previous = values['QUEUE_NAME'].removesuffix('_tasks') + '_system'
+        path.write_text(path.read_text().replace('QUEUE_NAME=' + values['QUEUE_NAME'], 'QUEUE_NAME=' + previous))
+        init_env.initialize(self.root)
+        actual = environment(self.root)
+        self.assertEqual(actual['QUEUE_NAME'], previous)
+        for name in ('worker', 'scheduler'):
+            scoped = service_environment(actual, name)
+            key = name.upper() + '_PORT'
+            self.assertEqual(scoped[key], values[key])
+            if name == 'worker' or MINI:
+                self.assertEqual(scoped['QUEUE_NAME'], previous)
 
     def test_preserve_existing_resource_definitions_in_compose(self):
         init_env.initialize(self.root)
@@ -266,7 +306,7 @@ class EnvironmentTests(unittest.TestCase):
         clean = {k: v for k, v in os.environ.items() if k not in init_env.entries(path.read_text())}
         command = ['docker', 'compose', '--env-file', str(path), '-f', str(ROOT / 'deploy/compose/compose.yaml')]
         services = json.loads(subprocess.check_output(command + ['config', '--format', 'json'], env=clean))['services']
-        for name in (*stack.TRACED, 'system-worker', 'system-scheduler'):
+        for name in (*stack.TRACED, 'worker', 'scheduler'):
             with self.subTest(service=name):
                 self.assertEqual(service_environment(source, name)['ENV_MODE'], 'pro')
                 self.assertEqual(services[name]['environment']['ENV_MODE'], 'pro')
@@ -275,6 +315,65 @@ class EnvironmentTests(unittest.TestCase):
         self.assertNotIn('ENV_MODE', service_environment(source, 'web'))
         for name in ('admin-web', 'gateway', 'mysql', 'redis'):
             self.assertNotIn('ENV_MODE', services[name].get('environment', {}))
+
+    def test_redis_password_is_optional_and_scoped_to_redis_clients(self):
+        path = self.root / ENV_FILE
+        init_env.initialize(self.root)
+        original = path.read_text()
+        self.assertEqual(environment(self.root)['REDIS_PASSWORD'], '')
+        password = 'cache #$"\\:end'
+        path.write_text(original.replace('REDIS_PASSWORD=\n', f"REDIS_PASSWORD='{password}'\n"))
+        init_env.initialize(self.root)
+        with patch.dict(os.environ, REDIS_PASSWORD='foreign', QUEUE_PASSWORD='foreign'):
+            source = environment(self.root)
+            command = ['docker', 'compose', '--env-file', str(path), '-f', str(ROOT / 'deploy/compose/compose.yaml'),
+                       '--profile', 'observability', 'config', '--format', 'json']
+            services = json.loads(subprocess.check_output(command, env=compose.docker_env(source)))['services']
+        self.assertEqual(source['REDIS_PASSWORD'], password)
+        clients = {'system-rpc': 'REDIS_PASSWORD', 'member-rpc': 'REDIS_PASSWORD',
+                   'scheduler': 'QUEUE_PASSWORD' if MINI else 'REDIS_PASSWORD'}
+        if MINI:
+            clients['worker'] = 'QUEUE_PASSWORD'
+        for name in (*stack.TRACED, 'worker', 'scheduler', 'web', 'system-command', 'member-command'):
+            values = service_environment(source, name)
+            expected = {clients[name]: password} if name in clients else {}
+            self.assertEqual({k: v for k, v in values.items() if k in ('REDIS_PASSWORD', 'QUEUE_PASSWORD')},
+                             expected, name)
+        clients['redis'] = 'REDIS_PASSWORD'
+        for name, service in services.items():
+            # Compose escapes dollars for interpolation when it serializes the model.
+            values = service.get('environment', {})
+            expected = {clients[name]: password} if name in clients else {}
+            actual = {k: v.replace('$$', '$') for k, v in values.items() if k in ('REDIS_PASSWORD', 'QUEUE_PASSWORD')}
+            self.assertEqual(actual, expected, name)
+            for key in ('command', 'healthcheck'):
+                self.assertNotIn(password, str(service.get(key, '')).replace('$$', '$'), name)
+
+    def test_separate_asynq_endpoint_does_not_inherit_cache_password(self):
+        path = self.root / ENV_FILE
+        for override in ('QUEUE_HOST=queue.internal', 'QUEUE_PORT=45100'):
+            for password in ('', 'queue-secret'):
+                with self.subTest(endpoint=override, password=password):
+                    path.write_text(f'REDIS_PASSWORD=cache-secret\n{override}\nQUEUE_PASSWORD={password}\n')
+                    init_env.initialize(self.root)
+                    source = environment(self.root)
+                    self.assertEqual(source['REDIS_PASSWORD'], 'cache-secret')
+                    for name in ('worker', 'scheduler'):
+                        self.assertEqual(service_environment(source, name)['QUEUE_PASSWORD'], password)
+
+    def test_migration_commands_do_not_receive_redis_credentials(self):
+        init_env.initialize(self.root)
+        source = dict(environment(self.root), REDIS_PASSWORD='cache-secret', QUEUE_PASSWORD='queue-secret')
+        for domain in ('member', 'system'):
+            script = ROOT / 'scripts' / (domain + '.py')
+            with self.subTest(domain=domain), patch.object(sys, 'argv', [str(script), '--compose', 'migrate']), \
+                 patch('env.environment', return_value=source), patch('compose.checked', return_value=['docker', 'compose']), \
+                 patch('subprocess.run') as run:
+                runpy.run_path(str(script))
+                command = run.call_args.args[0]
+                self.assertIn('REDIS_PASSWORD=', command)
+                self.assertNotIn('cache-secret', command)
+                self.assertNotIn('REDIS_PASSWORD', run.call_args.kwargs['env'])
 
     def test_namespace_and_web_path_reach_only_their_consumers(self):
         path = self.root / ENV_FILE
@@ -385,7 +484,7 @@ class EnvironmentTests(unittest.TestCase):
             'member-rpc': {'MEMBER_TOKEN_PUBLIC_KEY', 'MEMBER_TOKEN_PRIVATE_KEY', 'MEMBER_REFRESH_KEY'},
             'admin-api': {'ADMIN_TOKEN_PUBLIC_KEY'},
             'app-api': {'MEMBER_TOKEN_PUBLIC_KEY'},
-            'system-worker': set(), 'system-scheduler': set(), 'web': set(),
+            'worker': set(), 'scheduler': set(), 'web': set(),
             'system-command': set(), 'member-command': set(),
         }
         credentials = {key for key in source if '_TOKEN_' in key or key.endswith('_REFRESH_KEY')}
@@ -459,7 +558,28 @@ class EnvironmentTests(unittest.TestCase):
         output = subprocess.check_output(['docker', 'compose', '--env-file', env_file, '-f', str(ROOT / 'deploy/compose/compose.yaml'), 'config', '--format', 'json'], env=clean, text=True)
         services = json.loads(output)['services']
         source = init_env.entries((self.root / ENV_FILE).read_text())
-        for service in ('system-rpc', 'member-rpc', 'admin-api', 'app-api', 'system-worker', 'system-scheduler'):
+        for name, config in SERVICE_CONFIGS.items():
+            with self.subTest(name=name):
+                app = services[name]
+                directory = Path(config).parent.parent.as_posix()
+                self.assertTrue((ROOT / config).is_file())
+                self.assertEqual(app['build']['args']['SERVICE_PATH'], directory)
+                self.assertEqual(app['command'], ['-f', config])
+        for name in ('worker', 'scheduler'):
+            with self.subTest(name=name):
+                app = services[name]
+                self.assertEqual(SERVICE_CONFIGS[name], f'services/{name}/etc/{name}.yaml')
+                self.assertTrue((ROOT / 'services' / name / 'main.go').is_file())
+                self.assertNotIn('system-rpc', app['depends_on'])
+                self.assertFalse({'ADMIN_RPC_SECRET', 'MEMBER_SYSTEM_RPC_SECRET'} & app['environment'].keys())
+                self.assertIn(name.upper() + '_PORT', service_environment(source, name))
+        self.assertEqual(services['worker']['environment']['QUEUE_NAME'], source['QUEUE_NAME'])
+        if MINI:
+            self.assertEqual(services['scheduler']['environment']['QUEUE_NAME'], source['QUEUE_NAME'])
+            self.assertNotIn('MYSQL_PASSWORD', services['scheduler']['environment'])
+        else:
+            self.assertNotIn('RABBITMQ_PASSWORD', services['scheduler']['environment'])
+        for service in ('system-rpc', 'member-rpc', 'admin-api', 'app-api', 'worker', 'scheduler'):
             actual = services[service]['environment']
             expected = service_environment(source, service)
             keys = lambda env: {key for key in env if '_TOKEN_' in key or key.endswith('_REFRESH_KEY')}
@@ -479,7 +599,7 @@ class EnvironmentTests(unittest.TestCase):
         PROJECT = compose_name('goseed')
         self.assertEqual(compose.command(values)[3:6], [ENV_FILE, '-p', PROJECT])
         self.assertEqual(stat.S_IMODE((self.root / 'logs').stat().st_mode), 0o700)
-        for name in (*stack.TRACED, 'system-worker', 'system-scheduler'):
+        for name in (*stack.TRACED, 'worker', 'scheduler'):
             directory = self.root / 'logs' / name
             self.assertTrue(directory.is_dir())
             self.assertEqual(directory.stat().st_gid, int(values['LOG_GID']))
@@ -507,7 +627,7 @@ class EnvironmentTests(unittest.TestCase):
             self.assertFalse(any(dep.get('restart') for dep in gateway['depends_on'].values()))
             self.assertEqual(set(services).intersection(stack.OBSERVABILITY),
                              set(stack.OBSERVABILITY) if enabled else set())
-            for service in (*stack.TRACED,'system-worker','system-scheduler','gateway'):
+            for service in (*stack.TRACED,'worker','scheduler','gateway'):
                 mounts = [v for v in services[service]['volumes'] if v['type']=='bind']
                 self.assertEqual(len(mounts), 1)
                 self.assertEqual(Path(mounts[0]['source']), ROOT/'logs'/service)
