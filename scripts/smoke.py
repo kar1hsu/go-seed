@@ -40,7 +40,7 @@ for app, key, prefix in [('admin','ADMIN_API_PORT','admin-api'),('app','APP_API_
 def task_ports():
     # Compose assigns a different loopback port to every replica. In make dev
     # only the infrastructure runs in Docker, so use the process ports instead.
-    ports = {'system-worker': [], 'system-scheduler': []}
+    ports = {'worker': [], 'scheduler': []}
     command = [*compose.command(env), 'ps', '--all', '--format', 'json', *ports]
     try:
         raw = subprocess.check_output(command, cwd=root, env=compose.docker_env(env), text=True, stderr=subprocess.DEVNULL).strip()

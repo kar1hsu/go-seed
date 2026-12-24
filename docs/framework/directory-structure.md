@@ -7,7 +7,7 @@
 | 位置 | 用途 |
 | --- | --- |
 | [apps](../../apps/) | `admin/api` 和 `app/api` 两个 HTTP 入口 |
-| [services](../../services/) | system、member 各自的 RPC、用例、资源与数据库迁移 |
+| [services](../../services/) | 各领域的 RPC、用例和迁移，独立的 worker 与 scheduler，以及任务注册入口 |
 | [pkg](../../pkg/) | 跨进程技术包，业务实体保留在领域内 |
 | [cmd](../../cmd/) | `keygen` 用于本地密钥生成与校验，`probe` 用于容器探活 |
 | [web/admin](../../web/admin/) | Vue 3 管理端、资源校验和类型生成脚本 |
@@ -47,6 +47,23 @@ apps/admin/api/
 
 [C 端入口](../../apps/app/api/README.md)使用 `app.go`、[desc/app.api](../../apps/app/api/desc/app.api) 和 `etc/app-api.yaml`。两个 API 不导入对方的 internal。HTTP 契约的分组决定 handler 与 logic 的相对路径，例如 [settings](../../apps/admin/api/desc/system/settings.api) 对应 [list_settings_handler.go](../../apps/admin/api/internal/handler/settings/list_settings_handler.go)。
 
+## 任务进程
+
+```text
+services/
+├── scheduler/                   调度进程
+│   ├── main.go
+│   ├── etc/scheduler.yaml
+│   └── internal/                config、svc
+├── worker/                      消费与 outbox 投递进程
+│   ├── main.go
+│   ├── etc/worker.yaml
+│   └── internal/                config、svc
+└── internal/jobs/registry.go    组装各领域提供的处理器和调度来源
+```
+
+[注册入口](../../services/internal/jobs/registry.go)分别构建 worker 和 scheduler 所需的依赖。两个进程各有独立的配置、健康检查、日志和停机流程。[新增任务](files-and-tasks.md#扩展与验证)时在所属领域实现业务逻辑。
+
 ## 业务领域目录
 
 ```text
@@ -66,16 +83,15 @@ services/system/
 │   ├── model/                     领域表映射
 │   ├── repository/                查询、锁与事务
 │   └── task/                      任务类型和消息协议
-├── worker/                        RabbitMQ 消费和 outbox 投递
-├── scheduler/                     扫描数据库计划、竞争 Redis 锁
+├── jobs/                          对外提供 Worker 和 Scheduler 注册函数
 ├── cmd/system/                    migrate、bootstrap、disable
 ├── migrations/                    goose SQL、Go 迁移和嵌入代码
 └── resources/                     领域权限常量、Casbin 模型、生成的页面组件和图标清单
 ```
 
-`rpc/internal` 仅供 RPC 进程使用，`services/system/internal` 供领域内进程与命令共享。worker 和 scheduler 通过各自的 `main.go`、`etc/`、`internal/` 装配依赖。可复用业务规则写在领域用例中，不导入另一个进程的 logic。
+`rpc/internal` 仅供 RPC 进程使用。领域内部的用例、授权、仓储和消息定义保留在 `services/system/internal`。[system/jobs](../../services/system/jobs/) 负责连接本领域用例与任务进程。
 
-[member](../../services/member/README.md) 包含 `rpc/member.proto`、`rpc/member/` 客户端、`internal/application/account` 和 `management`、仓储与模型、`cmd/member/` 迁移入口及本领域资源。没有异步任务的领域无需创建 worker 或 scheduler。
+[member](../../services/member/README.md) 包含 `rpc/member.proto`、`rpc/member/` 客户端、`internal/application/account` 和 `management`、仓储与模型、`cmd/member/` 迁移入口及本领域资源。没有异步任务的领域无需创建 `jobs/`。
 
 ## 依赖约束
 
@@ -83,7 +99,9 @@ services/system/
 | --- | --- | --- |
 | `apps/*/api` | RPC 的 pb/client、`pkg`、自身 internal | 领域 model/repository/application、其他 API 的 internal |
 | 领域 RPC | 自己的 internal、其他领域公开 RPC client、`pkg` | 其他领域内部实现与数据库 |
-| 领域 worker | 自己的 application/repository、必要 RPC client、`pkg` | RPC handler/logic、其他领域私有任务 payload |
+| `services/worker`、`services/scheduler` | 自身 internal、`services/internal/jobs`、`pkg` | 领域实现、其他进程的 internal |
+| `services/internal/jobs` | `services/<领域>/jobs`、`pkg` | 领域私有模型、仓储、RPC handler |
+| `services/<领域>/jobs` | 本领域用例和消息定义、`pkg` | 跨域模型和仓储、进程注册清单 |
 | 领域 application | 本领域数据访问、抽象依赖、`pkg` | HTTP request/response、API DTO、RPC handler |
 | `pkg` | 标准库与通用第三方库 | `apps`、`services`、具体用户或订单模型 |
 | `web/admin` | HTTP 契约、自己的共享组件 | 后端数据库模型、内部 RPC 类型 |
@@ -99,7 +117,7 @@ services/system/
 | `pkg/identity` | JWT 签发、验签和刷新凭据派生 |
 | `pkg/rpcx` | 服务身份、metadata 与错误适配的共用逻辑 |
 | `pkg/dbx` | 数据库连接与错误处理 |
-| `pkg/taskx` | RabbitMQ 连接、消息确认、重连与健康检查 |
+| `pkg/taskx` | 注册校验、精确路由、Redis 时段锁、RabbitMQ 发布确认与重连、健康检查与停机 |
 | `pkg/authlimit`、`pkg/clientip` | 认证限流、可信代理和地址解析 |
 | `pkg/timezone` | 统一时区校验与加载 |
 | `pkg/storage` | 本地及 S3 兼容存储的技术接口 |

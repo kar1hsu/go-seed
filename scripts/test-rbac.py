@@ -16,5 +16,5 @@ if '--http' in sys.argv:
     env['RBAC_SMOKE_URL'] = env.get('RBAC_SMOKE_URL') or f"http://127.0.0.1:{env['ADMIN_API_PORT']}"
     run_http(args, package, 'TestHTTPManagement', env)
 else:
-    subprocess.run([*args, package, './services/system/worker',
-                    './services/system/scheduler/internal/schedule', './pkg/taskx'], cwd=ROOT, env=env, check=True)
+    subprocess.run([*args, package, './services/worker/...', './services/scheduler/...',
+                    './services/internal/jobs', './services/system/jobs', './pkg/taskx'], cwd=ROOT, env=env, check=True)

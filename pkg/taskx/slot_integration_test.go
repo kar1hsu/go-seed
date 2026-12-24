@@ -1,6 +1,6 @@
 //go:build integration
 
-package schedule
+package taskx
 
 import (
 	"context"
@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kar1hsu/go-seed/services/system/internal/model"
 	"github.com/zeromicro/go-zero/core/stores/redis"
 )
 
@@ -18,36 +17,49 @@ func TestSlotLeaseAcrossReplicas(t *testing.T) {
 		t.Skip("run make test-rbac")
 	}
 	db := "test" + strconv.FormatInt(time.Now().UnixNano(), 10)
-	replica := func() *Runner {
-		cache, err := redis.NewRedis(redis.RedisConf{Host: os.Getenv("REDIS_HOST") + ":" + os.Getenv("REDIS_PORT"), Type: "node"})
+	replica := func() *SlotLocker {
+		cache, err := redis.NewRedis(redis.RedisConf{
+			Host: os.Getenv("REDIS_HOST") + ":" + os.Getenv("REDIS_PORT"),
+			Type: redis.NodeType, Pass: os.Getenv("REDIS_PASSWORD"),
+		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return New(nil, cache, "shop", "test", db, time.UTC)
+		return NewSlotLocker(cache, "shop", "test", db)
 	}
 	a, b := replica(), replica()
 	slot := time.Now().Truncate(time.Minute)
-	row := model.Schedule{ID: 2, NextRunAt: &slot}
-	owner := a.lock(row)
+	const id = 2
+	owner := a.lock("system", id, slot)
 	owner.SetExpire(1)
 	if ok, err := owner.Acquire(); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	if err := b.register(context.Background(), row); err != nil {
+	if err := b.WithSlot(context.Background(), "system", id, slot, func(context.Context) error {
+		t.Fatal("second replica entered a locked slot")
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
-	independent := New(nil, a.cache, "other-shop", "test", db, time.UTC).lock(row)
+	independent := NewSlotLocker(a.cache, "other-shop", "test", db).lock("system", id, slot)
 	if ok, err := independent.Acquire(); err != nil || !ok {
 		t.Fatal("another project blocked by the same schedule ID", err)
 	}
 	_, _ = independent.Release()
+	var entered bool
+	if err := b.WithSlot(context.Background(), "member", id, slot, func(context.Context) error {
+		entered = true
+		return nil
+	}); err != nil || !entered {
+		t.Fatal("another domain blocked by the same schedule ID", err)
+	}
 	next := slot.Add(time.Minute)
-	other := b.lock(model.Schedule{ID: row.ID, NextRunAt: &next})
+	other := b.lock("system", id, next)
 	if ok, err := other.Acquire(); err != nil || !ok {
 		t.Fatal("unrelated slot blocked", err)
 	}
 	_, _ = other.Release()
-	replacement := b.lock(row)
+	replacement := b.lock("system", id, slot)
 	replacement.SetExpire(10)
 	deadline := time.Now().Add(4 * time.Second)
 	for {
@@ -64,7 +76,7 @@ func TestSlotLeaseAcrossReplicas(t *testing.T) {
 	if ok, err := owner.Release(); err != nil || ok {
 		t.Fatal("stale owner released replacement", err)
 	}
-	if ok, err := a.lock(row).Acquire(); err != nil || ok {
+	if ok, err := a.lock("system", id, slot).Acquire(); err != nil || ok {
 		t.Fatal("replacement lost its lock", err)
 	}
 }

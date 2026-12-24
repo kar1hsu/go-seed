@@ -143,10 +143,20 @@ async function checkPage(title, endpoint, field) {
     )
   }
   await expect(page.locator('.request-error:visible')).toHaveCount(0)
-  if (title === '系统配置')
-    await expect(
-      page.getByText('member_register_per_minute', { exact: true }),
-    ).toBeVisible()
+  if (title === '系统配置') {
+    const registration = page.locator('.el-table__row:visible').filter({
+      hasText: 'member_register_per_minute',
+    })
+    await expect(registration).toContainText('会员注册限额')
+    await expect(registration).not.toContainText('内置')
+    await button(registration, '编辑').click()
+    const edit = role(page, 'dialog', '编辑配置')
+    await expect(edit.getByLabel('配置名称')).toBeEnabled()
+    await expect(edit.getByLabel('说明')).toBeEnabled()
+    await expect(edit.getByRole('switch')).toBeEnabled()
+    await button(edit, '取消').click()
+    await expect(edit).toBeHidden()
+  }
   if (title === '管理员管理') {
     await expect(page.getByText('当前账户', { exact: true })).toBeVisible()
     await button(page, '表格设置').click()

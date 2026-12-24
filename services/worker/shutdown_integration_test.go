@@ -6,11 +6,6 @@ import (
 	"bufio"
 	"context"
 	"fmt"
-
-	"github.com/kar1hsu/go-seed/pkg/taskx"
-	"github.com/kar1hsu/go-seed/pkg/taskx/taskxtest"
-	"github.com/kar1hsu/go-seed/services/system/worker/internal/config"
-	"github.com/zeromicro/go-zero/core/conf"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -18,6 +13,11 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/kar1hsu/go-seed/pkg/taskx"
+	"github.com/kar1hsu/go-seed/pkg/taskx/taskxtest"
+	"github.com/kar1hsu/go-seed/services/worker/internal/config"
+	"github.com/zeromicro/go-zero/core/conf"
 )
 
 // A real subprocess installs go-zero's signal hooks using the worker YAML, then
@@ -25,7 +25,7 @@ import (
 func TestWorkerGracefulStop(t *testing.T) {
 	if os.Getenv("GOSEED_SHUTDOWN_HELPER") == "1" {
 		var c config.Config
-		if err := conf.Load("etc/system-worker.yaml", &c, conf.UseEnv()); err != nil {
+		if err := conf.Load("etc/worker.yaml", &c, conf.UseEnv()); err != nil {
 			t.Fatal(err)
 		}
 		if err := c.SetUp(); err != nil {
@@ -67,32 +67,44 @@ func TestWorkerGracefulStop(t *testing.T) {
 	if err = cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	started, finished := make(chan struct{}), make(chan struct{})
-	go func() {
-		scanner := bufio.NewScanner(output)
-		for scanner.Scan() {
-			switch strings.TrimSpace(scanner.Text()) {
-			case "GOSEED_JOB_STARTED":
-				close(started)
-			case "GOSEED_JOB_DONE":
-				close(finished)
-			}
+	defer func() {
+		if cmd.ProcessState == nil {
+			cancel()
+			_ = cmd.Wait()
 		}
 	}()
-	select {
-	case <-started:
-	case <-ctx.Done():
-		t.Fatal("worker did not start task")
+
+	// Wait closes StdoutPipe, so read both markers and drain the pipe first.
+	started, finished := false, false
+	scanner := bufio.NewScanner(output)
+	for scanner.Scan() {
+		switch strings.TrimSpace(scanner.Text()) {
+		case "GOSEED_JOB_STARTED":
+			if started {
+				t.Fatal("worker started the task more than once")
+			}
+			if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+				t.Fatal(err)
+			}
+			started = true
+		case "GOSEED_JOB_DONE":
+			finished = started
+		}
 	}
-	if err = cmd.Process.Signal(syscall.SIGTERM); err != nil {
+	if err := scanner.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if err = cmd.Wait(); err != nil {
-		t.Fatal("worker forced to exit before completing in-flight task", err)
+	waitErr := cmd.Wait()
+	if ctx.Err() != nil {
+		t.Fatal("worker timed out", ctx.Err())
 	}
-	select {
-	case <-finished:
-	case <-time.After(time.Second):
+	if !started {
+		t.Fatalf("worker did not start task (exit: %v)", waitErr)
+	}
+	if waitErr != nil {
+		t.Fatal("worker forced to exit before completing in-flight task", waitErr)
+	}
+	if !finished {
 		t.Fatal("in-flight task interrupted")
 	}
 }

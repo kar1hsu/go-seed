@@ -67,7 +67,7 @@ def main():
                     raise SystemExit(f'Missing {owner} file log for {trace_id}')
                 time.sleep(0.1)
         print(f'PASS host files: {service} + gateway, HTTP {expected}, traceId {trace_id}')
-    for service in ('system-rpc', 'member-rpc', 'system-worker', 'system-scheduler'):
+    for service in ('system-rpc', 'member-rpc', 'worker', 'scheduler'):
         if not any(p.stat().st_size for p in (LOGS / service).rglob('access.log')):
             raise SystemExit(f'Missing {service} log output')
     for path in LOGS.rglob('*.log'):

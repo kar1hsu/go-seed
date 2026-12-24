@@ -10,6 +10,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import compose
+import ops
 import project
 import web
 
@@ -89,7 +90,7 @@ class ProjectTests(unittest.TestCase):
         for inventory in (
             [[f'{self.name}_mysql-data|{self.name}|{other}']],
             [[], [f'{self.name}_ingress|{self.name}|{other}']],
-            [[], [], ['db-id'], [str(self.root / 'other/deploy/compose')]],
+            [[], [], ['db-id'], ['redis|exited|' + str(self.root / 'other/deploy/compose')]],
         ):
             with self.subTest(inventory=inventory), patch('compose.output', side_effect=inventory), \
                  self.assertRaisesRegex(SystemExit, 'another checkout'):
@@ -97,6 +98,66 @@ class ProjectTests(unittest.TestCase):
         for suffix in ('mysql-data', 'files-data', 'redis-data'):
             with patch('compose.output', return_value=[f'{self.name}_{suffix}||']), self.assertRaisesRegex(SystemExit, 'Unmanaged'):
                 compose.check_owner(self.name, self.root)
+
+    def test_starts_refuse_active_previous_task_processes_but_allow_inspection(self):
+        settings = {key: 'local' for key in compose.REQUIRED_CREDENTIALS}
+        (self.root / project.ENV_FILE).write_text(''.join(f'{k}={v}\n' for k, v in settings.items()))
+        volumes = [f'{self.name}_mysql-data|{self.name}|{compose.checkout(self.root)}']
+        for service in ('system-worker', 'system-scheduler', 'worker', 'scheduler'):
+            for state in ('running', 'restarting', 'paused', 'exited', 'dead'):
+                row = f'{service}|{state}|{self.root}/deploy/compose'
+                with self.subTest(service=service, state=state), patch('compose.check_volumes'), \
+                     patch('compose.output', side_effect=[volumes, [], ['id'], [row]] * 2):
+                    compose.check_owner(self.name, self.root)
+                    if service.startswith('system-') and state not in ('exited', 'dead'):
+                        with self.assertRaisesRegex(SystemExit, 'Previous task processes'):
+                            compose.check_owner(self.name, self.root, starting=True)
+                    else:
+                        compose.check_owner(self.name, self.root, starting=True)
+
+    def test_direct_task_rollout_also_checks_previous_processes(self):
+        row = f'system-worker|running|{ROOT}/deploy/compose'
+        with patch('compose.environment', return_value={'PROJECT_NAME': 'store'}), \
+             patch('compose.output', side_effect=[[], [], ['id'], [row]]), patch('compose.subprocess.run') as run:
+            with self.assertRaisesRegex(SystemExit, 'Previous task processes'):
+                compose.main(['up', '-d', '--no-deps', 'worker', 'scheduler'])
+            run.assert_not_called()
+
+    def test_status_accepts_running_previous_process_and_still_checks_data(self):
+        values = {key: 'local' for key in compose.REQUIRED_CREDENTIALS}
+        values.update(PROJECT_NAME='store', GATEWAY_PORT='8088', ADMIN_WEB_PATH='/admin')
+        (self.root / project.ENV_FILE).write_text(''.join(f'{k}={v}\n' for k, v in values.items()))
+        volumes = [f'{self.name}_mysql-data|{self.name}|{compose.checkout(self.root)}']
+        row = f'system-scheduler|running|{self.root}/deploy/compose'
+        original = compose.check_owner
+        def checked(name, **kwargs):
+            return original(name, self.root, **kwargs)
+        with patch('compose.local_project', return_value=self.name), patch.object(ops, 'ROOT', self.root), \
+             patch('compose.check_owner', side_effect=checked), patch('ops.environment', return_value=values), \
+             patch('compose.output', side_effect=[volumes, [], ['id'], [row]] * 2), \
+             patch('compose.check_volumes') as verify, patch('compose.deployment', return_value=None), \
+             patch('ops.web.release', return_value=None), patch('builtins.print'), \
+             patch('ops.up.inspect_stack', return_value=({}, [{'Name': 'previous', 'Service': 'system-scheduler', 'State': 'running'}])):
+            ops.inspect(strict=False)
+            verify.assert_called_once()
+
+    def test_direct_task_update_prepares_log_mounts_before_compose(self):
+        gid = os.getegid() or 65532
+        settings = {'PROJECT_NAME': 'store', 'LOG_GID': str(gid)}
+        with patch('compose.environment', return_value=settings), patch.object(compose, 'ROOT', self.root), \
+             patch('compose.checked', return_value=['docker', 'compose']), patch('compose.docker_env', return_value={}), \
+             patch('compose.subprocess.run') as run:
+            compose.main(['ps', '-a'])
+            self.assertFalse((self.root / 'logs').exists())
+            compose.main(['up', '-d', '--no-deps', 'worker', 'scheduler'])
+            for name in ('worker', 'scheduler'):
+                directory = self.root / 'logs' / name
+                self.assertEqual(directory.stat().st_gid, gid)
+                self.assertEqual(directory.stat().st_mode & 0o777, 0o770)
+            (self.root / 'logs' / 'worker' / 'access.log').write_text('preserve')
+            compose.main(['up', '-d', '--no-deps', 'worker'])
+            self.assertEqual((self.root / 'logs' / 'worker' / 'access.log').read_text(), 'preserve')
+            self.assertEqual(run.call_count, 3)
 
     def test_existing_resources_keep_their_original_labels(self):
         (self.root / project.ENV_FILE).write_text('PROJECT_NAME=store\n')

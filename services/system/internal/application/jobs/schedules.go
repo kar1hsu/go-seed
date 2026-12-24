@@ -9,23 +9,9 @@ import (
 
 	"github.com/kar1hsu/go-seed/services/system/internal/model"
 	"github.com/kar1hsu/go-seed/services/system/internal/repository"
-	"github.com/kar1hsu/go-seed/services/system/internal/task"
 	"github.com/robfig/cron/v3"
 	"gorm.io/gorm"
 )
-
-// Only jobs that need neither an owner nor an arbitrary payload can be scheduled.
-type Kind struct{ Code, Name string }
-
-func ScheduleKinds() []Kind { return []Kind{{task.Cleanup, "清理过期上传与残留文件"}} }
-func Registered(kind string) bool {
-	for _, item := range ScheduleKinds() {
-		if item.Code == kind {
-			return true
-		}
-	}
-	return false
-}
 
 // Use only the five calendar fields. Never accept a job-specific time zone,
 // descriptors, seconds or unbounded free-form expressions from the admin API.
@@ -65,7 +51,7 @@ func FireDue(ctx context.Context, store *repository.Schedules, candidate model.S
 		if now.Before(*row.NextRunAt) || (row.RetryAfter != nil && row.RetryAfter.After(now)) {
 			return nil
 		}
-		if !Registered(row.Kind) || (row.Misfire != "once" && row.Misfire != "skip") {
+		if !Schedulable(row.Kind) || (row.Misfire != "once" && row.Misfire != "skip") {
 			reason = "不支持的任务类型或补跑策略"
 			return errors.New(reason)
 		}

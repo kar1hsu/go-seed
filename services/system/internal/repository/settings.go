@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"errors"
 
 	"github.com/kar1hsu/go-seed/services/system/internal/model"
 	"gorm.io/gorm"
@@ -122,10 +121,12 @@ func (r *Settings) MemberRates(ctx context.Context) (login, register int, err er
 		Where("code IN ?", []string{model.MemberLoginRate, model.MemberRegisterRate}).Find(&settings).Error; err != nil {
 		return 0, 0, err
 	}
+	// Each limit falls back independently. A database failure still fails closed.
+	login, register = 120, 10
 	for _, setting := range settings {
-		n, err := setting.RuntimeValue()
-		if err != nil {
-			return 0, 0, err
+		n, ok := setting.Integer(1, 10000)
+		if !ok {
+			continue
 		}
 		switch setting.Code {
 		case model.MemberLoginRate:
@@ -133,9 +134,6 @@ func (r *Settings) MemberRates(ctx context.Context) (login, register int, err er
 		case model.MemberRegisterRate:
 			register = n
 		}
-	}
-	if login == 0 || register == 0 {
-		return 0, 0, errors.New("missing member rate limit")
 	}
 	return login, register, nil
 }

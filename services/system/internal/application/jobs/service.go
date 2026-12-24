@@ -112,18 +112,7 @@ func (s *Service) Process(ctx context.Context, p task.Payload) error {
 	}
 	runCtx, stop := s.keepLease(ctx, job)
 	defer stop()
-	var size int64
-	var sum string
-	switch job.Kind {
-	case task.Export:
-		size, sum, err = s.export(runCtx, job)
-	case task.Delete:
-		err = s.deleteFile(runCtx, job, job.FileID, time.Time{})
-	case task.Cleanup:
-		err = s.cleanup(runCtx, job)
-	default:
-		err = xerr.New(codes.InvalidArgument)
-	}
+	size, sum, err := s.execute(runCtx, job)
 	if err == nil {
 		err = s.complete(runCtx, job, size, sum)
 		if errors.Is(err, errLostLease) {

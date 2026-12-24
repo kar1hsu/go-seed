@@ -57,6 +57,18 @@ class IsolatedAcceptanceTests(unittest.TestCase):
             self.test.cleanup()
         run.assert_not_called()
 
+    def test_rebuild_releases_only_verified_fixture_tags_before_replacement(self):
+        tag = self.test.project + '-worker:latest'
+        with patch.object(self.test, 'run', side_effect=['', 'store-worker:latest\n' + tag,
+                                                       self.test.project, '', '']) as run:
+            self.test.rebuild()
+            self.assertEqual(run.call_args_list[-2:], [call('docker', 'image', 'rm', tag),
+                                                       call('make', 'rebuild')])
+        with patch.object(self.test, 'run', side_effect=['', tag, 'store']) as run:
+            with self.assertRaisesRegex(RuntimeError, 'image owner'):
+                self.test.rebuild()
+            self.assertEqual(run.call_count, 3)
+
     def test_only_matching_volumes_are_returned(self):
         name = self.test.project
         tag = compose.checkout(self.root)
