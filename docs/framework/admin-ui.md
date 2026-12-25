@@ -32,6 +32,13 @@
 - 左侧分组导航、面包屑、页签和工作区滚动由布局统一处理。切换页面、重新展开侧栏或打开移动导航时，仅把超出视口的当前项滚入可见区域。保留用户浏览其他分组时的滚动位置。只含图标的按钮应有明确的 `aria-label`。
 - 窄屏优先保留关键列和操作入口，次要信息可以放进详情。需要根据屏宽调整组件时复用 [useMediaQuery](../../web/admin/src/composables/use-media-query.ts)，参考[检查记录](../../web/admin/src/features/dashboard/components/ProbeRecords.vue)。宽表仅在表格内横向滚动。
 
+## 页签和页面生命周期
+
+- [usePageTabs](../../web/admin/src/layouts/use-page-tabs.ts) 按菜单路径区分页面。同一个组件绑定到两个路径时，筛选、分页和滚动位置各自独立。变更查询参数或手动刷新只重建目标页面。关闭页签会释放对应实例，超过 10 个实例时淘汰最久未使用的页面，页签仍保留。
+- 页签顺序按项目、后台路径和管理员 ID 存在 `sessionStorage`，只写入菜单路径。恢复时用当前权限和组件白名单重新过滤。退出清除记录，切换账号或权限变更时清理旧缓存。账户安全页禁用缓存。权限变化时，当前编辑弹窗需复核操作权限，仍有权限时保留草稿，失去权限时关闭。
+- [WorkspacePage](../../web/admin/src/layouts/WorkspacePage.vue) 管理页面滚动和加载反馈。悬停或键盘聚焦侧栏时只预加载页面代码，业务请求放在页面挂载后。模块加载超过 200 ms 才显示骨架屏。
+- 分页列表使用 `usePagedList`，独立列表可使用 [usePageLoad](../../web/admin/src/composables/use-page-load.ts)。离开时使未完成的读取失效，切回只补读一次。请求同时返回额外数据时，在写入前检查 `current()`。轮询统一使用 [usePagePoll](../../web/admin/src/composables/use-page-poll.ts)，离开页签时暂停，页面销毁时清理。弹窗、预览和其他临时资源也要处理 `onDeactivated`。
+
 ## 日期范围
 
 [DateRangeFilter](../../web/admin/src/components/DateRangeFilter.vue) 绑定 `DateRange | null`。面板中的选择是草稿。确认后发出 `change`，清空立即传回 `null`。取消、Esc 和点面板外部保留原值。键盘方向键移动一天或一周，回车选中。近 7 天和近 30 天均截至昨天，本月包含今天。

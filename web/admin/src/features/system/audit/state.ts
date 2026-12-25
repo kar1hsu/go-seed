@@ -87,14 +87,18 @@ export function createAuditState(request = auditAPI) {
     detailLoading.value = false
     detailError.value = ''
   }
-  function clear() {
+  // Keep the previous total on interruption so the pager retains its page.
+  function invalidate() {
     listSequence++
     pending = undefined
-    actions.value = []
+    loading.value = false
     close()
+  }
+  function clear() {
+    invalidate()
+    actions.value = []
     items.value = []
     total.value = 0
-    loading.value = false
     error.value = ''
   }
   return {
@@ -111,6 +115,7 @@ export function createAuditState(request = auditAPI) {
     load,
     open,
     close,
+    invalidate,
     clear,
   }
 }

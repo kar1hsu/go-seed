@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, h, inject, ref, watch } from 'vue'
+import { computed, h, inject, onDeactivated, ref, watch } from 'vue'
 import { routerKey } from 'vue-router'
 import { ElDialog, ElMessageBox } from 'element-plus'
+import { tabEditors } from '../layouts/tabs'
 
 const props = withDefaults(
   defineProps<{
@@ -16,6 +17,8 @@ const props = withDefaults(
 )
 const visible = defineModel<boolean>({ required: true })
 const router = inject(routerKey, null)
+const editors = inject(tabEditors, null)
+const editor = Symbol()
 const confirming = ref(false)
 const snapshot = ref<string>()
 const dirty = computed(
@@ -30,8 +33,10 @@ let dismiss: (() => void) | undefined
 watch(
   [visible, () => props.draftLoading, () => !!props.draft],
   ([open, loading], _, cleanup) => {
+    if (open && props.draft) editors?.add(editor)
     snapshot.value = open && !loading ? JSON.stringify(props.draft) : undefined
     cleanup(() => {
+      editors?.delete(editor)
       // Only dismiss our own prompt, including on logout and forced redirects.
       dismiss?.()
       dismiss = undefined
@@ -86,6 +91,12 @@ function beforeUnload(event: BeforeUnloadEvent) {
   event.preventDefault()
   event.returnValue = true
 }
+
+// Only close once navigation actually succeeds. A cancelled guard keeps the
+// editor intact. Teleported content must not follow a cached page offscreen.
+onDeactivated(() => {
+  if (visible.value) visible.value = false
+})
 
 watch(dirty, (edited, _, cleanup) => {
   if (!edited || typeof window === 'undefined') return

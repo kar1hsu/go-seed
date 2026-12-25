@@ -17,8 +17,6 @@ import {
   ElDropdownMenu,
   ElDropdownItem,
   ElMessage,
-  ElScrollbar,
-  type ScrollbarInstance,
 } from 'element-plus'
 import { useAuthStore, authMessage } from '../features/auth/store'
 import ForbiddenPage from '../features/auth/pages/ForbiddenPage.vue'
@@ -26,28 +24,19 @@ import { presentationGroups, shortcut } from '../router/menu-layout'
 import SidebarNavigation from './SidebarNavigation.vue'
 import PageTab from './PageTab.vue'
 import TabActions from './TabActions.vue'
-import { closeTabs, type CloseAction } from './tabs'
+import { usePageTabs } from './use-page-tabs'
+import WorkspacePage from './WorkspacePage.vue'
 import { useTabScroll } from './use-tab-scroll'
 import { useMediaQuery } from '../composables/use-media-query'
 import { project } from '../app/project'
-import { useDashboardStore } from '../features/dashboard/store'
 
 const auth = useAuthStore()
 const signingOut = ref(false)
 const route = useRoute()
 const router = useRouter()
-const status = useDashboardStore()
 const collapsed = ref(false)
 const mobileOpen = ref(false)
 const mobile = useMediaQuery('(max-width: 760px)')
-const visited = ref<string[]>(['/'])
-const pageVersion = ref(0)
-const workspace = ref<ScrollbarInstance>()
-watch(
-  [() => route.fullPath, pageVersion],
-  () => workspace.value?.setScrollTop(0),
-  { flush: 'post' },
-)
 const {
   tabsElement,
   trackElement,
@@ -80,7 +69,6 @@ async function userAction(command: string) {
   signingOut.value = true
   try {
     await auth.logout()
-    status.clearRecords()
     await router.replace('/login')
   } catch (error) {
     ElMessage.error(authMessage(error))
@@ -93,20 +81,18 @@ const pages = computed(() => groups.value.flatMap((group) => group.items))
 const docs = computed(() =>
   shortcut(auth.navigation, 'api-docs/pages/ApiDocsPage'),
 )
+const {
+  opened,
+  active,
+  cached,
+  destination,
+  action: tabAction,
+} = usePageTabs(pages)
 const current = computed(
-  () =>
-    pages.value.find((item) => item.path === route.path) ?? {
-      title: '暂无访问权限',
-      group: '账户',
-      view: ForbiddenPage,
-      id: 'forbidden',
-    },
+  () => active.value?.page ?? { title: '暂无访问权限', group: '账户' },
 )
-const tabs = computed(() =>
-  visited.value
-    .map((path) => pages.value.find((item) => item.path === path)!)
-    .filter((item) => item && auth.has(item.permission)),
-)
+const forbidden = () => Promise.resolve(ForbiddenPage)
+const tabs = computed(() => opened.value.map((tab) => tab.page))
 watch(mobile, () => {
   mobileOpen.value = false
 })
@@ -123,45 +109,16 @@ function tabOptions(path: string) {
     hasClosable: paths.some((item) => item !== '/'),
   }
 }
-async function tabAction(path: string, command: string) {
-  if (command === 'refresh') {
-    if (route.path === path) pageVersion.value++
-    else await router.push(path)
-    return
-  }
-  if (!['close', 'others', 'right', 'all'].includes(command)) return
-  const result = closeTabs(
-    tabs.value.map((item) => item.path),
-    route.path,
-    path,
-    command as CloseAction,
-  )
-  visited.value = result.paths
-  if (result.active !== route.path) await router.push(result.active)
-}
 watch([() => route.path, tabs], async () => {
   await nextTick()
   revealActive()
 })
 watch(
   () => route.path,
-  (path) => {
-    if (
-      pages.value.some((item) => item.path === path) &&
-      !visited.value.includes(path)
-    )
-      visited.value.push(path)
+  () => {
     mobileOpen.value = false
   },
-  { immediate: true },
 )
-watch(pages, (available) => {
-  if (!auth.admin) return
-  const allowed = new Set(available.map((item) => item.path))
-  visited.value = visited.value.filter((path) => allowed.has(path))
-  if (route.name === 'workspace' && !allowed.has(route.path))
-    void router.replace('/forbidden')
-})
 watch(
   () => current.value.title,
   (title) => {
@@ -183,6 +140,7 @@ watch(
     >
       <SidebarNavigation
         :groups="groups"
+        :destination="destination"
         :collapsed="false"
         @navigate="mobileOpen = false"
       />
@@ -195,7 +153,11 @@ watch(
         ><img :src="project.logo" alt="" /><strong>{{ project.name }}</strong
         ><span>Admin</span></RouterLink
       >
-      <SidebarNavigation :groups="groups" :collapsed="collapsed" />
+      <SidebarNavigation
+        :groups="groups"
+        :destination="destination"
+        :collapsed="collapsed"
+      />
       <div class="sidebar-bottom">
         <span>v{{ project.version }}</span
         ><button
@@ -289,6 +251,7 @@ watch(
                 v-for="item in tabs"
                 :key="item.path"
                 :path="item.path"
+                :to="destination(item.path)"
                 :title="item.title"
                 :icon="item.icon"
                 :active="route.path === item.path"
@@ -312,7 +275,8 @@ watch(
               class="icon-button tab-refresh"
               aria-label="刷新当前页面"
               title="刷新当前页面"
-              @click="pageVersion++"
+              :disabled="!active"
+              @click="tabAction(route.path, 'refresh')"
             >
               <RefreshRight class="icon" />
             </button>
@@ -335,22 +299,15 @@ watch(
           </div>
         </div>
       </div>
-      <ElScrollbar
-        ref="workspace"
-        class="workspace-scroll"
-        wrap-class="workspace-scroll-wrap"
-        view-class="workspace-content"
-        :tabindex="0"
-        aria-label="页面内容"
-      >
-        <main id="main-content" tabindex="-1" class="page-content">
-          <component
-            :is="current.view"
-            :key="`${current.id}:${route.path}:${JSON.stringify(route.query)}:${pageVersion}`"
-          />
-        </main>
-        <footer class="app-footer">{{ project.name }} Admin</footer>
-      </ElScrollbar>
+      <KeepAlive :max="10" :include="cached">
+        <component
+          v-if="active"
+          :is="active.wrapper"
+          :key="active.name"
+          :version="active.version"
+        />
+        <WorkspacePage v-else :load="forbidden" />
+      </KeepAlive>
     </div>
   </div>
 </template>

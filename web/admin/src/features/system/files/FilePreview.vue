@@ -3,7 +3,13 @@ import ErrorNotice, {
   showRequestError,
 } from '../../../components/ErrorNotice.vue'
 import AdminDialog from '../../../components/AdminDialog.vue'
-import { defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
+import {
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onDeactivated,
+  ref,
+  watch,
+} from 'vue'
 import { ElButton, ElEmpty, ElImage, ElSkeleton } from 'element-plus'
 import { Download } from '@element-plus/icons-vue'
 import { files, sizeLabel, timeLabel, type FileRecord } from './api'
@@ -44,6 +50,10 @@ watch(
   { immediate: true, flush: 'sync' },
 )
 onBeforeUnmount(preview.close)
+onDeactivated(() => {
+  record.value = null
+  preview.close()
+})
 
 async function download() {
   if (!record.value || downloading.value) return

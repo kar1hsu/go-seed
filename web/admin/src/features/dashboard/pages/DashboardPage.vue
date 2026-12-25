@@ -28,9 +28,7 @@ const docs = computed(() =>
 )
 const about = computed(() => shortcut(auth.navigation, 'about/pages/AboutPage'))
 const state = useDashboardStore()
-onMounted(() => {
-  if (!state.checkedAt) void state.refresh()
-})
+onMounted(() => void state.refresh())
 </script>
 <template>
   <PageHeader title="工作台" description="查看服务运行状态与最近检查记录。"

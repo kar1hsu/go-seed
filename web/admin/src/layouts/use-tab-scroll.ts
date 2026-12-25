@@ -44,14 +44,20 @@ export function useTabScroll() {
     canRight.value = state.canRight
   }
 
+  function behavior(): ScrollBehavior {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'instant'
+      : 'smooth'
+  }
   function revealActive() {
     const nav = tabsElement.value
     const active = nav?.querySelector<HTMLElement>('.page-tab.active')
     if (nav && active) {
       const box = nav.getBoundingClientRect()
       const item = active.getBoundingClientRect()
-      if (item.left < box.left) nav.scrollLeft += item.left - box.left
-      else if (item.right > box.right) nav.scrollLeft += item.right - box.right
+      const left =
+        Math.min(0, item.left - box.left) || Math.max(0, item.right - box.right)
+      if (left) nav.scrollBy({ left, behavior: behavior() })
     }
     updateScroll()
   }
@@ -61,9 +67,7 @@ export function useTabScroll() {
     if (!nav) return
     nav.scrollBy({
       left: direction * Math.max(100, Math.floor(nav.clientWidth * 0.75)),
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        ? 'instant'
-        : 'smooth',
+      behavior: behavior(),
     })
   }
 

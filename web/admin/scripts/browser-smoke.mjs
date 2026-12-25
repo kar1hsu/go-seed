@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, expect, role, button } from './browser-tools.mjs'
+import { checkWorkspace } from './workspace-smoke.mjs'
 
 const dist = process.argv[2]
   ? resolve(process.argv[2])
@@ -766,6 +767,8 @@ try {
     assert.deepEqual(errors, [])
     console.log('PASS', check.name)
   }
+  await checkWorkspace(browser, origin, base, html, intercept)
+  assert.deepEqual(errors, [])
 } catch (error) {
   if (errors.length)
     console.error('Unexpected requests or script errors:', errors)
