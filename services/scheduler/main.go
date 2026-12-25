@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/kar1hsu/go-seed/pkg/logpolicy"
 	"github.com/kar1hsu/go-seed/pkg/taskx"
 	"github.com/kar1hsu/go-seed/pkg/timezone"
 	"github.com/kar1hsu/go-seed/services/scheduler/internal/config"
@@ -31,6 +32,11 @@ func run() error {
 	flag.Parse()
 	var c config.Config
 	conf.MustLoad(*path, &c, conf.UseEnv())
+	stopLogs, err := logpolicy.Configure(&c.Log)
+	if err != nil {
+		return err
+	}
+	defer stopLogs()
 	if err := c.SetUp(); err != nil {
 		return err
 	}

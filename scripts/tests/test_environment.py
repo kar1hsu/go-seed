@@ -316,13 +316,72 @@ class EnvironmentTests(unittest.TestCase):
         for name in ('admin-web', 'gateway', 'mysql', 'redis'):
             self.assertNotIn('ENV_MODE', services[name].get('environment', {}))
 
-    def test_redis_password_is_optional_and_scoped_to_redis_clients(self):
+    def test_file_log_limits_are_scoped_and_validated(self):
+        keys = {'LOG_MAX_SIZE_MB': '17', 'LOG_MAX_BACKUPS': '2', 'LOG_KEEP_DAYS': '3'}
         path = self.root / ENV_FILE
+        path.write_text(''.join(f'{k}={v}\n' for k, v in keys.items()))
         init_env.initialize(self.root)
-        original = path.read_text()
-        self.assertEqual(environment(self.root)['REDIS_PASSWORD'], '')
+        settings = environment(self.root)
+        saved = init_env.entries(path.read_text())
+        clean = {k: v for k, v in os.environ.items() if k not in saved and not k.startswith('COMPOSE_')}
+        cmd = ['docker', 'compose', '--env-file', str(path), '-f', str(ROOT / 'deploy/compose/compose.yaml'),
+               'config', '--format', 'json']
+        services = json.loads(subprocess.check_output(cmd, env=clean))['services']
+        for name in SERVICE_CONFIGS:
+            actual = service_environment(settings, name)
+            self.assertEqual({k: actual[k] for k in keys}, keys)
+            if name in ('worker', 'scheduler'):
+                self.assertEqual(services[name]['build']['target'], 'task')
+        for name in ('web', 'system-command', 'member-command'):
+            self.assertFalse(keys.keys() & service_environment(settings, name).keys())
+        for name, service in services.items():
+            actual = service.get('environment', {})
+            expected = keys if name in SERVICE_CONFIGS or name == 'gateway' else {}
+            self.assertEqual({k: actual[k] for k in keys if k in actual}, expected, name)
+        for key, bad in [('LOG_KEEP_DAYS', '0'), ('LOG_MAX_SIZE_MB', '10241'),
+                         ('LOG_MAX_BACKUPS', '1001'), ('LOG_KEEP_DAYS', '01'), ('LOG_MAX_SIZE_MB', '')]:
+            original = f'{key}={bad}\n'
+            path.write_text(original)
+            with self.assertRaisesRegex(SystemExit, key):
+                init_env.initialize(self.root)
+            self.assertEqual(path.read_text(), original)
+            with self.assertRaisesRegex(SystemExit, key):
+                environment(self.root)
+
+    def test_fresh_redis_password_is_random_and_stable(self):
+        init_env.initialize(self.root)
+        first = (self.root / ENV_FILE).read_bytes()
+        source = environment(self.root)
+        password = source['REDIS_PASSWORD']
+        self.assertRegex(password, r'^[A-Za-z0-9_-]{43}$')
+        for key in ('MYSQL_PASSWORD', 'MEMBER_MYSQL_PASSWORD', 'RABBITMQ_PASSWORD'):
+            self.assertNotEqual(password, source.get(key))
+        if MINI:
+            for name in ('worker', 'scheduler'):
+                self.assertEqual(service_environment(source, name)['QUEUE_PASSWORD'], password)
+        init_env.initialize(self.root)
+        self.assertEqual((self.root / ENV_FILE).read_bytes(), first)
+        other = self.root / 'other'
+        other.mkdir()
+        shutil.copy(self.root / '.env.example', other)
+        init_env.initialize(other)
+        self.assertNotEqual(environment(other)['REDIS_PASSWORD'], password)
+
+    def test_existing_passwordless_redis_stays_passwordless(self):
+        path = self.root / ENV_FILE
+        for original in ('REDIS_PASSWORD=\n', 'ENV_MODE=dev\n', (self.root / '.env.example').read_text()):
+            with self.subTest(original=original.splitlines()[0]):
+                path.write_text(original)
+                init_env.initialize(self.root)
+                source = environment(self.root)
+                self.assertEqual(source['REDIS_PASSWORD'], '')
+                if MINI:
+                    self.assertEqual(source['QUEUE_PASSWORD'], '')
+
+    def test_custom_redis_password_is_preserved_and_scoped_to_redis_clients(self):
+        path = self.root / ENV_FILE
         password = 'cache #$"\\:end'
-        path.write_text(original.replace('REDIS_PASSWORD=\n', f"REDIS_PASSWORD='{password}'\n"))
+        path.write_text(f"REDIS_PASSWORD='{password}'\n")
         init_env.initialize(self.root)
         with patch.dict(os.environ, REDIS_PASSWORD='foreign', QUEUE_PASSWORD='foreign'):
             source = environment(self.root)

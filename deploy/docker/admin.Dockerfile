@@ -1,8 +1,9 @@
-FROM node:24.19.0-bookworm-slim AS build
+FROM --platform=$BUILDPLATFORM node:24.19.0-bookworm-slim AS build
 WORKDIR /src
 RUN npm install --global pnpm@11.15.1
 COPY web/admin/package.json web/admin/pnpm-lock.yaml web/admin/pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=cache,id=goseed-pnpm,target=/pnpm/store \
+    pnpm install --frozen-lockfile --store-dir=/pnpm/store
 COPY web/admin/ ./
 ARG ADMIN_WEB_PATH=/admin
 ARG VITE_PROJECT_NAME

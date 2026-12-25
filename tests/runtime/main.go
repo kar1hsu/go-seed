@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/x509"
 	"fmt"
 	"os"
@@ -78,8 +79,15 @@ func check() error {
 		}
 	}
 	for _, binary := range binaries {
-		if out, err := exec.Command("/app/"+binary, "-h").CombinedOutput(); err != nil {
+		out, err := exec.Command("/app/"+binary, "-h").CombinedOutput()
+		if err != nil {
 			return fmt.Errorf("cannot execute %s without shell: %w (%s)", binary, err, out)
+		}
+		if binary == "probe" {
+			rpc := filepath.Base(filepath.Dir(filepath.Dir(config))) == "rpc"
+			if !bytes.Contains(out, []byte("-http ")) || bytes.Contains(out, []byte("-rpc ")) != rpc {
+				return fmt.Errorf("wrong probe for %s: %s", config, out)
+			}
 		}
 	}
 	fmt.Printf("PASS %s %s: isolated config and commands, nonroot, shellless, CA roots, writable fresh volume\n", config, zone)

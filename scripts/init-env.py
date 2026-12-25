@@ -27,7 +27,8 @@ def initialize(root=ROOT):
     if path.is_symlink():
         raise SystemExit(f'Refusing symlinked {ENV_FILE}.')
     template = (root / '.env.example').read_text()
-    text = path.read_text() if path.exists() else template
+    creating = not path.exists()
+    text = template if creating else path.read_text()
     existing = entries(text)
     defaults, inherited = local_defaults(root, entries(template), existing)
     app_namespace(existing.get('APP_NAMESPACE', defaults['APP_NAMESPACE']))
@@ -36,8 +37,8 @@ def initialize(root=ROOT):
         for key in ('ADMIN_BOOTSTRAP_PASSWORD', 'MYSQL_ROOT_PASSWORD'):
             if not existing.get(key) or existing[key] == defaults[key]:
                 raise SystemExit(f'Set a private {key} outside development before running make init.')
-    validate_local(dict(ADMIN_BOOTSTRAP_PASSWORD=existing.get('ADMIN_BOOTSTRAP_PASSWORD') or defaults['ADMIN_BOOTSTRAP_PASSWORD'],
-                        LOG_GID=existing.get('LOG_GID')))
+    bootstrap = existing.get('ADMIN_BOOTSTRAP_PASSWORD') or defaults['ADMIN_BOOTSTRAP_PASSWORD']
+    validate_local(dict(existing, ADMIN_BOOTSTRAP_PASSWORD=bootstrap))
     settings = {**defaults,
         **{key: secrets.token_urlsafe(32) for key in ('MYSQL_PASSWORD', 'MEMBER_MYSQL_PASSWORD')},
         **{key: secrets.token_urlsafe(48) for key in ('MEMBER_ADMIN_RPC_SECRET', 'MEMBER_APP_RPC_SECRET', 'MEMBER_SYSTEM_RPC_SECRET', 'ADMIN_RPC_SECRET')},
@@ -45,6 +46,9 @@ def initialize(root=ROOT):
         'GRAFANA_ADMIN_PASSWORD': secrets.token_urlsafe(24),
         'ADMIN_COOKIE_SECURE': 'false',
     }
+    # An existing installation may intentionally run Redis without authentication.
+    if creating:
+        settings['REDIS_PASSWORD'] = secrets.token_urlsafe(32)
     fields = {'PublicKey': 'TOKEN_PUBLIC_KEY', 'PrivateKey': 'TOKEN_PRIVATE_KEY', 'RefreshKey': 'REFRESH_KEY'}
     domains = ('ADMIN', 'MEMBER')
     supplied = [{field: existing.get(f'{domain}_{suffix}', '') for field, suffix in fields.items()} for domain in domains]

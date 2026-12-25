@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/kar1hsu/go-seed/pkg/xerr"
@@ -59,10 +60,35 @@ func (s *Auth) Password(ctx context.Context, id uint64, hash string, now time.Ti
 	}
 	return s.db.WithContext(ctx).Model(&model.AdminSession{}).Where("admin_id = ? AND revoked_at IS NULL", id).Update("revoked_at", now).Error
 }
+func (s *Auth) liveSession(ctx context.Context, id uint64, sid string, version uint64, now time.Time) *gorm.DB {
+	return s.db.WithContext(ctx).Table("administrators AS a").
+		Joins("JOIN admin_sessions AS s ON s.admin_id = a.id").
+		Where("a.id = ? AND a.enabled = ? AND a.token_version = ? AND s.id = ? AND s.token_version = ? AND s.revoked_at IS NULL AND s.expires_at > ?", id, true, version, sid, version, now)
+}
+
 func (s *Auth) Current(ctx context.Context, id uint64, sid string, version uint64, now time.Time) (*model.Administrator, error) {
 	var a model.Administrator
-	err := s.db.WithContext(ctx).Table("administrators AS a").Select("a.*").Joins("JOIN admin_sessions AS s ON s.admin_id = a.id").Where("a.id = ? AND a.enabled = ? AND a.token_version = ? AND s.id = ? AND s.token_version = ? AND s.revoked_at IS NULL AND s.expires_at > ?", id, true, version, sid, version, now).Take(&a).Error
+	err := s.liveSession(ctx, id, sid, version, now).Select("a.*").Take(&a).Error
 	return &a, err
+}
+
+// CurrentPolicy checks the live session and policy version in one query.
+// A missing policy row is a storage failure, distinct from an invalid session.
+func (s *Auth) CurrentPolicy(ctx context.Context, id uint64, sid string, version uint64, now time.Time) (*model.Administrator, uint64, error) {
+	var row struct {
+		model.Administrator
+		PolicyVersion *uint64
+	}
+	err := s.liveSession(ctx, id, sid, version, now).
+		Select("a.id, a.username, a.display_name, a.enabled, a.token_version, a.created_at, a.updated_at, p.version AS policy_version").
+		Joins("LEFT JOIN policy_states AS p ON p.id = 1").Take(&row).Error
+	if err != nil {
+		return nil, 0, err
+	}
+	if row.PolicyVersion == nil {
+		return nil, 0, errors.New("missing policy state")
+	}
+	return &row.Administrator, *row.PolicyVersion, nil
 }
 
 func (s *Auth) LockPolicy(ctx context.Context) error {
