@@ -11,7 +11,7 @@ import PageHeader from '../../../components/PageHeader.vue'
 import AdminDialog from '../../../components/AdminDialog.vue'
 import ListPanel from '../../../components/ListPanel.vue'
 import { randomUUID } from '../../../lib/random'
-import { ref, watch } from 'vue'
+import { onActivated, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ElButton,
@@ -61,20 +61,19 @@ function taskId(value: unknown) {
   return typeof value === 'string' && /^[1-9]\d{0,19}$/.test(value) ? value : ''
 }
 query.keyword = filters.keyword = taskId(route.query.taskId)
-watch(
-  () => route.query.taskId,
-  (value) => {
-    const id = taskId(value)
-    if (id) {
-      filters.status = ''
-      filters.keyword = id
-      search()
-    }
-  },
-)
+// A schedule link may reuse the same URL after a manual search. Ordinary
+// tab switches carry no schedule state and keep their cached filters.
+onActivated(() => {
+  if (!router.options.history.state.fromSchedule) return
+  const id = taskId(route.query.taskId)
+  if (!id) return
+  filters.keyword = id
+  filters.status = ''
+  search()
+})
 function resetSearch() {
   if (route.query.taskId) void router.replace({ path: route.path })
-  reset()
+  else reset()
 }
 const creating = ref(false),
   requestKey = ref(''),

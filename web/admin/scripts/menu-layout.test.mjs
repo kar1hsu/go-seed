@@ -4,18 +4,27 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { createPinia, setActivePinia } from 'pinia'
+import { reactive } from 'vue'
+import {
+  createMemoryHistory,
+  createRouter,
+  isNavigationFailure,
+  NavigationFailureType,
+} from 'vue-router'
 
 const server = await createServer({
   root: fileURLToPath(new URL('../', import.meta.url)),
   configFile: false,
   optimizeDeps: { noDiscovery: true, include: [] },
-  server: { middlewareMode: true, hmr: false },
+  server: { middlewareMode: true, hmr: false, ws: false },
   appType: 'custom',
 })
 try {
   const { presentationGroups, pageComponents, shortcut } =
     await server.ssrLoadModule('/src/router/menu-layout.ts')
-  const { guard } = await server.ssrLoadModule('/src/router/guard.ts')
+  const { guard, installAccessGuard } = await server.ssrLoadModule(
+    '/src/router/guard.ts',
+  )
   const { useAuthStore } = await server.ssrLoadModule(
     '/src/features/auth/store.ts',
   )
@@ -230,6 +239,57 @@ try {
         '/forbidden',
       )
   })
+  for (const action of ['navigate', 'repeat', 'race']) {
+    await test(`a late denial cannot override the latest route (${action})`, async () => {
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          { path: '/forbidden', name: 'forbidden', component: {} },
+          {
+            path: '/:pathMatch(.*)*',
+            name: 'workspace',
+            component: {},
+            meta: { requiresAuth: true },
+          },
+        ],
+      })
+      const auth = reactive({
+        admin: { id: '1' },
+        navigation: tree,
+        permissions: [page.permission, 'files.list.read'],
+        has: (code) => auth.permissions.includes(code),
+        restore: async () => {},
+        current: async () => {},
+      })
+      installAccessGuard(router, auth, assert.fail)
+      await router.push('/files')
+      const started = Promise.withResolvers()
+      const response = Promise.withResolvers()
+      auth.current = async () => {
+        started.resolve()
+        await response.promise
+      }
+      const first = router.push(page.path)
+      await started.promise
+      auth.current = async () => {}
+      const latest = action === 'repeat' ? '/files' : '/files?page=2'
+      const second = router.push(latest)
+      // In the race case the first check finishes before the second guard starts.
+      if (action !== 'race') await second
+      auth.permissions = ['files.list.read']
+      response.resolve()
+      const result = await second
+      if (action === 'repeat')
+        assert.ok(isNavigationFailure(result, NavigationFailureType.duplicated))
+      else assert.equal(result, undefined)
+      assert.ok(
+        isNavigationFailure(await first, NavigationFailureType.cancelled),
+      )
+      assert.equal(router.currentRoute.value.fullPath, latest)
+      await router.push(page.path)
+      assert.equal(router.currentRoute.value.path, '/forbidden')
+    })
+  }
   await test('saved navigation comes from the session and never reverts to an older version', async () => {
     setActivePinia(createPinia())
     const auth = useAuthStore()
@@ -322,6 +382,58 @@ try {
     assert.equal(viewport.scrollTop, 67)
     revealMenuItem(viewport, box(0, 0))
     assert.equal(viewport.scrollTop, 67)
+  })
+  await test('hover and visit share the same module promise and failures allow retry', async () => {
+    const { pageLoader } = await server.ssrLoadModule(
+      '/src/router/menu-layout.ts',
+    )
+    const page = {}
+    let calls = 0
+    const load = pageLoader(async () => {
+      if (++calls === 1) throw new Error('offline')
+      return { default: page }
+    })
+    const first = load()
+    assert.equal(load(), first)
+    await assert.rejects(first, /offline/)
+    assert.equal(await load(), page)
+    assert.equal(await load(), page)
+    assert.equal(calls, 2)
+  })
+  await test('session tabs are per admin and storage failure leaves navigation usable', async (t) => {
+    const { readTabs, saveTabs } = await server.ssrLoadModule(
+      '/src/layouts/tab-session.ts',
+    )
+    const data = new Map()
+    t.after(() => {
+      delete globalThis.sessionStorage
+    })
+    Object.defineProperty(globalThis, 'sessionStorage', {
+      configurable: true,
+      value: {
+        getItem: (k) => data.get(k),
+        setItem: (k, v) => data.set(k, v),
+        removeItem: (k) => data.delete(k),
+      },
+    })
+    saveTabs('1', ['/', '/a'])
+    assert.deepEqual(readTabs('2'), [])
+    assert.deepEqual(readTabs('1'), ['/', '/a'])
+    const key = [...data.keys()][0]
+    for (const value of ['{', 'false', '{}', '[null, true, 1]']) {
+      data.set(key, value)
+      assert.deepEqual(readTabs('1'), [])
+    }
+    saveTabs('1', [])
+    assert.equal(data.size, 0)
+    Object.defineProperty(globalThis, 'sessionStorage', {
+      configurable: true,
+      get() {
+        throw new Error('blocked')
+      },
+    })
+    saveTabs('1', ['/a'])
+    assert.deepEqual(readTabs('1'), [])
   })
   await test('arrows disappear when tabs fit, even while controls still occupy space', () => {
     assert.deepEqual(tabScrollState(520, 600, 0, 0), {

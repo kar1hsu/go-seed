@@ -7,7 +7,8 @@ import { localInterval, type DateRange } from '../../../lib/date-range'
 import PageHeader from '../../../components/PageHeader.vue'
 import AdminDialog from '../../../components/AdminDialog.vue'
 import ListPanel from '../../../components/ListPanel.vue'
-import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
+import { usePageLoad } from '../../../composables/use-page-load'
 import {
   ElButton,
   ElDescriptions,
@@ -44,11 +45,13 @@ const {
   detailLoading,
   detailError,
   selectedId,
-  load,
+  load: read,
   open,
   close,
+  invalidate,
   clear,
 } = createAuditState()
+const load = usePageLoad(loading, read, invalidate)
 const filters = reactive({ keyword: '', action: '', traceId: '', actorId: '' })
 const dates = ref<DateRange | null>(null)
 const actorLabel = ref('')
@@ -96,8 +99,6 @@ watch(
     if (auth.has('system.audit.read')) void load()
   },
 )
-onMounted(load)
-onBeforeUnmount(clear)
 function targetName(type: string) {
   return (
     (

@@ -288,7 +288,7 @@ function rowActions(row: Setting) {
     :model-value="!!preview"
     :title="preview ? `${preview.name} · JSON 配置值` : 'JSON 配置值'"
     width="600px"
-    @close="preview = null"
+    @update:model-value="preview = null"
   >
     <pre v-if="preview" class="code-block json-preview" tabindex="0">{{
       formatSettingJson(preview.value)

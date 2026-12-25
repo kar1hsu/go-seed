@@ -1,3 +1,8 @@
+import type { InjectionKey } from 'vue'
+
+// The set belongs to one page instance, never to the whole application.
+export const tabEditors: InjectionKey<Set<symbol>> = Symbol('tabEditors')
+
 export type CloseAction = 'close' | 'others' | 'right' | 'all'
 
 // The workbench stays pinned. Closing a background tab never changes the active page.

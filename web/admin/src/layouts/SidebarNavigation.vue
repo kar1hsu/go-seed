@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import {
   ElMenu,
   ElSubMenu,
@@ -10,17 +10,37 @@ import {
   type MenuInstance,
   type ScrollbarInstance,
 } from 'element-plus'
-import type { PresentationGroup } from '../router/menu-layout'
+import type { MenuPage, PresentationGroup } from '../router/menu-layout'
 import { revealMenuItem } from './sidebar-scroll'
 
-const props = defineProps<{ collapsed: boolean; groups: PresentationGroup[] }>()
+const props = defineProps<{
+  collapsed: boolean
+  groups: PresentationGroup[]
+  destination: (path: string) => string
+}>()
 const emit = defineEmits<{ navigate: [] }>()
 const route = useRoute()
-const router = useRouter()
-function navigate(path: string) {
-  emit('navigate')
-  void router.push(path)
+function activate(event: KeyboardEvent) {
+  const item = event.currentTarget
+  if (event.repeat || !(item instanceof HTMLElement)) return
+  // Element Plus binds the expand/collapse click to the group title.
+  const title = item.querySelector<HTMLElement>(':scope > .el-sub-menu__title')
+  if (title) title.click()
+  else item.click()
 }
+let preload: ReturnType<typeof setTimeout> | undefined
+function cancelPreload() {
+  clearTimeout(preload)
+}
+function warm(item: MenuPage) {
+  cancelPreload()
+  if (item.path === route.path) return
+  preload = setTimeout(() => {
+    // Only fetch the bundled module. Report failures on an actual visit.
+    void item.load().catch(() => {})
+  }, 100)
+}
+onBeforeUnmount(cancelPreload)
 const menu = ref<MenuInstance>()
 const scrollbar = ref<ScrollbarInstance>()
 function revealActive() {
@@ -120,20 +140,23 @@ watch(
     >
       <ElMenu
         ref="menu"
+        router
         :default-active="route.path"
         :default-openeds="opened"
         :collapse="collapsed"
         :collapse-transition="false"
         @open="(group) => change(group, true)"
         @close="(group) => change(group, false)"
-        @select="navigate"
+        @select="emit('navigate')"
       >
         <ElSubMenu
           v-for="group in groups"
           :key="group.id"
           :index="group.id"
           :title="collapsed ? group.title : undefined"
+          :tabindex="collapsed ? undefined : 0"
           popper-class="sidebar-submenu"
+          @keydown.enter.space.self.prevent="activate"
         >
           <template #title
             ><ElIcon><component :is="group.icon" /></ElIcon
@@ -143,7 +166,14 @@ watch(
             v-for="item in group.items"
             :key="item.path"
             :index="item.path"
+            :route="destination(item.path)"
             :aria-current="route.path === item.path ? 'page' : undefined"
+            tabindex="0"
+            @keydown.enter.space.prevent="activate"
+            @mouseenter="warm(item)"
+            @mouseleave="cancelPreload"
+            @focusin="warm(item)"
+            @focusout="cancelPreload"
           >
             <ElIcon><component :is="item.icon" /></ElIcon
             ><span>{{ item.title }}</span>

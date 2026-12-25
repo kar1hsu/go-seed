@@ -84,6 +84,7 @@ export function useManagementAccess(
       () => auth.permissions,
       () => auth.superAdmin,
       () => auth.policyVersion,
+      () => auth.roles.join('\n'),
     ],
     async ([owner], [previous, previousPermissions]) => {
       if (

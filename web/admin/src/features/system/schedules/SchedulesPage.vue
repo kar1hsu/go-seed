@@ -15,7 +15,8 @@ import PageHeader from '../../../components/PageHeader.vue'
 import AdminDialog from '../../../components/AdminDialog.vue'
 import ListPanel from '../../../components/ListPanel.vue'
 import StatusIndicator from '../../../components/StatusIndicator.vue'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { usePagePoll } from '../../../composables/use-page-poll'
 import { RouterLink } from 'vue-router'
 import {
   ElButton,
@@ -68,25 +69,17 @@ const {
   onPageChange,
   search,
   reset,
-} = useList<Schedule>(async (query) => {
+} = useList<Schedule>(async (query, current) => {
   const result = await schedules.list(query)
-  timezone.value = result.timezone
-  kinds.value = result.kinds
+  if (current()) {
+    timezone.value = result.timezone
+    kinds.value = result.kinds
+  }
   return result
 })
-const timer = ref<ReturnType<typeof setInterval>>()
-onMounted(() => {
-  timer.value = setInterval(() => {
-    if (
-      !busy.value &&
-      !dialog.value &&
-      !loading.value &&
-      document.visibilityState === 'visible'
-    )
-      void load()
-  }, 10000)
+usePagePoll(10000, () => {
+  if (!busy.value && !dialog.value && !loading.value) void load()
 })
-onBeforeUnmount(() => clearInterval(timer.value))
 const selected = ref<Schedule | null>(null),
   dialog = ref(false),
   busy = ref(false),
@@ -332,7 +325,11 @@ function rowActions(row: Schedule) {
         <RouterLink
           class="action-link"
           v-if="row.lastTaskId && tasksPath"
-          :to="{ path: tasksPath, query: { taskId: row.lastTaskId } }"
+          :to="{
+            path: tasksPath,
+            query: { taskId: row.lastTaskId },
+            state: { fromSchedule: true },
+          }"
           >#{{ row.lastTaskId }}
           {{ stateLabel(row.lastStatus, 'task') }}</RouterLink
         >
