@@ -3,7 +3,10 @@ import type { Query } from '../lib/list-query'
 import { usePagedList } from './use-paged-list'
 
 export function useList<T>(
-  request: (query: Query) => Promise<{ items: T[]; total: number }>,
+  request: (
+    query: Query,
+    current: () => boolean,
+  ) => Promise<{ items: T[]; total: number }>,
 ) {
   const query = reactive<Query>({
     page: 1,

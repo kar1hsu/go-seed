@@ -5,14 +5,8 @@ import ActionColumn, {
 import PageHeader from '../../../components/PageHeader.vue'
 import AdminDialog from '../../../components/AdminDialog.vue'
 import StatusIndicator from '../../../components/StatusIndicator.vue'
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  shallowRef,
-  watch,
-} from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { usePageLoad } from '../../../composables/use-page-load'
 import {
   Plus,
   RefreshRight,
@@ -158,7 +152,11 @@ function received(data: MenuTree) {
     ? data.groups.map((group) => group.id)
     : expanded.value.filter((id) => expandable.value.includes(id))
 }
-async function load() {
+const load = usePageLoad(loading, read, () => {
+  sequence++
+  loading.value = false
+})
+async function read() {
   const request = ++sequence
   error.value = ''
   loading.value = true
@@ -354,6 +352,19 @@ async function move(row: MenuRow, target: MenuRow) {
 
 watch([canSort, tree], clearDrag)
 
+watch(
+  () => auth.permissions,
+  (_, previous) => {
+    if (!form.value) return
+    const writable = editing.value ? canEdit.value : canCreate.value
+    if (
+      !writable ||
+      (previous.includes('system.menu.manage') && !canConfigure.value)
+    )
+      form.value = undefined
+  },
+)
+
 async function save() {
   if (!form.value || saving.value || stale.value) return
   const body = {
@@ -428,10 +439,6 @@ watch(
     if (!open && stale.value && !saving.value) void load()
   },
 )
-onMounted(load)
-onBeforeUnmount(() => {
-  sequence++
-})
 </script>
 
 <template>

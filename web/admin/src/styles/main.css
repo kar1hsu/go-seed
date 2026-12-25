@@ -239,6 +239,7 @@ p {
 .side-menu .el-sub-menu.is-active > .el-sub-menu__title > .el-icon:first-child {
   color: var(--ui-accent);
 }
+.side-menu .el-sub-menu:focus-visible > .el-sub-menu__title,
 .side-menu :is(.el-sub-menu__title, .el-menu-item):focus-visible,
 .sidebar-submenu .el-menu-item:focus-visible {
   outline: 2px solid var(--ui-accent-edge);

@@ -1,9 +1,13 @@
-import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
 import { requestFailure, type Notice } from '../components/request-failure'
+import { usePageLoad } from './use-page-load'
 
 export function usePagedList<T, Q extends { page: number; pageSize: number }>(
   query: Q,
-  request: (query: Q) => Promise<{ items: T[]; total: number }>,
+  request: (
+    query: Q,
+    current: () => boolean,
+  ) => Promise<{ items: T[]; total: number }>,
 ) {
   const items = shallowRef<T[]>([])
   const total = ref(0)
@@ -11,6 +15,10 @@ export function usePagedList<T, Q extends { page: number; pageSize: number }>(
   const error = ref<Notice>('')
   let sequence = 0
   let previousQuery = ''
+  const load = usePageLoad(loading, read, () => {
+    sequence++
+    loading.value = false
+  })
 
   // Updating the page from search/reset or a deletion also fires the pager's
   // change event. Only ignore that echo. Saves, retries and permission changes
@@ -18,14 +26,15 @@ export function usePagedList<T, Q extends { page: number; pageSize: number }>(
   function onPageChange() {
     if (previousQuery !== JSON.stringify(query)) return load()
   }
-  async function load(): Promise<void> {
+  async function read(): Promise<void> {
     const attempt = ++sequence
+    const current = () => sequence === attempt
     previousQuery = JSON.stringify(query)
     loading.value = true
     error.value = ''
     try {
-      const result = await request({ ...query })
-      if (sequence !== attempt) return
+      const result = await request({ ...query }, current)
+      if (!current()) return
       items.value = result.items
       total.value = result.total
       const lastPage = Math.max(1, Math.ceil(result.total / query.pageSize))
@@ -36,17 +45,13 @@ export function usePagedList<T, Q extends { page: number; pageSize: number }>(
         else await load()
       }
     } catch (cause) {
-      if (sequence === attempt) {
+      if (current()) {
         items.value = []
         error.value = requestFailure(cause)
       }
     } finally {
-      if (sequence === attempt) loading.value = false
+      if (current()) loading.value = false
     }
   }
-  onMounted(load)
-  onBeforeUnmount(() => {
-    sequence++
-  })
   return { query, items, total, loading, error, load, onPageChange }
 }

@@ -1,7 +1,6 @@
-import { defineAsyncComponent, type Component } from 'vue'
+import type { Component } from 'vue'
 import type { components } from '../api/generated/schema'
 import { menuIcon } from './navigation'
-import { pageLoadError } from './page-error'
 
 type MenuTree = components['schemas']['MenuTree']
 
@@ -11,16 +10,21 @@ const modules = import.meta.glob<{ default: Component }>([
   '!../features/auth/pages/LoginPage.vue',
   '!../features/auth/pages/ForbiddenPage.vue',
 ])
+// Hover and rendering share one import. A failed preload must not prevent retry.
+export function pageLoader(load: () => Promise<{ default: Component }>) {
+  let pending: Promise<Component> | undefined
+  return () =>
+    (pending ??= load()
+      .then((module) => module.default)
+      .catch((error) => {
+        pending = undefined
+        throw error
+      }))
+}
 const views = new Map(
   Object.entries(modules).map(([file, load]) => [
     file.slice('../features/'.length, -4),
-    defineAsyncComponent({
-      loader: load,
-      onError(error, _retry, fail) {
-        pageLoadError(error)
-        fail()
-      },
-    }),
+    pageLoader(load),
   ]),
 )
 export const pageComponents = [...views.keys()].sort()
@@ -37,9 +41,9 @@ export function presentationGroups(
       hidden: group.hidden,
       icon: menuIcon(group.icon),
       items: group.pages.flatMap((page) => {
-        const view = views.get(page.component)
+        const load = views.get(page.component)
         if (
-          !view ||
+          !load ||
           !page.path ||
           !page.active ||
           !page.enabled ||
@@ -47,7 +51,7 @@ export function presentationGroups(
         )
           return []
         return [
-          { ...page, group: group.title, icon: menuIcon(page.icon), view },
+          { ...page, group: group.title, icon: menuIcon(page.icon), load },
         ]
       }),
     }))
@@ -55,6 +59,7 @@ export function presentationGroups(
 }
 
 export type PresentationGroup = ReturnType<typeof presentationGroups>[number]
+export type MenuPage = PresentationGroup['items'][number]
 
 export function shortcut(tree: MenuTree | null, component: string) {
   for (const group of tree?.groups || []) {

@@ -1,7 +1,9 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+import { ElMessage } from 'element-plus'
 import App from './app/App.vue'
 import { router } from './router'
+import { installAccessGuard } from './router/guard'
 import { api } from './lib/http'
 import { useAuthStore } from './features/auth/store'
 import { authMiddleware } from './features/auth/middleware'
@@ -12,6 +14,7 @@ const app = createApp(App)
 const pinia = createPinia()
 app.use(pinia)
 const auth = useAuthStore(pinia)
+installAccessGuard(router, auth, (message) => ElMessage.error(message))
 api.use(
   authMiddleware(auth, () => {
     if (router.currentRoute.value.meta.requiresAuth)

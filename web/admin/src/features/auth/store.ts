@@ -127,6 +127,13 @@ export const useAuthStore = defineStore('auth', () => {
     channel?.postMessage('logout')
   }
 
+  // Refresh rotates the token within a login. Even a login with the same
+  // administrator ID starts a different session.
+  function captureSession() {
+    const epoch = sessionEpoch
+    return () => epoch === sessionEpoch
+  }
+
   async function refresh(): Promise<boolean> {
     if (refreshPromise) return refreshPromise
     const epoch = sessionEpoch
@@ -153,6 +160,12 @@ export const useAuthStore = defineStore('auth', () => {
           error?.code,
           error?.traceId,
         )
+      // Another window may have signed in as a different administrator.
+      // Never resume this account's pending request with their cookie.
+      if (admin.value && data.data.admin.id !== admin.value.id) {
+        clear()
+        return false
+      }
       rememberRetry('')
       setSession(data.data, response, started)
       return true
@@ -194,21 +207,31 @@ export const useAuthStore = defineStore('auth', () => {
           error?.code,
           error?.traceId,
         )
-      sessionEpoch++
-      navigation.value = null
-      policyVersion.value = ''
-      rememberRetry('')
+      clear()
       setSession(data.data, response, started)
     })
   }
   async function current() {
-    const token = await ensureAccess()
     const epoch = sessionEpoch
-    const { data, error, response } = await api.GET('/admin-api/v1/auth/me', {
-      headers: { Authorization: `Bearer ${token}` },
+    const token = await ensureAccess().catch((cause) => {
+      // A superseded refresh must not expire a subsequent login.
+      if (epoch === sessionEpoch || !admin.value) throw cause
     })
-    // A delayed poll must not restore a signed-out session or overwrite a newer login.
     if (epoch !== sessionEpoch) return
+    const result = await api
+      .GET('/admin-api/v1/auth/me', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .catch((cause) => {
+        if (epoch === sessionEpoch) throw cause
+      })
+    // A delayed poll must not restore a signed-out session or overwrite a newer login.
+    if (!result || epoch !== sessionEpoch) return
+    const { data, error, response } = result
+    // The one allowed retry can itself be overtaken by another rotation.
+    // Cancel this navigation without treating the stale 401 as a logout.
+    if (response.status === 401 && token !== accessToken.value)
+      throw new APIError('会话已更新，请重试', 100503, error?.traceId)
     if (!response.ok || error || !data)
       throw new APIError(
         error?.message || '会话已失效',
@@ -291,6 +314,7 @@ export const useAuthStore = defineStore('auth', () => {
     connectionError,
     clear,
     sync,
+    captureSession,
     restore,
     ensureAccess,
     recover,

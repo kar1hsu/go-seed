@@ -41,9 +41,7 @@ function reset() {
   keyword.value = ''
   outcome.value = 'all'
 }
-onMounted(() => {
-  if (!state.checkedAt) void state.refresh()
-})
+onMounted(() => void state.refresh())
 </script>
 <template>
   <PageHeader
