@@ -29,7 +29,19 @@ def check_log_group(gid, *, archive=False):
         raise SystemExit(f'LOG_GID is unavailable to the current user. Set a local non-root group in {ENV_FILE}.')
 
 
+LOG_LIMITS = {'LOG_MAX_SIZE_MB': 10240, 'LOG_MAX_BACKUPS': 1000, 'LOG_KEEP_DAYS': 3650}
+
+
+def validate_log_limits(settings):
+    for key, maximum in LOG_LIMITS.items():
+        if key in settings:
+            value = settings[key]
+            if not re.fullmatch(r'[1-9][0-9]{0,4}', value) or int(value) > maximum:
+                raise SystemExit(f'{key} must be 1..{maximum}.')
+
+
 def validate_local(settings, *, archive=False):
+    validate_log_limits(settings)
     password = settings['ADMIN_BOOTSTRAP_PASSWORD']
     if len(password) < 8 or len(password.encode('utf-8')) > 72 or '\0' in password:
         raise SystemExit('ADMIN_BOOTSTRAP_PASSWORD must contain at least 8 characters and at most 72 UTF-8 bytes.')
@@ -48,6 +60,7 @@ def environment(root=Path(__file__).resolve().parents[1]):
         raise SystemExit(f'Missing {ENV_FILE}. Run make init.')
     saved = entries(path.read_text())
     env = {**os.environ, **entries((root / '.env.example').read_text()), **saved}
+    validate_log_limits(env)
     env['PROJECT_NAME'] = project_name(root, saved, os.getenv('PROJECT_NAME', ''))
     validate_prefix(env['INGRESS_PREFIX'])
     app_namespace(env['APP_NAMESPACE'])
@@ -77,7 +90,9 @@ def service_environment(source, service, extra=()):
     else:
         config_service = service.replace('-command', '-rpc')
         required = set(re.findall(r'\$\{([A-Z][A-Z0-9_]*)\}', (root / SERVICE_CONFIGS[config_service]).read_text()))
-        if service.endswith('-command'):
+        if not service.endswith('-command'):
+            required.update(LOG_LIMITS)
+        else:
             # The shared YAML is interpolated before decoding the MySQL-only
             # command config. Keep public address fields so Host:Port remains
             # valid YAML, while withholding runtime signing/service secrets.

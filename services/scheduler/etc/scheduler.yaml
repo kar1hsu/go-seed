@@ -9,11 +9,6 @@ Log:
   Mode: ${LOG_MODE}
   Encoding: json
   Path: logs/scheduler/${HOSTNAME}
-  Rotation: size
-  MaxSize: 20
-  MaxBackups: 4
-  KeepDays: 7
-  FileTimeFormat: "20060102-150405.000"
 Cache:
   Host: ${REDIS_HOST}:${REDIS_PORT}
   Type: node

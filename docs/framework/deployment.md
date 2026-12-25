@@ -45,9 +45,15 @@
 
 恢复后 `.data/deployment.previous.json` 保留上一组数据的记录。项目命令按需生成 `.data/compose-existing.yaml` 来选择卷及复用旧资源标签，无需手工编辑。
 
+## 镜像构建
+
+使用支持 Dockerfile 1.19 语法的 BuildKit。Go 和前端构建阶段在构建主机架构上运行，Go 用 `TARGETOS`、`TARGETARCH` 交叉编译。依赖清单不变时可复用下载层，BuildKit 还会缓存 Go 编译结果和 pnpm store。
+
+Compose 为 worker 和 scheduler 选择 `task` 构建目标。手动构建时指定 `--target task` 和 `--build-arg SERVICE_PATH=services/worker` 或 `services/scheduler`。任务镜像只复制共享包、领域实现和当前进程的代码，新增任务的依赖应放在领域包内，避免引入 API、RPC 入口和管理命令。API 与任务镜像的探针只支持 HTTP，RPC 镜像和宿主机 `bin/probe` 同时支持 HTTP 和 RPC。
+
 ## Redis 密码
 
-在 `.env` 设置 `REDIS_PASSWORD`，默认留空。含空格、`#` 或 `$` 的密码用单引号包裹。生产环境请使用独立随机密码，限制 Redis 网络访问，勿将密码保存到后台系统配置。
+`make init` 或 `make up` 首次创建 `.env` 时会自动生成 `REDIS_PASSWORD`。若文件已存在，初始化保留已有密码，缺少该项或值为空时沿用无密码模式。手动复制 `.env.example` 的环境也遵循此规则。含空格、`#` 或 `$` 的密码用单引号包裹。生产环境请使用独立随机密码，限制 Redis 网络访问，勿将密码保存到后台系统配置。
 
 Compose 会为 Redis 默认用户配置[密码认证](https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/)，健康检查自动使用 [REDISCLI_AUTH](https://redis.io/docs/latest/develop/tools/cli/)。system-rpc、member-rpc 和 scheduler 使用同一个 Redis 密码。worker 连接 RabbitMQ，使用独立的 RabbitMQ 凭证。
 

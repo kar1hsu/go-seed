@@ -7,6 +7,7 @@ import (
 	"context"
 	"flag"
 	"github.com/kar1hsu/go-seed/pkg/clientip"
+	"github.com/kar1hsu/go-seed/pkg/logpolicy"
 	"github.com/kar1hsu/go-seed/pkg/timezone"
 	"log"
 
@@ -32,6 +33,11 @@ func main() {
 
 	var c config.Config
 	conf.MustLoad(*configFile, &c, conf.UseEnv())
+	stopLogs, err := logpolicy.Configure(&c.Log)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer stopLogs()
 	httpx.SetErrorHandlerCtx(xhttp.ErrorHandler)
 
 	c.Middlewares.Log = false // Never log authentication request bodies.

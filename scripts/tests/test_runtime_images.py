@@ -14,6 +14,17 @@ spec.loader.exec_module(runtime)
 
 
 class RuntimeImageTests(unittest.TestCase):
+    def test_select_task_stage_only_for_worker_and_scheduler(self):
+        for name, config in runtime.SERVICE_CONFIGS.items():
+            with self.subTest(name=name), patch('subprocess.check_output', side_effect=['', 'mine', 'mine']), \
+                    patch('subprocess.run') as run:
+                path = Path(config).parent.parent.as_posix()
+                with runtime.runtime_image(path):
+                    build = run.call_args.args[0]
+                    target = 'task' if name in ('worker', 'scheduler') else 'backend'
+                    self.assertEqual(build[build.index('--target') + 1], target)
+                    self.assertIn('SERVICE_PATH=' + path, build)
+
     def test_remove_only_owned_tag_after_success_or_failure(self):
         for failure in ('none', 'build', 'verify'):
             with self.subTest(failure=failure), patch('subprocess.check_output') as lookup, \
