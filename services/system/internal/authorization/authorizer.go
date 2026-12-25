@@ -3,6 +3,7 @@ package authorization
 import (
 	"context"
 	"errors"
+	"slices"
 	"sort"
 	"strconv"
 	"sync"
@@ -23,7 +24,18 @@ import (
 type Policy struct {
 	Snapshot *repository.PolicySnapshot
 	enforcer *casbin.SyncedEnforcer
+	users    sync.Map // admin ID -> *grantEntry, discarded with this policy version
 }
+
+// Only grants are stable across requests. Never retain an account or a session here.
+type grantEntry struct {
+	once        sync.Once
+	err         error
+	roles       []string
+	permissions []string
+	superAdmin  bool
+}
+
 type Access struct {
 	Admin       *model.Administrator
 	Permissions []string
@@ -49,14 +61,14 @@ func (a *Authorizer) Current(ctx context.Context, tx *repository.RBAC, raw strin
 		return nil, xerr.New(codes.Unauthenticated)
 	}
 	id, _ := strconv.ParseUint(claims.Subject, 10, 64)
-	admin, err := tx.Auth().Current(ctx, id, claims.SessionID, claims.Version, time.Now().UTC())
+	admin, version, err := tx.Auth().CurrentPolicy(ctx, id, claims.SessionID, claims.Version, time.Now().UTC())
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, xerr.New(codes.Unauthenticated)
 	}
 	if err != nil {
 		return nil, err
 	}
-	return a.access(ctx, tx, admin)
+	return a.access(ctx, tx, admin, version)
 }
 
 // Deferred rechecks current account status and policy without storing or extending a login token.
@@ -71,43 +83,72 @@ func (a *Authorizer) Deferred(ctx context.Context, tx *repository.RBAC, id uint6
 	if !admin.Enabled {
 		return nil, xerr.New(codes.PermissionDenied)
 	}
-	return a.access(ctx, tx, admin)
-}
-func (a *Authorizer) access(ctx context.Context, tx *repository.RBAC, admin *model.Administrator) (*Access, error) {
 	version, err := tx.Version(ctx)
 	if err != nil {
 		return nil, err
 	}
+	return a.access(ctx, tx, admin, version)
+}
+
+func (a *Authorizer) access(ctx context.Context, tx *repository.RBAC, admin *model.Administrator, version uint64) (*Access, error) {
 	policy := a.policy.Load()
 	if policy == nil || policy.Snapshot.Version != version {
+		var err error
 		policy, err = a.load(ctx, tx, version)
 		if err != nil {
 			return nil, err
 		}
 	}
-	access := &Access{Admin: admin, Permissions: []string{}, Roles: []string{}, Policy: policy}
-	for _, role := range policy.RolesFor(admin.ID) {
+	grants, err := policy.grantsFor(admin.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &Access{
+		Admin: admin, Policy: policy, SuperAdmin: grants.superAdmin,
+		Roles: slices.Clone(grants.roles), Permissions: slices.Clone(grants.permissions),
+	}, nil
+}
+
+func (p *Policy) grantsFor(id uint64) (*grantEntry, error) {
+	value, ok := p.users.Load(id)
+	if !ok {
+		value, _ = p.users.LoadOrStore(id, &grantEntry{roles: []string{}, permissions: []string{}})
+	}
+	grants := value.(*grantEntry)
+	grants.once.Do(func() { grants.err = p.compute(id, grants) })
+	if grants.err != nil {
+		// A later request can retry without a racing waiter deleting its result.
+		p.users.CompareAndDelete(id, grants)
+		return nil, grants.err
+	}
+	return grants, nil
+}
+
+func (p *Policy) compute(id uint64, grants *grantEntry) error {
+	for _, role := range p.RolesFor(id) {
 		if role.Enabled {
-			access.Roles = append(access.Roles, role.Code)
-			access.SuperAdmin = access.SuperAdmin || role.BuiltIn && role.Code == resources.SuperRole
+			grants.roles = append(grants.roles, role.Code)
+			grants.superAdmin = grants.superAdmin || role.BuiltIn && role.Code == resources.SuperRole
 		}
 	}
-	for _, permission := range policy.Snapshot.Menus {
+	key := userKey(id)
+	for _, permission := range p.Snapshot.Menus {
 		if !permission.Active || permission.Permission == "" {
 			continue
 		}
-		ok, err := policy.enforcer.Enforce(userKey(admin.ID), permission.Permission)
+		ok, err := p.enforcer.Enforce(key, permission.Permission)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if ok {
-			access.Permissions = append(access.Permissions, permission.Permission)
+			grants.permissions = append(grants.permissions, permission.Permission)
 		}
 	}
-	sort.Strings(access.Roles)
-	sort.Strings(access.Permissions)
-	return access, nil
+	sort.Strings(grants.roles)
+	sort.Strings(grants.permissions)
+	return nil
 }
+
 func (a *Authorizer) load(ctx context.Context, tx *repository.RBAC, version uint64) (*Policy, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -118,6 +159,17 @@ func (a *Authorizer) load(ctx context.Context, tx *repository.RBAC, version uint
 	if err != nil {
 		return nil, err
 	}
+	p, err := newPolicy(snapshot)
+	if err != nil {
+		return nil, err
+	}
+	if current := a.policy.Load(); current == nil || current.Snapshot.Version <= snapshot.Version {
+		a.policy.Store(p)
+	}
+	return p, nil
+}
+
+func newPolicy(snapshot *repository.PolicySnapshot) (*Policy, error) {
 	m, err := casbinmodel.NewModelFromString(resources.CasbinModel)
 	if err != nil {
 		return nil, err
@@ -142,9 +194,6 @@ func (a *Authorizer) load(ctx context.Context, tx *repository.RBAC, version uint
 		if _, err = e.AddGroupingPolicy(userKey(member.AdminID), roleKey(member.RoleID)); err != nil {
 			return nil, err
 		}
-	}
-	if current := a.policy.Load(); current == nil || current.Snapshot.Version <= snapshot.Version {
-		a.policy.Store(p)
 	}
 	return p, nil
 }

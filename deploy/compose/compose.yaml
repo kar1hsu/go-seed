@@ -12,6 +12,10 @@ x-app-logs: &app-logs
 
 x-timezone-env: &timezone-env
   TZ: ${TZ-Asia/Shanghai}
+x-log-env: &log-env
+  LOG_MAX_SIZE_MB: ${LOG_MAX_SIZE_MB-20}
+  LOG_MAX_BACKUPS: ${LOG_MAX_BACKUPS-4}
+  LOG_KEEP_DAYS: ${LOG_KEEP_DAYS-7}
 x-tls-env: &tls-env
   RPC_TLS_CA: ${RPC_TLS_CA:-}
   SYSTEM_RPC_TLS_NAME: ${SYSTEM_RPC_TLS_NAME:-}
@@ -119,7 +123,7 @@ services:
       OTEL_ENDPOINT: ${COMPOSE_OTEL_ENDPOINT:-}
       APP_NAMESPACE: ${APP_NAMESPACE:-app}
       ENV_MODE: ${ENV_MODE:-dev}
-      <<: [*timezone-env, *storage-env, *tls-env]
+      <<: [*timezone-env, *log-env, *storage-env, *tls-env]
       ADMIN_TOKEN_PUBLIC_KEY: ${ADMIN_TOKEN_PUBLIC_KEY:?run make init}
       ADMIN_TOKEN_PRIVATE_KEY: ${ADMIN_TOKEN_PRIVATE_KEY:?run make init}
       ADMIN_REFRESH_KEY: ${ADMIN_REFRESH_KEY:?run make init}
@@ -159,7 +163,7 @@ services:
       LOG_MODE: file
       OTEL_ENDPOINT: ${COMPOSE_OTEL_ENDPOINT:-}
       APP_NAMESPACE: ${APP_NAMESPACE:-app}
-      <<: [*timezone-env, *tls-env]
+      <<: [*timezone-env, *log-env, *tls-env]
       ENV_MODE: ${ENV_MODE:-dev}
       MEMBER_RPC_HOST: 0.0.0.0
       MEMBER_RPC_PORT: 9002
@@ -205,7 +209,7 @@ services:
       OTEL_ENDPOINT: ${COMPOSE_OTEL_ENDPOINT:-}
       APP_NAMESPACE: ${APP_NAMESPACE:-app}
       ENV_MODE: ${ENV_MODE:-dev}
-      <<: [*timezone-env, *storage-env, *tls-env]
+      <<: [*timezone-env, *log-env, *storage-env, *tls-env]
       TRUSTED_PROXY_CIDRS: ${INGRESS_PREFIX:-172.30.86}.2/32
       PROJECT_NAME: ${PROJECT_NAME:-goseed}
       API_HOST: 0.0.0.0
@@ -245,7 +249,7 @@ services:
       LOG_MODE: file
       OTEL_ENDPOINT: ${COMPOSE_OTEL_ENDPOINT:-}
       APP_NAMESPACE: ${APP_NAMESPACE:-app}
-      <<: [*timezone-env, *tls-env]
+      <<: [*timezone-env, *log-env, *tls-env]
       ENV_MODE: ${ENV_MODE:-dev}
       MEMBER_TOKEN_PUBLIC_KEY: ${MEMBER_TOKEN_PUBLIC_KEY:?run make init}
       MEMBER_COOKIE_SECURE: ${MEMBER_COOKIE_SECURE:-false}
@@ -279,12 +283,13 @@ services:
     build:
       context: ../..
       dockerfile: deploy/docker/service.Dockerfile
+      target: task
       args: { SERVICE_PATH: services/worker }
     command: ["-f", "services/worker/etc/worker.yaml"]
     environment:
       LOG_MODE: file
       ENV_MODE: ${ENV_MODE:-dev}
-      <<: [*timezone-env, *queue-env, *storage-env]
+      <<: [*timezone-env, *log-env, *queue-env, *storage-env]
       TASK_HOST: 0.0.0.0
       WORKER_PORT: 19201
       MYSQL_HOST: mysql
@@ -313,13 +318,14 @@ services:
     build:
       context: ../..
       dockerfile: deploy/docker/service.Dockerfile
+      target: task
       args: { SERVICE_PATH: services/scheduler }
     command: ["-f", "services/scheduler/etc/scheduler.yaml"]
     environment:
       LOG_MODE: file
       APP_NAMESPACE: ${APP_NAMESPACE:-app}
       ENV_MODE: ${ENV_MODE:-dev}
-      <<: *timezone-env
+      <<: [*timezone-env, *log-env]
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
       MYSQL_DATABASE: ${MYSQL_DATABASE:?}
@@ -363,7 +369,7 @@ services:
     stop_grace_period: 80s
     logging: *default-logging
     environment:
-      <<: *timezone-env
+      <<: [*timezone-env, *log-env]
     restart: unless-stopped
     networks:
       web: {}

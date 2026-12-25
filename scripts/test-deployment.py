@@ -141,6 +141,36 @@ class Deployment:
                 'Gateway does not belong to fixture.')
         return settings
 
+    def gateway_rotation(self):
+        # Exercise the shipped script and nginx reopen without mounting any host logs.
+        image = self.project + '-gateway:latest'
+        require(image in self.resources('image'), 'Wrong gateway image owner.')
+        self.run('docker', 'run', '--rm', '--network', 'none', '--entrypoint', 'sh',
+                 '-e', 'LOG_MAX_SIZE_MB=1', '-e', 'LOG_MAX_BACKUPS=2', '-e', 'LOG_KEEP_DAYS=1',
+                 image, '-ec', """
+            mkdir -p /var/log/goseed
+            cd /var/log/goseed
+            echo 'events {} http {access_log /var/log/goseed/access.log; server {listen 8080; return 200 ok;}}' > /etc/nginx/nginx.conf
+            nginx
+            echo previous > access.log.1
+            echo excess > access.log.3
+            touch -t 200001010000 error.log.1 error.log.1.keep
+            dd if=/dev/zero bs=1024 count=1024 >> access.log 2>/dev/null
+            /docker-entrypoint.d/40-rotate-logs.sh --once
+            test -s access.log.1
+            test "$(cat access.log.2)" = previous
+            test ! -e access.log.3
+            test ! -e error.log.1
+            test -e error.log.1.keep
+            for attempt in 1 2 3 4 5; do
+                wget -qO /dev/null http://127.0.0.1:8080/
+                if [ -s access.log ]; then exit 0; fi
+                sleep 1
+            done
+            exit 1
+        """)
+        print('PASS gateway log rotation, age and count limits, and writing after reopen', flush=True)
+
     def browser(self):
         settings = self.config()
         require(self.project + '-gateway-1' in self.resources('container'), 'Wrong gateway owner.')
@@ -289,25 +319,29 @@ class Deployment:
         self.run('make', 'preflight')
         require(not (self.root / ENV_FILE).exists() and not self.data.exists(), 'Preflight wrote deployment state.')
         require('Login verified' in self.run('make', 'up'), 'First install did not exercise login.')
-        # Exercise passwordless bootstrap, then enable authentication on the same data.
+        require(self.config().get('REDIS_PASSWORD'), 'First install did not set a Redis password.')
         plain = ['exec', '-T', 'redis', 'redis-cli', '--raw']
-        require(self.dc(*plain, 'PING') == 'PONG', 'Default Redis must accept local clients.')
+        require('NOAUTH' in self.dc(*plain, 'PING'), 'Default Redis accepted an unauthenticated client.')
         self.markers('backup', write=True)
+        # Rehearse both a legacy passwordless configuration and a custom password on the same data.
         path = self.root / ENV_FILE
-        password = secrets.token_urlsafe(24) + ' #$"\\:end'
-        content, count = re.subn(r'^REDIS_PASSWORD=$', lambda _: "REDIS_PASSWORD='" + password + "'",
-                                 path.read_text(), flags=re.M)
-        require(count == 1, 'Missing or ambiguous Redis password setting.')
-        path.write_text(content)
-        self.run('make', 'up')
-        require('NOAUTH' in self.dc(*plain, 'PING'), 'Redis accepted an unauthenticated client.')
+        for password in ('', secrets.token_urlsafe(24) + ' #$"\\:end'):
+            line = f"REDIS_PASSWORD='{password}'" if password else 'REDIS_PASSWORD='
+            content, count = re.subn(r'^REDIS_PASSWORD=.*$', lambda _: line, path.read_text(), flags=re.M)
+            require(count == 1, 'Missing or ambiguous Redis password setting.')
+            path.write_text(content)
+            self.run('make', 'up')
+            require(self.config().get('REDIS_PASSWORD') == password, 'Startup changed the Redis password.')
+            reply = self.dc(*plain, 'PING')
+            require('NOAUTH' in reply if password else reply == 'PONG', 'Unexpected Redis authentication mode.')
+            self.markers('backup')
         require('NOAUTH' in self.dc('exec', '-T', '-e', 'REDISCLI_AUTH=wrong', 'redis', 'redis-cli', '--raw', 'PING'),
                 'Redis accepted an incorrect password.')
-        self.markers('backup')
         up.verify_first_login(self.config())
-        print('PASS Redis password enabled, anonymous and incorrect credentials rejected, data retained', flush=True)
+        print('PASS Redis default authentication, legacy passwordless mode, custom password and data retention', flush=True)
         self.run('make', 'status')
         print('PASS first login, health, logging and persistent data on repeated startup', flush=True)
+        self.gateway_rotation()
         self.web_rollout()
         if '--integration' in sys.argv:
             self.browser()

@@ -15,11 +15,6 @@ Log:
   Mode: ${LOG_MODE}
   Encoding: json
   Path: logs/app-api
-  Rotation: size
-  MaxSize: 20
-  MaxBackups: 4
-  KeepDays: 7
-  FileTimeFormat: "20060102-150405.000"
 SystemRPC:
   Endpoints:
     - ${SYSTEM_RPC_HOST}:${SYSTEM_RPC_PORT}

@@ -316,9 +316,34 @@ func TestCachedPolicyRequiresAuthoritativeVersion(t *testing.T) {
 	if !before.Has(resources.UserRead) {
 		t.Fatal("permission not loaded")
 	}
+	// A live session without a policy row must not authorize from the cache
+	// or be treated as a logout.
+	require(t, f.db.Delete(&model.PolicyState{}, 1).Error)
+	_, err = f.b.Current(ctx, user)
+	code(t, err, codes.Unavailable)
 	// Loaded snapshots never authorize when the authoritative database cannot be checked.
 	pool, _ := f.db.DB()
 	require(t, pool.Close())
 	_, err = f.b.Current(ctx, user)
 	code(t, err, codes.Unavailable)
+}
+
+func TestCurrentPolicyChecksLiveSessionOnCacheHit(t *testing.T) {
+	f := setup(t)
+	before, err := f.b.Current(ctx, f.root)
+	require(t, err)
+	// Change only the profile, keeping the policy version unchanged.
+	require(t, f.db.Model(&model.Administrator{}).Where("id = ?", f.rootID).Update("display_name", "Renamed").Error)
+	const callback = "test:count_authorization_reads"
+	queries := 0
+	require(t, f.db.Callback().Query().Before("gorm:query").Register(callback, func(*gorm.DB) { queries++ }))
+	t.Cleanup(func() { f.db.Callback().Query().Remove(callback) })
+	after, err := f.b.Current(ctx, f.root)
+	require(t, err)
+	if queries != 1 || before.Policy != after.Policy || !after.SuperAdmin || after.Admin.DisplayName != "Renamed" || after.Admin.PasswordHash != "" {
+		t.Fatalf("expected one live session/version query and reused grants, got %d queries", queries)
+	}
+	require(t, f.db.Model(&model.AdminSession{}).Where("admin_id = ?", f.rootID).Update("revoked_at", time.Now().UTC()).Error)
+	_, err = f.b.Current(ctx, f.root)
+	code(t, err, codes.Unauthenticated)
 }

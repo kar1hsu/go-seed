@@ -2,6 +2,7 @@ package main
 
 import (
 	"flag"
+	"github.com/kar1hsu/go-seed/pkg/logpolicy"
 	"github.com/kar1hsu/go-seed/pkg/timezone"
 	"log"
 
@@ -28,6 +29,11 @@ func main() {
 
 	var c config.Config
 	conf.MustLoad(*configFile, &c, conf.UseEnv())
+	stopLogs, err := logpolicy.Configure(&c.Log)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer stopLogs()
 	tlsOptions, err := c.TLS.Options(c.Mode)
 	if err != nil {
 		log.Fatal(err)

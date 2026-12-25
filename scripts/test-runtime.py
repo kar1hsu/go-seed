@@ -26,7 +26,8 @@ def runtime_image(path):
         raise RuntimeError(f'Runtime test tag already exists: {tag}')
     image = None
     try:
-        subprocess.run(['docker', 'build', '-f', 'deploy/docker/service.Dockerfile',
+        target = 'task' if path in ('services/worker', 'services/scheduler') else 'backend'
+        subprocess.run(['docker', 'build', '-f', 'deploy/docker/service.Dockerfile', '--target', target,
                         '--build-arg', 'SERVICE_PATH=' + path, '--tag', tag, '--label', owner, '.'],
                        cwd=ROOT, check=True)
         image = owned_image()
