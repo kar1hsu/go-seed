@@ -1,4 +1,5 @@
-import { onBeforeUnmount, onMounted, reactive } from 'vue'
+import { reactive } from 'vue'
+import { usePagePoll } from '../../../composables/use-page-poll'
 import { usePagedList } from '../../../composables/use-paged-list'
 import type { Query } from './api'
 export function useResourceList<T>(
@@ -13,7 +14,6 @@ export function useResourceList<T>(
   })
   const filters = reactive({ keyword: '', status: '' })
   const list = usePagedList(query, request)
-  let timer: ReturnType<typeof setInterval> | undefined
   function search() {
     Object.assign(query, filters, { page: 1, keyword: filters.keyword.trim() })
     void list.load()
@@ -22,15 +22,9 @@ export function useResourceList<T>(
     Object.assign(filters, { keyword: '', status: '' })
     search()
   }
-  onMounted(() => {
-    if (poll)
-      timer = setInterval(() => {
-        if (!list.loading.value && document.visibilityState === 'visible')
-          void list.load()
-      }, 5000)
-  })
-  onBeforeUnmount(() => {
-    clearInterval(timer)
-  })
+  if (poll)
+    usePagePoll(5000, () => {
+      if (!list.loading.value) void list.load()
+    })
   return { ...list, filters, search, reset }
 }
