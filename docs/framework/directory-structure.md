@@ -1,5 +1,7 @@
 # 目录规范
 
+**简体中文** · [English](directory-structure.en.md)
+
 只在根目录维护 [go.mod](../../go.mod)。开发新功能时先确认[数据归属](new-module-guide.md#先确定数据归属)，再选择目录。
 
 ## 顶层目录

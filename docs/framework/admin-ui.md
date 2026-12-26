@@ -1,5 +1,7 @@
 # 管理后台界面规范
 
+**简体中文** · [English](admin-ui.en.md)
+
 新列表可参考[管理员管理](../../web/admin/src/features/system/pages/AdministratorsPage.vue)，多条件查询参考[操作日志](../../web/admin/src/features/system/audit/AuditLogsPage.vue)，树表参考[菜单管理](../../web/admin/src/features/system/menus/MenusPage.vue)。
 
 ## 样式入口

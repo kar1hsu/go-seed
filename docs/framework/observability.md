@@ -1,5 +1,7 @@
 # API 访问日志与链路排障
 
+**简体中文** · [English](observability.en.md)
+
 两个 API 在 HTTP 路由入口为每个业务请求写一条 JSON 日志，消息为 `http access`。业务代码、RPC 和审计记录使用同一条链路的 ID。网关使用自己的 `requestId`，可通过上游响应的 `traceparent` 找到对应 API 请求。
 
 | API 字段 | 含义 |

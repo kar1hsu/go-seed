@@ -1,5 +1,7 @@
 # 部署、升级与数据保留
 
+**简体中文** · [English](deployment.en.md)
+
 本页用于已经有工作区的开发者。首次安装请按[快速启动](../../README.md#快速启动)执行。本文命令从仓库根目录运行，使用本版的 `.env.mini`。服务定义见 [Compose](../../deploy/compose/compose.yaml)，环境变量模板见 [.env.example](../../.env.example)。
 
 ## 并行运行两版
@@ -43,7 +45,7 @@
 
 本地部署状态在 `.data/mini/deployment.json`，依次记录准备创建基础设施（`creating`）、已有基础设施（`infra`）和完整部署（`ready`）。记录会关联卷身份，完整部署还会核对 MySQL 实例与两个库名。升级旧环境时保留已有页面目录和配置。发现缺卷、卷被替换、基础设施镜像版本变动或实例不匹配时停止启动，先找回原卷或按[恢复步骤](release.md#恢复和回切)操作。不要通过删除状态文件、运行 `down -v` 或重置凭据来绕过检查。
 
-恢复后同一个部署记录保留上一组数据的标识，切换时原子更新。项目命令按需生成 `.data/mini/compose-existing.yaml` 来选择卷及复用旧资源标签，无需手工编辑。
+恢复后，同一份 `.data/mini/deployment.json` 通过 `previous` 字段保留上一组数据的记录，切换时原子更新。项目命令按需生成 `.data/mini/compose-existing.yaml` 来选择卷及复用旧资源标签，无需手工编辑。
 
 ## 镜像构建
 

@@ -1,5 +1,7 @@
 # 文件、队列与定时任务
 
+**简体中文** · [English](files-and-tasks.en.md)
+
 本版使用私有文件存储和 Asynq 0.26.0 队列。admin-api 流式收发内容。system-rpc 管理元数据、归属、权限和任务。worker 消费任务并投递 outbox。scheduler 独立投递小时调度，不连接数据库。RPC 和 worker 共用领域用例，scheduler 只投递触发消息。
 
 ## 后台入口

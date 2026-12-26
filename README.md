@@ -1,5 +1,7 @@
 # GoSeed Mini
 
+**简体中文** · [English](README.en.md)
+
 [![CI](https://github.com/kar1hsu/go-seed/actions/workflows/ci.yaml/badge.svg?branch=mini)](https://github.com/kar1hsu/go-seed/actions/workflows/ci.yaml?query=branch%3Amini)
 
 基于 go-zero 的 Go 开发脚手架。管理端和 C 端分别提供 HTTP API，system 与 member 通过 RPC 提供业务能力。后端使用 GORM、MySQL、Redis 和 Casbin，管理后台使用 Vue 3、TypeScript 和 Element Plus。
@@ -10,8 +12,8 @@
 
 | 分支 | 队列与调度 | 配置文件 | 后台端口 |
 | --- | --- | --- | --- |
-| `main` | RabbitMQ、robfig/cron 和 Redis 锁，支持后台编辑计划和多副本调度 | `.env` | `8088` |
-| `mini` | Asynq 复用 Redis，单个调度器按 UTC 小时触发清理 | `.env.mini` | `8188` |
+| [`main`](https://github.com/kar1hsu/go-seed/tree/main) | RabbitMQ、robfig/cron 和 Redis 锁，支持后台编辑计划和多副本调度 | `.env` | `8088` |
+| [`mini`](https://github.com/kar1hsu/go-seed/tree/mini) | Asynq 复用 Redis，单个调度器按 UTC 小时触发清理 | `.env.mini` | `8188` |
 
 两个版本均保留两个 API、两个 RPC、worker 和 scheduler。要在同一台机器上测试两版，按[部署指南](docs/framework/deployment.md#并行运行两版)分别准备工作目录和数据卷。
 
@@ -77,3 +79,7 @@ make dev
 | [字典与配置](docs/framework/system-settings.md) | 会员注册与登录限额、操作日志保留期、字典单选、JSON 预览和并发编辑保护 |
 | [文件与任务](docs/framework/files-and-tasks.md) | 本地或 S3 私有存储、上传预览、字典导出、任务重试和定时清理 |
 | [会员样板](docs/framework/member-module.md) | 账号密码注册登录、个人资料、独立会话、后台查询和启停 |
+
+## 许可证
+
+GoSeed 采用 [MIT 许可证](LICENSE)。随项目分发的 goctl 模板保留[原有 MIT 许可证](templates/goctl/LICENSE)。
