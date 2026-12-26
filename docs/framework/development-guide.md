@@ -1,5 +1,7 @@
 # 开发与测试
 
+**简体中文** · [English](development-guide.en.md)
+
 按[本地开发](../../README.md#本地开发)准备依赖，从仓库根目录执行命令。项目以 [go.mod](../../go.mod) 和[工具清单](../../tools/versions.env)锁定版本。`make tools` 将生成器安装到项目的 `.tools/`，直接调用工具前先核对版本和 `--help`。
 
 开发新功能时，先按[服务边界](architecture.md#服务边界)确定数据归属，再按[依赖约束](directory-structure.md#依赖约束)选择目录。可参照[会员样板](new-module-guide.md)完成一次从契约到页面的开发。

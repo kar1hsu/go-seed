@@ -1,5 +1,7 @@
 # 用会员样板开发新模块
 
+**简体中文** · [English](new-module-guide.en.md)
+
 ## 先确定数据归属
 
 如果只是扩展会员资料，在 `services/member` 内增加字段和用例，不创建新 RPC。如果是生命周期和数据所有权独立的新领域，才建立 `services/<domain>`。C 端身份仍由 member 管理，管理员权限仍由 system 管理。其他领域不得直接读取这两个库。

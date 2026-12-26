@@ -1,5 +1,7 @@
 # 文件、队列与定时任务
 
+**简体中文** · [English](files-and-tasks.en.md)
+
 本版使用私有文件存储、MySQL 事务 outbox 和 RabbitMQ。admin-api 流式收发内容，system-rpc 校验权限并管理元数据、任务与计划。scheduler 负责登记到期任务，worker 同时负责可靠投递与消费。领域用例只在 `services/system/internal` 内共享。
 
 ## 后台入口

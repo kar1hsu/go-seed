@@ -1,5 +1,7 @@
 # 系统架构
 
+**简体中文** · [English](architecture.en.md)
+
 六个 Go 进程共用一个 [Go module](../../go.mod)。HTTP 层适配协议，业务规则、数据和事务由所属领域维护。代码位置见[目录规范](directory-structure.md)。
 
 ## 系统视图

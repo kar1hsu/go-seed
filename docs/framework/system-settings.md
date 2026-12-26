@@ -1,5 +1,7 @@
 # 字典管理与系统配置
 
+**简体中文** · [English](system-settings.en.md)
+
 管理员在 `/system/dictionaries` 维护可选项，在 `/system/settings` 保存参数。固定选项优先使用字典单选，其他值按语义选文本、整数、布尔或 JSON。变更历史可在[操作日志](operation-audit.md)查询。
 
 ## 字典

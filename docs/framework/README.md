@@ -1,5 +1,7 @@
 # 框架指南
 
+**简体中文** · [English](README.en.md)
+
 [快速启动](../../README.md#快速启动) · [设置 Go module](../../README.md#使用自己的-go-module) · [本地开发](../../README.md#本地开发) · [项目文档](../README.md)
 
 | 主题 | 入口 |
