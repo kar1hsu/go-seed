@@ -1,5 +1,7 @@
 # 管理员认证
 
+**简体中文** · [English](authentication.en.md)
+
 ## 初始化
 
 按[快速启动](../../README.md#快速启动)或[本地开发](../../README.md#本地开发)完成迁移与首次初始化。`make init` 为 `.env.mini` 补齐缺失的密钥和初始密码，保留已有配置。已有数据先看[升级与备份](deployment.md#已有环境升级)。

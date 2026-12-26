@@ -1,5 +1,7 @@
 # AI 辅助开发
 
+**简体中文** · [English](ai-development.en.md)
+
 框架约定集中在[框架指南](README.md)。启动服务、生成代码和运行测试都无需创建 `AGENTS.md` 或下载 AI 资料。
 
 ## 项目规则

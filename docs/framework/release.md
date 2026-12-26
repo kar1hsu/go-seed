@@ -1,5 +1,7 @@
 # 本地验收与数据恢复
 
+**简体中文** · [English](release.en.md)
+
 ## 发版基线
 
 在准备发布的每个版本目录独立执行。普通用户仅需[快速启动](../../README.md#快速启动)所列工具。开发验收还需要 [Go、Node.js、pnpm](../../tools/versions.env)、npm、支持 Go 竞态检测的 C 编译器、可用的本机 Docker Unix 套接字和足够的容器磁盘空间。首次安装需要联网。
